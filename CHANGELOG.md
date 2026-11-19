@@ -12,6 +12,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **`parent` in `flow list tasks --format json`.** Each child task carries
   its parent task slug (omitted when it has none), so tools can nest
   children under their driver without a `flow show` per task.
+- **Versioned flow.db migrations.** flow.db now records its schema version
+  (`PRAGMA user_version`). Opening a current DB is a single read and never
+  waits on another writer, so hooks stop stalling behind a busy `flow`
+  process. An upgrade backs the DB up to `~/.flow/backups/` first (the
+  newest 3 are kept) and migrates in one transaction, so concurrent first
+  opens no longer fail with "duplicate column". Foreign keys are now
+  enforced on every connection. An older flow keeps working on a newer DB
+  unless a change is marked breaking, in which case it asks you to run
+  `flow upgrade`.
 
 ## [0.1.0-alpha.41] — 2026-11-25
 
