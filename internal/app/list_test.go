@@ -821,11 +821,13 @@ func TestCmdListTasksFormatJSONParent(t *testing.T) {
 	if _, err := db.Exec(`UPDATE tasks SET parent_slug='papa' WHERE slug='kid'`); err != nil {
 		t.Fatal(err)
 	}
+	var rc int
 	out := captureStdout(t, func() {
-		if rc := cmdList([]string{"tasks", "--format", "json"}); rc != 0 {
-			t.Fatalf("rc=%d", rc)
-		}
+		rc = cmdList([]string{"tasks", "--format", "json"})
 	})
+	if rc != 0 {
+		t.Fatalf("rc=%d", rc)
+	}
 	var rows []map[string]any
 	if err := json.Unmarshal([]byte(out), &rows); err != nil {
 		t.Fatalf("invalid JSON: %v\nout=%q", err, out)
