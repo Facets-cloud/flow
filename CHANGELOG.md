@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- **`parent` in `flow list tasks --format json`.** Each child task carries
+  its parent task slug (omitted when it has none), so tools can nest
+  children under their driver without a `flow show` per task.
+
 ## [0.1.0-alpha.41] — 2026-11-25
 
 ### Added

@@ -812,6 +812,36 @@ func TestCmdListTasksFormatJSONDueRaw(t *testing.T) {
 	}
 }
 
+// TestCmdListTasksFormatJSONParent: a child task carries its parent slug;
+// a parentless task omits the key entirely (additive, omitempty).
+func TestCmdListTasksFormatJSONParent(t *testing.T) {
+	root, db := showListEditDB(t)
+	insertTask(t, db, "papa", "Parent", "in-progress", "high", filepath.Join(root, "x"), nil)
+	insertTask(t, db, "kid", "Child", "backlog", "low", filepath.Join(root, "x"), nil)
+	if _, err := db.Exec(`UPDATE tasks SET parent_slug='papa' WHERE slug='kid'`); err != nil {
+		t.Fatal(err)
+	}
+	out := captureStdout(t, func() {
+		if rc := cmdList([]string{"tasks", "--format", "json"}); rc != 0 {
+			t.Fatalf("rc=%d", rc)
+		}
+	})
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("invalid JSON: %v\nout=%q", err, out)
+	}
+	bySlug := map[string]map[string]any{}
+	for _, r := range rows {
+		bySlug[r["slug"].(string)] = r
+	}
+	if got := bySlug["kid"]["parent"]; got != "papa" {
+		t.Errorf("kid parent = %v, want papa", got)
+	}
+	if _, ok := bySlug["papa"]["parent"]; ok {
+		t.Errorf("papa should omit parent, got %v", bySlug["papa"])
+	}
+}
+
 // TestCmdListTasksAutoColumn: `flow list tasks` has a dedicated, always-on
 // AUTO column. A running run shows "running <pid>"; terminal runs show the
 // status word. The AUTO marker no longer lives in NOTES. TSV exposes

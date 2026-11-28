@@ -316,6 +316,9 @@ func listTasksCmd(args []string) int {
 		if t.ProjectSlug.Valid {
 			r.Project = t.ProjectSlug.String
 		}
+		if t.ParentSlug.Valid {
+			r.Parent = t.ParentSlug.String
+		}
 		if !t.ArchivedAt.Valid {
 			if age := daysInStatus(t, now); age > 0 {
 				r.AgeDays = age
@@ -483,6 +486,7 @@ type taskListRow struct {
 	Updated    string   `json:"updated,omitempty"`
 	Tags       []string `json:"tags,omitempty"`
 	Driver     bool     `json:"driver,omitempty"`
+	Parent     string   `json:"parent,omitempty"`
 }
 
 // autoCell builds the AUTO column in table output: the run status, with
