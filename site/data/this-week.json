@@ -2,19 +2,19 @@
   "counts": {
     "asks_to_human": 0,
     "children": 88,
-    "dead": 3,
-    "done": 86,
-    "messages_between_tasks": 125,
-    "notes": 323,
-    "refs": 40,
+    "dead": 5,
+    "done": 85,
+    "messages_between_tasks": 182,
+    "notes": 381,
+    "refs": 42,
     "running": 1,
     "tasks": 96
   },
   "dead_reasons": {
-    "unclassified": 2,
-    "waited on a login": 1
+    "unclassified": 3,
+    "waited on a login": 2
   },
-  "generated_at": "2026-11-28T11:30:21+05:30",
+  "generated_at": "2026-11-29T11:30:24+05:30",
   "leaves_behind": [
     {
       "items": 0,
@@ -22,29 +22,29 @@
       "tasks": 96
     },
     {
-      "items": 353,
+      "items": 411,
       "name": "updates/",
       "tasks": 96
     },
     {
-      "items": 330,
+      "items": 399,
       "name": "auto-runs/",
       "tasks": 87
     },
     {
-      "items": 47,
+      "items": 126,
       "name": "artifacts/",
-      "tasks": 10
+      "tasks": 11
     },
     {
       "items": 12,
       "name": "workspace/",
-      "tasks": 6
+      "tasks": 5
     },
     {
-      "items": 5,
+      "items": 3,
       "name": "other files",
-      "tasks": 4
+      "tasks": 3
     },
     {
       "items": 11,
@@ -81,16 +81,40 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-11-28-06-00",
+      "slug": "site-daily--2026-11-29-06-00",
       "status": "in-progress"
     },
     {
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 9,
+      "notes": 1,
       "refs": [],
       "shown": false,
+      "slug": "iop-b369-monitor",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        185
+      ],
+      "shown": true,
+      "slug": "site-daily--2026-11-28-06-00",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 13,
+      "refs": [
+        181
+      ],
+      "shown": true,
       "slug": "iop-surface-review",
       "status": "done"
     },
@@ -108,9 +132,11 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 11,
-      "refs": [],
-      "shown": false,
+      "notes": 15,
+      "refs": [
+        181
+      ],
+      "shown": true,
       "slug": "iop-daemon-surface",
       "status": "done"
     },
@@ -167,18 +193,19 @@
       "status": "done"
     },
     {
-      "auto_run_status": "completed",
+      "auto_run_status": "dead",
       "child": true,
-      "dead_reason": null,
-      "notes": 10,
+      "dead_reason": "unclassified",
+      "notes": 13,
       "refs": [
         164,
         169,
-        175
+        175,
+        181
       ],
       "shown": true,
       "slug": "iop-approval-approach",
-      "status": "done"
+      "status": "in-progress"
     },
     {
       "auto_run_status": "completed",
@@ -206,21 +233,21 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 14,
+      "notes": 23,
       "refs": [],
       "shown": false,
       "slug": "iop-page-history",
       "status": "done"
     },
     {
-      "auto_run_status": "completed",
+      "auto_run_status": "dead",
       "child": true,
-      "dead_reason": null,
-      "notes": 1,
+      "dead_reason": "waited on a login",
+      "notes": 10,
       "refs": [],
-      "shown": false,
+      "shown": true,
       "slug": "iop-remove-now",
-      "status": "done"
+      "status": "in-progress"
     },
     {
       "auto_run_status": "completed",
@@ -248,7 +275,7 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 3,
+      "notes": 9,
       "refs": [],
       "shown": false,
       "slug": "iop-dock-mockups",
@@ -318,7 +345,7 @@
       "auto_run_status": null,
       "child": true,
       "dead_reason": null,
-      "notes": 45,
+      "notes": 62,
       "refs": [
         12,
         104,
@@ -326,9 +353,11 @@
         152,
         156,
         157,
-        164
+        164,
+        181,
+        183
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-longrun",
       "status": "in-progress"
     },
@@ -378,11 +407,11 @@
       "auto_run_status": null,
       "child": true,
       "dead_reason": null,
-      "notes": 47,
+      "notes": 55,
       "refs": [],
       "shown": false,
       "slug": "iop-release-prep",
-      "status": "in-progress"
+      "status": "done"
     },
     {
       "auto_run_status": "dead",
@@ -435,7 +464,7 @@
         143,
         200
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-release-changelog",
       "status": "done"
     },
@@ -467,7 +496,7 @@
       "refs": [
         142
       ],
-      "shown": true,
+      "shown": false,
       "slug": "fhw-expand-codex",
       "status": "done"
     },
@@ -529,7 +558,7 @@
       "refs": [
         185
       ],
-      "shown": true,
+      "shown": false,
       "slug": "site-daily--2026-11-26-06-00",
       "status": "done"
     },
@@ -1088,30 +1117,6 @@
       ],
       "shown": false,
       "slug": "site-daily--2026-11-22-06-14",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 3,
-      "refs": [
-        33
-      ],
-      "shown": false,
-      "slug": "operator-rules-driver",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        185
-      ],
-      "shown": false,
-      "slug": "site-daily--2026-11-21-08-16",
       "status": "done"
     }
   ],
