@@ -134,11 +134,12 @@ Setup:
 
 Create:
   flow add project "<name>" --work-dir <path> [--slug <s>] [--priority h|m|l] [--mkdir]
-  flow add task    "<name>" [--slug <s>] [--project <slug>] [--work-dir <path>] [--mkdir] [--priority h|m|l] [--due <date>]
+  flow add task    "<name>" [--slug <s>] [--project <slug>] [--work-dir <path>] [--mkdir] [--priority h|m|l] [--due <date>] [--assignee <name>]
                    (from a task-bound session: records that task as parent, inherits its project)
 
 Sessions:
   flow do                <ref> [--harness claude|codex|prx] [--fresh] [--dangerously-skip-permissions] [--model <m>] [--effort <e>]
+                         [--with <text>|--with-file <path>]
   flow do --auto         <ref> [--harness claude|codex|prx] [--model <m>] [--effort <e>] (run headlessly in the background; self-completes via flow done)
   flow auto "<name>" --brief <file|-> [--slug <s>] [--priority h|m|l] [--work-dir <path>] [--mkdir] [--harness claude|codex|prx] [--model <m>] [--effort <e>]
                          (one-shot: add task + write brief + do --auto; from a driver session the child
@@ -150,9 +151,11 @@ Read:
   flow show task       [<ref>] [--json]              (--json: stable machine-readable view — harness, session, live, bg/auto run)
   flow show project    [<ref>]
   flow transcript      [<ref>] [--compact] [--json]  (readable transcript; --json: harness-neutral entries)
-  flow stats           [--since all|<N>d] [--project <slug>] [--card] [--out <path>]
+  flow stats           [--since all|<N>d] [--project <slug>] [--card|--png] [--out <path>]
   flow list tasks    [--status ...] [--project ...] [--priority ...] [--tag <t>] [--since ...] [--include-archived]
+                     [--include-done] [--kind regular|playbook_run|all]
   flow list projects [--status ...] [--include-archived]
+  (every flow list subcommand also takes [--format table|json|tsv] [--no-color] [--no-truncate])
   flow list tags                                            (every tag in use, with per-tag task counts)
 
 Edit / mutate:
