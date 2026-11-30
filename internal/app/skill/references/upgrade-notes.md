@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+## v0.1.0
+
 - **Claude Code: flow's hooks now come from the flow plugin** inside the
   skill folder (`~/.claude/skills/flow/`, `flow@skills-dir`), not from
   `~/.claude/settings.json`; flow no longer writes that file. A session
@@ -43,6 +45,10 @@
 - **Drivers stay available.** references/driver.md now says the main
   driver conversation must always stay available to receive the user's
   messages: don't block it doing the work yourself; delegate it.
+- **Delegate by default.** driver.md no longer says "small work may stay
+  inline". Keep work inline only if it is one coherent step of about 15
+  minutes, or glue/verification; anything with separable parts or longer
+  goes to `flow auto` children. Re-read references/driver.md.
 
 ## v0.1.0-alpha.41
 

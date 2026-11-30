@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.0] — 2026-11-30
+
+First release without the alpha suffix.
+
 ### Added
 
 - **`parent` in `flow list tasks --format json`.** Each child task carries
@@ -30,6 +34,30 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   change is marked breaking, in which case a flow from this release on asks
   you to run `flow upgrade`. Releases before this one don't check the
   schema version, so they can't refuse a breaking change.
+
+### Changed
+
+- **Claude Code hooks ship as a flow plugin; flow no longer edits
+  `~/.claude/settings.json`.** `flow init` and `flow skill install|update`
+  write the hooks into the skill folder flow already owns
+  (`~/.claude/skills/flow/.claude-plugin/plugin.json` +
+  `hooks/hooks.json`), which Claude Code loads as `flow@skills-dir`; the
+  skill is still named `flow`. During the changeover a claim guard makes
+  each hook run once even while the old settings.json entries are still
+  registered. Those entries are removed automatically once the plugin is
+  proven to load and no other flow-visible Claude session is live (an
+  inbox FYI announces it); `flow skill update --strip-legacy` forces it.
+  Restart Claude sessions opened before the upgrade. Codex and prx are
+  unchanged (#194).
+- **Drivers delegate by default.** `references/driver.md` replaces "How to
+  split is your call; small work may stay inline" with a concrete test:
+  inline only for one coherent step you can finish in about 15 minutes, or
+  glue/verification. Anything with separable parts (API / UI / infra /
+  tests / research) or longer than that goes to `flow auto` children; the
+  driver keeps the decisions and verifies their output (#211).
+- **Drivers stay available.** `references/driver.md` now says the main
+  driver conversation must always stay free to receive the user's
+  messages: delegate the work instead of blocking it (#216).
 
 ## [0.1.0-alpha.41] — 2026-11-25
 
