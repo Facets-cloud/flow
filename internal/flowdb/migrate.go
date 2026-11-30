@@ -129,6 +129,63 @@ func warnf(format string, a ...any) {
 	fmt.Fprintf(w, format, a...)
 }
 
+// DeferNotices is set by hooks, whose stderr nobody reads. A migration
+// notice the user must see (a failed backup, tasks demoted or stripped of
+// a session by the baseline's data fixes) is then saved to
+// MigrationNoticeFile next to flow.db instead of being lost, and shown by
+// the next interactive command or session start (TakeMigrationNotice).
+var DeferNotices bool
+
+// MigrationNoticeFile holds deferred migration notices, next to flow.db.
+const MigrationNoticeFile = "migration-notice.txt"
+
+// migrationLog collects one migration pass's notices; important marks
+// the ones worth saving when DeferNotices is set.
+type migrationLog struct {
+	buf       strings.Builder
+	important bool
+}
+
+// noticef prints a user-facing migration notice (warnf) and records it on
+// the pass's log, so a hook-triggered upgrade can save it.
+func noticef(q querier, format string, a ...any) {
+	warnf(format, a...)
+	if cq, ok := q.(connQuerier); ok && cq.log != nil {
+		fmt.Fprintf(&cq.log.buf, format, a...)
+		cq.log.important = true
+	}
+}
+
+// saveNotice appends a pass's notices to the notice file. Best effort: a
+// DB dir we can't write to means flow.db itself wasn't writable either.
+func saveNotice(path string, from, to int, log *migrationLog) {
+	f, err := os.OpenFile(filepath.Join(filepath.Dir(path), MigrationNoticeFile),
+		os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s flow upgraded flow.db schema v%d → v%d during a background hook:\n%s",
+		time.Now().UTC().Format(time.RFC3339), from, to, log.buf.String())
+}
+
+// TakeMigrationNotice returns and removes the saved notices for the DB at
+// dbPath ("" when there are none). The file is renamed before it is read,
+// so two concurrent callers never both show it.
+func TakeMigrationNotice(dbPath string) (string, error) {
+	p := filepath.Join(filepath.Dir(dbPath), MigrationNoticeFile)
+	claimed := fmt.Sprintf("%s.taken-%d-%d", p, os.Getpid(), backupSeq.Add(1))
+	if err := os.Rename(p, claimed); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	defer os.Remove(claimed)
+	b, err := os.ReadFile(claimed)
+	return string(b), err
+}
+
 // afterMigrate, when set (tests only), runs once per committed migration
 // pass with the from/to versions.
 var afterMigrate func(from, to int)
@@ -207,25 +264,10 @@ func migrate(db *sql.DB, path string) error {
 		return checkNewer(db, v, latest)
 	}
 
-	// Slow path. Back up first: VACUUM INTO can't run inside a transaction.
-	// Two racing first opens may both back up; that's harmless.
-	var tables int
-	if err := db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM sqlite_master WHERE type='table'`).Scan(&tables); err != nil {
-		return fmt.Errorf("inspect schema: %w", err)
-	}
-	// The backup is a safety net, not what keeps the data correct (the
-	// migration below is one transaction that rolls back on failure), so
-	// a failed backup (full disk, unwritable backups/) warns and goes on
-	// rather than leaving flow.db unopenable.
-	backup, backupErr := "", error(nil)
-	if tables > 0 {
-		if backup, backupErr = backupDB(db, path, v); backupErr != nil {
-			backup = ""
-			warnf("flow: could not back up flow.db before migrating (%v); migrating without a backup\n", backupErr)
-		}
-	}
-
+	// Slow path. Take the write lock first and decide everything under
+	// it: a concurrent open that waited here finds the migration done and
+	// neither backs up (it would snapshot the already-migrated DB) nor
+	// prunes (it could delete the one pre-migration backup).
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return err
@@ -263,7 +305,31 @@ func migrate(db *sql.DB, path string) error {
 		return nil
 	}
 
-	q := connQuerier{ctx: ctx, c: conn}
+	// Back up while holding the lock. VACUUM INTO can't run inside a
+	// transaction, so it runs on another pooled connection: a reader,
+	// which RESERVED admits, sees the committed pre-migration DB. The
+	// backup is a safety net, not what keeps the data correct (the
+	// migration below is one transaction that rolls back on failure), so
+	// a failed backup (full disk, unwritable backups/) warns and goes on
+	// rather than leaving flow.db unopenable.
+	log := &migrationLog{}
+	var tables int
+	if err := conn.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM sqlite_master WHERE type='table'`).Scan(&tables); err != nil {
+		return fmt.Errorf("inspect schema: %w", err)
+	}
+	backup, backupErr := "", error(nil)
+	if tables > 0 {
+		if backup, backupErr = backupDBFn(db, path, from); backupErr != nil {
+			backup = ""
+			msg := fmt.Sprintf("flow: could not back up flow.db before migrating (%v); migrating without a backup\n", backupErr)
+			warnf("%s", msg)
+			log.buf.WriteString(msg)
+			log.important = true
+		}
+	}
+
+	q := connQuerier{ctx: ctx, c: conn, log: log}
 	fkBefore, err := fkViolations(q)
 	if err != nil {
 		return err
@@ -277,11 +343,11 @@ func migrate(db *sql.DB, path string) error {
 	if err != nil {
 		return err
 	}
-	// Compare sets, not counts: a migration that fixes one pre-existing
-	// violation and introduces another must still fail.
+	// Compare by identity, not totals: a migration that fixes one
+	// pre-existing violation and introduces another must still fail.
 	var added []string
-	for v := range fkAfter {
-		if !fkBefore[v] {
+	for v, n := range fkAfter {
+		if n > fkBefore[v] {
 			added = append(added, v)
 		}
 	}
@@ -303,11 +369,19 @@ func migrate(db *sql.DB, path string) error {
 		return fmt.Errorf("commit migration: %w", err)
 	}
 	committed = true
+	var done string
 	switch {
 	case backup != "":
-		warnf("flow: migrated flow.db schema v%d → v%d (backup: %s)\n", from, latest, backup)
+		done = fmt.Sprintf("flow: migrated flow.db schema v%d → v%d (backup: %s)\n", from, latest, backup)
 	case backupErr != nil:
-		warnf("flow: migrated flow.db schema v%d → v%d (no backup)\n", from, latest)
+		done = fmt.Sprintf("flow: migrated flow.db schema v%d → v%d (no backup)\n", from, latest)
+	}
+	if done != "" {
+		warnf("%s", done)
+		log.buf.WriteString(done)
+	}
+	if DeferNotices && log.important {
+		saveNotice(path, from, latest, log)
 	}
 	if afterMigrate != nil {
 		afterMigrate(from, latest)
@@ -331,32 +405,135 @@ func checkNewer(db *sql.DB, v, latest int) error {
 	return nil
 }
 
-// fkViolations returns PRAGMA foreign_key_check as a set of
-// "table rowid=… parent=… fkid=…" keys.
-func fkViolations(q querier) (map[string]bool, error) {
+// fkViolations returns PRAGMA foreign_key_check as a multiset of stable
+// violation identities: "child(cols) → parent(cols) row[pk]=… fk=…".
+// rowid and the FK ordinal are not stable across a table rebuild (the
+// copy renumbers rowids; a new DDL can reorder constraints), so the key
+// names the relationship by its columns and the row by its declared
+// primary key, plus the dangling FK values. A table without a declared
+// primary key is keyed by the FK values alone; the count disambiguates.
+func fkViolations(q querier) (map[string]int, error) {
+	type hit struct {
+		table, parent string
+		rowid         sql.NullInt64 // NULL for WITHOUT ROWID tables
+		fkid          int
+	}
 	rows, err := q.Query(`PRAGMA foreign_key_check`)
 	if err != nil {
 		return nil, fmt.Errorf("foreign_key_check: %w", err)
 	}
-	defer rows.Close()
-	set := map[string]bool{}
+	var hits []hit
 	for rows.Next() {
-		var (
-			table, parent string
-			rowid         sql.NullInt64 // NULL for WITHOUT ROWID tables
-			fkid          int
-		)
-		if err := rows.Scan(&table, &rowid, &parent, &fkid); err != nil {
+		var h hit
+		if err := rows.Scan(&h.table, &h.rowid, &h.parent, &h.fkid); err != nil {
+			rows.Close()
 			return nil, fmt.Errorf("foreign_key_check: %w", err)
 		}
-		r := "null"
-		if rowid.Valid {
-			r = fmt.Sprint(rowid.Int64)
-		}
-		set[fmt.Sprintf("%s rowid=%s parent=%s fkid=%d", table, r, parent, fkid)] = true
+		hits = append(hits, h)
 	}
-	return set, rows.Err()
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	type fk struct{ from, to []string }
+	fks := map[string]map[int]fk{}
+	pks := map[string][]string{}
+	set := map[string]int{}
+	for _, h := range hits {
+		if _, ok := fks[h.table]; !ok {
+			m, err := fkColumns(q, h.table)
+			if err != nil {
+				return nil, err
+			}
+			fks[h.table] = map[int]fk{}
+			for id, c := range m {
+				fks[h.table][id] = fk{c[0], c[1]}
+			}
+			if pks[h.table], err = pkColumns(q, h.table); err != nil {
+				return nil, err
+			}
+		}
+		f := fks[h.table][h.fkid]
+		key := fmt.Sprintf("%s(%s) → %s(%s)", h.table, strings.Join(f.from, ","),
+			h.parent, strings.Join(f.to, ","))
+		if h.rowid.Valid {
+			pk, err := quotedValues(q, h.table, pks[h.table], h.rowid.Int64)
+			if err != nil {
+				return nil, err
+			}
+			fv, err := quotedValues(q, h.table, f.from, h.rowid.Int64)
+			if err != nil {
+				return nil, err
+			}
+			if pk != "" {
+				key += " row[" + strings.Join(pks[h.table], ",") + "]=" + pk
+			}
+			key += " fk=" + fv
+		}
+		set[key]++
+	}
+	return set, nil
 }
+
+// fkColumns maps each FK id of table to its (from, to) column lists.
+func fkColumns(q querier, table string) (map[int][2][]string, error) {
+	rows, err := q.Query(`SELECT id, "from", COALESCE("to", '') FROM pragma_foreign_key_list(?) ORDER BY id, seq`, table)
+	if err != nil {
+		return nil, fmt.Errorf("foreign_key_list(%s): %w", table, err)
+	}
+	defer rows.Close()
+	out := map[int][2][]string{}
+	for rows.Next() {
+		var id int
+		var from, to string
+		if err := rows.Scan(&id, &from, &to); err != nil {
+			return nil, err
+		}
+		c := out[id]
+		c[0], c[1] = append(c[0], from), append(c[1], to)
+		out[id] = c
+	}
+	return out, rows.Err()
+}
+
+// pkColumns is table's declared primary key, in key order (nil if none).
+func pkColumns(q querier, table string) ([]string, error) {
+	rows, err := q.Query(`SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk`, table)
+	if err != nil {
+		return nil, fmt.Errorf("table_info(%s): %w", table, err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// quotedValues is the SQL-quoted values of cols in table's row rowid,
+// comma-joined ("" for no columns).
+func quotedValues(q querier, table string, cols []string, rowid int64) (string, error) {
+	if len(cols) == 0 {
+		return "", nil
+	}
+	exprs := make([]string, len(cols))
+	for i, c := range cols {
+		exprs[i] = "quote(" + quoteIdent(c) + ")"
+	}
+	var v string
+	err := q.QueryRow(`SELECT `+strings.Join(exprs, " || ',' || ")+
+		` FROM `+quoteIdent(table)+` WHERE rowid = ?`, rowid).Scan(&v)
+	if err != nil {
+		return "", fmt.Errorf("read %s row %d: %w", table, rowid, err)
+	}
+	return v, nil
+}
+
+// backupDBFn is backupDB; a var so tests can make backups fail.
+var backupDBFn = backupDB
 
 // backupDB writes a consistent copy of the DB to <dir>/backups/ and prunes
 // all but the newest keepBackups copies. Returns the backup path.
@@ -425,6 +602,7 @@ type querier interface {
 type connQuerier struct {
 	ctx context.Context
 	c   *sql.Conn
+	log *migrationLog
 }
 
 func (q connQuerier) Exec(s string, a ...any) (sql.Result, error) {

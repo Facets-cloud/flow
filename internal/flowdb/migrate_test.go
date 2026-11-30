@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -842,7 +843,7 @@ func TestMigrationKeepsPreexistingFKViolation(t *testing.T) {
 	path := fkDB(t)
 	withMigrations(t, Migration{
 		Version: latestVersion() + 1, Name: "noop",
-		Up:      func(q querier) error { return nil },
+		Up: func(q querier) error { return nil },
 	})
 	db, err := OpenDB(path)
 	if err != nil {
@@ -880,5 +881,202 @@ func TestBackupFailureDoesNotBlockMigration(t *testing.T) {
 	}
 	if bks, _ := filepath.Glob(filepath.Join(bdir, "*")); len(bks) != 0 {
 		t.Errorf("backups/ = %v, want empty", bks)
+	}
+}
+
+// A pre-existing orphan behind a rowid gap survives the baseline's tasks
+// rebuild (which renumbers rowids) without looking like a new violation:
+// violations are keyed by the child row's primary key and the FK's
+// columns, not by rowid / FK ordinal.
+func TestPreexistingFKViolationBehindRowidGapSurvivesRebuild(t *testing.T) {
+	path := loadFixture(t, filepath.Join("testdata", "schemas", "v0.1.0-alpha.6.sql"))
+	raw := rawOpen(t, path)
+	var ddl string
+	if err := raw.QueryRow(`SELECT sql FROM sqlite_master WHERE name='tasks'`).Scan(&ddl); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(ddl, "session_id IS NOT NULL") {
+		t.Fatal("fixture already has the session invariant; the rebuild would not run")
+	}
+	if _, err := raw.Exec(`INSERT INTO tasks (rowid, slug, name, project_slug, work_dir, created_at, updated_at)
+		VALUES (1000, 'orphan', 'Orphan', 'ghost', '/tmp/o', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	db, err := OpenDB(path)
+	if err != nil {
+		t.Fatalf("OpenDB with a pre-existing orphan behind a rowid gap: %v", err)
+	}
+	defer db.Close()
+	if v, _ := userVersion(db); v != latestVersion() {
+		t.Errorf("user_version = %d, want %d", v, latestVersion())
+	}
+	var rowid int64
+	if err := db.QueryRow(`SELECT rowid FROM tasks WHERE slug='orphan'`).Scan(&rowid); err != nil {
+		t.Fatal(err)
+	}
+	if rowid == 1000 {
+		t.Fatal("rebuild kept the rowid; the gap case is not exercised")
+	}
+}
+
+// A migration that repoints an existing orphan at a different missing
+// parent introduces a new violation even though the child row is the same.
+func TestMigrationRepointingOrphanFails(t *testing.T) {
+	path := fkDB(t)
+	withMigrations(t, Migration{
+		Version: latestVersion() + 1, Name: "repoints-orphan",
+		Up: func(q querier) error {
+			_, err := q.Exec(`UPDATE tasks SET project_slug = 'ghost-z' WHERE slug = 'a'`)
+			return err
+		},
+	})
+	if _, err := OpenDB(path); err == nil || !strings.Contains(err.Error(), "1 new violation") {
+		t.Fatalf("OpenDB err = %v, want 1 new FK violation", err)
+	}
+}
+
+// Concurrent first opens take exactly one backup, of the pre-migration
+// DB: the backup decision and the retention prune run under the
+// migration's write lock, so a late opener never snapshots the
+// already-migrated DB and prunes the real pre-migration copy.
+func TestConcurrentFirstOpensTakeOnePreMigrationBackup(t *testing.T) {
+	fs := fixtureFiles(t)
+	path := loadFixture(t, fs[0])
+	bdir := filepath.Join(filepath.Dir(path), "backups")
+	if err := os.MkdirAll(bdir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Two older backups already on disk (a previous upgrade's).
+	old := time.Now().Add(-time.Hour)
+	for i := range 2 {
+		p := filepath.Join(bdir, fmt.Sprintf("flow.db.bak-v0-old-%d", i))
+		if err := os.WriteFile(p, []byte("old"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Chtimes(p, old, old)
+	}
+	const n = 8
+	var wg sync.WaitGroup
+	errs := make([]error, n)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			db, err := OpenDB(path)
+			if err == nil {
+				db.Close()
+			}
+			errs[i] = err
+		}()
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("open %d: %v", i, err)
+		}
+	}
+	fresh, _ := filepath.Glob(filepath.Join(bdir, "flow.db.bak-v0-2*"))
+	if len(fresh) != 1 {
+		t.Fatalf("fresh backups = %v, want exactly one", fresh)
+	}
+	bk := rawOpen(t, fresh[0])
+	if v, _ := userVersion(bk); v != 0 {
+		t.Errorf("backup user_version = %d, want 0 (pre-migration)", v)
+	}
+	all, _ := filepath.Glob(filepath.Join(bdir, "flow.db.bak-*"))
+	if len(all) != 3 {
+		t.Errorf("backups = %v, want the 2 old + 1 fresh", all)
+	}
+}
+
+// failBackups makes every pre-migration backup fail (works as root too,
+// unlike a read-only backups/ dir).
+func failBackups(t *testing.T) {
+	t.Helper()
+	saved := backupDBFn
+	backupDBFn = func(*sql.DB, string, int) (string, error) { return "", errors.New("disk full") }
+	t.Cleanup(func() { backupDBFn = saved })
+}
+
+func deferNotices(t *testing.T) {
+	t.Helper()
+	saved, savedW := DeferNotices, Warnings
+	DeferNotices, Warnings = true, io.Discard
+	t.Cleanup(func() { DeferNotices, Warnings = saved, savedW })
+}
+
+// Hook-mode opens (DeferNotices) save a failed backup to the notice file;
+// TakeMigrationNotice returns it once.
+func TestDeferredNoticeRecordsFailedBackup(t *testing.T) {
+	deferNotices(t)
+	failBackups(t)
+	path := loadFixture(t, fixtureFiles(t)[0])
+	db, err := OpenDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	got, err := TakeMigrationNotice(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "could not back up flow.db") || !strings.Contains(got, "disk full") {
+		t.Errorf("notice = %q, want the backup failure", got)
+	}
+	if again, _ := TakeMigrationNotice(path); again != "" {
+		t.Errorf("second take = %q, want empty", again)
+	}
+}
+
+// Demoted tasks are saved too, with their slugs.
+func TestDeferredNoticeRecordsDemotedTasks(t *testing.T) {
+	deferNotices(t)
+	path := loadFixture(t, filepath.Join("testdata", "schemas", "v0.1.0-alpha.6.sql"))
+	raw := rawOpen(t, path)
+	if _, err := raw.Exec(`UPDATE tasks SET status='in-progress' WHERE slug='t1'`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	db, err := OpenDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	got, _ := TakeMigrationNotice(path)
+	if !strings.Contains(got, "demoting 1 task") || !strings.Contains(got, "t1 (was in-progress)") {
+		t.Errorf("notice = %q, want the t1 demotion", got)
+	}
+}
+
+// A clean hook-mode upgrade leaves no notice; an interactive open (not
+// deferred) prints instead of saving.
+func TestNoNoticeWithoutSomethingToSay(t *testing.T) {
+	deferNotices(t)
+	path := loadFixture(t, fixtureFiles(t)[0])
+	db, err := OpenDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if got, _ := TakeMigrationNotice(path); got != "" {
+		t.Errorf("clean upgrade left notice %q", got)
+	}
+
+	DeferNotices = false
+	warn := captureWarnings(t)
+	failBackups(t)
+	path2 := loadFixture(t, fixtureFiles(t)[0])
+	db, err = OpenDB(path2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if !strings.Contains(warn.String(), "could not back up") {
+		t.Errorf("interactive warnings = %q, want the backup failure printed", warn.String())
+	}
+	if got, _ := TakeMigrationNotice(path2); got != "" {
+		t.Errorf("interactive open saved notice %q", got)
 	}
 }

@@ -30,7 +30,10 @@ import (
 //     (unbound, nothing new) is a no-op.
 func cmdHook(args []string) int {
 	// Hook output lands in the harness: keep migrator notices out of it.
+	// The ones the user must see (failed backup, demoted tasks) are saved
+	// instead and shown by session start or the next interactive command.
 	flowdb.Warnings = io.Discard
+	flowdb.DeferNotices = true
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "error: hook requires a subcommand (session-start|user-prompt-submit|pre-tool-use|stop)")
 		return 2
@@ -307,6 +310,15 @@ func emitAmbientSkillHint() int {
 // emitSessionStartContext is a thin wrapper around emitHookContext for
 // the SessionStart event.
 func emitSessionStartContext(ctx string) int {
+	// Headless auto runs have no human to tell: leave the notice for the
+	// next interactive command.
+	if os.Getenv(autoRunEnvVar) == "" {
+		if n := takeMigrationNotice(); n != "" {
+			ctx = "flow upgraded its database (flow.db) in the background and has a notice " +
+				"for the user. Tell the user at the start of your reply, verbatim:\n" +
+				n + "\n" + ctx
+		}
+	}
 	return emitHookContext("SessionStart", ctx)
 }
 

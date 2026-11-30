@@ -11,6 +11,10 @@
 
 ## Unreleased
 
+- **Database upgrade notices.** If a hook upgraded flow.db and the backup
+  failed or tasks were demoted to backlog, the next SessionStart context
+  carries that notice: tell the user at the start of your reply, as it says.
+
 ## v0.1.0-alpha.41
 
 - **Re-pin a task to another harness with the CLI.** `flow do <slug>
