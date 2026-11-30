@@ -84,3 +84,12 @@ echo "M4 result: legacy entries left=$(left) (want 0) fyis=$(fyis) (want 1) stri
 echo "M4 settings.json now:"; cat ~/.claude/settings.json
 run "M4 next session (plugin only)" -p --session-id "$(uuid)" --dangerously-skip-permissions "$P"
 echo "M4 after next session: fyis=$(fyis) (want 1)"
+
+echo; echo "== M5 hand-edited (whitespace) legacy entries, plugin loads -> deduped + stripped"
+legacy
+sed -i 's/"flow hook session-start"/"  flow  hook session-start "/; s/"flow hook stop"/"flow\\u0020hook stop"/; s/"flow hook pre-tool-use"/"flow hook\\tpre-tool-use"/' ~/.claude/settings.json
+leftnorm() { jq '[.. | objects | .command? // empty | select(test("^\\s*flow\\s+(hook|inbox)"))] | length' ~/.claude/settings.json; }
+echo "M5 before: flow entries (parsed, normalized)=$(leftnorm) (want 6)"
+fyis0=$(fyis)
+run "M5 claude -p" -p --session-id "$(uuid)" --dangerously-skip-permissions "$P"
+echo "M5 result: flow entries left=$(leftnorm) (want 0) new fyis=$(( $(fyis) - fyis0 )) (want 1)"
