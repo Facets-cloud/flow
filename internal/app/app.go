@@ -31,6 +31,16 @@ func Run(args []string) int {
 		maybeAutoUpgradeSkill()
 	}
 
+	// A hook-triggered DB upgrade saves notices nobody saw (a failed
+	// backup, demoted tasks); show them on the next interactive command.
+	switch cmd {
+	case "hook", "__auto-exec", "__owner-tick", selfUpgradeArg:
+	default:
+		if n := takeMigrationNotice(); n != "" {
+			fmt.Fprint(os.Stderr, n)
+		}
+	}
+
 	rc := runCommand(cmd, rest)
 	// Upgrade the binary after the command, so the command never waits.
 	// See maybeSelfUpgrade.
