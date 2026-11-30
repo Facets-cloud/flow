@@ -1,7 +1,10 @@
 // Package claude implements harness.Harness for Anthropic's Claude
 // Code CLI. It pre-allocates session UUIDs (claude accepts
 // --session-id), runs `claude -p` for headless sweeps, and wires
-// SessionStart hooks into ~/.claude/settings.json.
+// its hooks through a skills-dir plugin (plugin.go): ~/.claude/skills/flow/
+// carries .claude-plugin/plugin.json + hooks/hooks.json, so flow never
+// writes hooks into ~/.claude/settings.json. The settings.json hook code
+// below is kept only to strip entries older flow versions wrote.
 package claude
 
 import (
@@ -47,6 +50,10 @@ const (
 	// on the command, not the matcher, and migrates an older matcher
 	// (e.g. "startup|resume") in place, so changing it is safe.
 	hookMatcher = "startup|resume|compact|fork"
+
+	// toolMatcher is the Pre/PostToolUse matcher: the tools after which a
+	// just-arrived message should surface.
+	toolMatcher = "Bash|Edit|Write|Read|Glob|Grep|Agent|WebFetch|WebSearch"
 )
 
 // New returns a fresh claude harness. The struct is stateless; we
@@ -417,7 +424,7 @@ func (c *claude) UninstallUserPromptSubmitHook(command string) (bool, error) {
 func (c *claude) InstallPostToolUseHook(command string) (bool, error) {
 	// Aggressive by design: fires on every tool call. The handler's
 	// fast path (no bound task / empty inbox) exits without output.
-	return installHook("PostToolUse", "Bash|Edit|Write|Read|Glob|Grep|Agent|WebFetch|WebSearch", command)
+	return installHook("PostToolUse", toolMatcher, command)
 }
 
 func (c *claude) UninstallPostToolUseHook(command string) (bool, error) {
@@ -428,7 +435,7 @@ func (c *claude) InstallPreToolUseHook(command string) (bool, error) {
 	// Fires before every tool call. The handler delta-gates the inbox and
 	// exits without output on the fast path (no bound task / nothing new),
 	// so a given message is surfaced at most once despite the frequency.
-	return installHook("PreToolUse", "Bash|Edit|Write|Read|Glob|Grep|Agent|WebFetch|WebSearch", command)
+	return installHook("PreToolUse", toolMatcher, command)
 }
 
 func (c *claude) UninstallPreToolUseHook(command string) (bool, error) {
@@ -498,7 +505,7 @@ func installHook(event, matcher, command string) (bool, error) {
 			if !ok {
 				continue
 			}
-			if cmd, _ := hm["command"].(string); cmd == command {
+			if cmd, _ := hm["command"].(string); hookCommandMatches(cmd, command) {
 				found = true
 				if old, _ := m["matcher"].(string); matcher != "" && old != matcher {
 					m["matcher"] = matcher
@@ -545,92 +552,152 @@ func writeSettings(path string, settings map[string]any) error {
 		return fmt.Errorf("marshal settings: %w", err)
 	}
 	out = append(out, '\n')
-	if err := os.WriteFile(path, out, 0o644); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	return nil
+	return writeFileAtomic(path, out, 0o644)
 }
 
-// uninstallHook removes any entry under hooks.<event> whose inner
-// hook list contains a command matching `command`. Returns
-// (removed=true) iff the file changed.
-func uninstallHook(event, command string) (bool, error) {
-	path, err := settingsPath()
+// hookCommandMatches is the ONE rule flow uses to recognise its own
+// command in a settings hook entry: equality after collapsing every run of
+// whitespace (and trimming the ends), so a hand-edited but equivalent
+// command ("flow  hook stop ", a JSON \u0020 escape) still counts. Both
+// detection (LegacyHooksPresent) and removal (uninstallHook) go through
+// filterHookEntries, which uses it.
+func hookCommandMatches(got, want string) bool {
+	return normalizeHookCommand(got) == normalizeHookCommand(want)
+}
+
+func normalizeHookCommand(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// readSettingsDoc loads settings.json in order-preserving form. exists is
+// false (and err nil) when the file is missing.
+func readSettingsDoc() (path string, settings *ordObj, exists bool, err error) {
+	path, err = settingsPath()
 	if err != nil {
-		return false, err
+		return "", nil, false, err
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return false, nil
+			return path, nil, false, nil
 		}
-		return false, fmt.Errorf("read %s: %w", path, err)
+		return path, nil, false, fmt.Errorf("read %s: %w", path, err)
 	}
-	var settings map[string]any
-	if err := json.Unmarshal(raw, &settings); err != nil {
-		return false, fmt.Errorf("parse %s: %w", path, err)
+	doc, err := decodeOrdered(raw)
+	if err != nil {
+		return path, nil, true, fmt.Errorf("parse %s: %w", path, err)
 	}
-	hooks, _ := settings["hooks"].(map[string]any)
-	if hooks == nil {
-		return false, nil
+	settings, ok := doc.(*ordObj)
+	if !ok {
+		return path, nil, true, fmt.Errorf("parse %s: top level is not a JSON object", path)
 	}
-	entries, _ := hooks[event].([]any)
-	if len(entries) == 0 {
-		return false, nil
-	}
+	return path, settings, true, nil
+}
 
-	changed := false
-	kept := make([]any, 0, len(entries))
+// filterHookEntries drops every inner hook whose command matches command
+// (hookCommandMatches) from one event's entry list, and any entry left
+// with no inner hooks. changed reports whether anything matched.
+func filterHookEntries(entries []any, command string) (kept []any, changed bool) {
+	kept = make([]any, 0, len(entries))
 	for _, entry := range entries {
-		m, ok := entry.(map[string]any)
+		m, ok := entry.(*ordObj)
 		if !ok {
 			kept = append(kept, entry)
 			continue
 		}
-		inner, _ := m["hooks"].([]any)
+		iv, _ := m.get("hooks")
+		inner, _ := iv.([]any)
 		filteredInner := make([]any, 0, len(inner))
+		removedHere := false
 		for _, h := range inner {
-			hm, ok := h.(map[string]any)
+			hm, ok := h.(*ordObj)
 			if !ok {
 				filteredInner = append(filteredInner, h)
 				continue
 			}
-			cmd, _ := hm["command"].(string)
-			if strings.TrimSpace(cmd) == command {
-				changed = true
+			cv, _ := hm.get("command")
+			cmd, _ := cv.(string)
+			if hookCommandMatches(cmd, command) {
+				removedHere = true
 				continue
 			}
 			filteredInner = append(filteredInner, h)
 		}
-		if len(filteredInner) == 0 {
-			changed = true
+		if !removedHere {
+			kept = append(kept, m)
 			continue
 		}
-		m["hooks"] = filteredInner
+		changed = true
+		if len(filteredInner) == 0 {
+			continue // the entry held only flow's command
+		}
+		m.set("hooks", filteredInner)
 		kept = append(kept, m)
 	}
+	return kept, changed
+}
 
+// eventEntries returns settings.hooks.<event> (nil when absent).
+func eventEntries(settings *ordObj, event string) (*ordObj, []any) {
+	hv, _ := settings.get("hooks")
+	hooks, _ := hv.(*ordObj)
+	if hooks == nil {
+		return nil, nil
+	}
+	ev, _ := hooks.get(event)
+	entries, _ := ev.([]any)
+	return hooks, entries
+}
+
+// LegacyHooksPresent implements harness.PluginHookInstaller: a dry run of
+// the removal filter over each (event, command).
+func (c *claude) LegacyHooksPresent(want []harness.LegacyHook) (bool, error) {
+	_, settings, exists, err := readSettingsDoc()
+	if err != nil || !exists {
+		return false, err
+	}
+	for _, lh := range want {
+		if _, entries := eventEntries(settings, lh.Event); len(entries) > 0 {
+			if _, changed := filterHookEntries(entries, lh.Command); changed {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// uninstallHook removes any entry under hooks.<event> whose inner
+// hook list contains a command matching `command` (hookCommandMatches).
+// Returns (removed=true) iff the file changed. The rewrite keeps the
+// user's key order and number literals (settingsio.go) and is atomic.
+func uninstallHook(event, command string) (bool, error) {
+	path, settings, exists, err := readSettingsDoc()
+	if err != nil || !exists {
+		return false, err
+	}
+	hooks, entries := eventEntries(settings, event)
+	if len(entries) == 0 {
+		return false, nil
+	}
+	kept, changed := filterHookEntries(entries, command)
 	if !changed {
 		return false, nil
 	}
 	if len(kept) == 0 {
-		delete(hooks, event)
+		hooks.del(event)
 	} else {
-		hooks[event] = kept
+		hooks.set(event, kept)
 	}
-	if len(hooks) == 0 {
-		delete(settings, "hooks")
-	} else {
-		settings["hooks"] = hooks
+	if hooks.len() == 0 {
+		settings.del("hooks")
 	}
 
-	out, err := json.MarshalIndent(settings, "", "  ")
+	out, err := encodeOrdered(settings)
 	if err != nil {
 		return false, fmt.Errorf("marshal settings: %w", err)
 	}
-	out = append(out, '\n')
-	if err := os.WriteFile(path, out, 0o644); err != nil {
-		return false, fmt.Errorf("write %s: %w", path, err)
+	if err := writeFileAtomic(path, out, 0o644); err != nil {
+		return false, err
 	}
 	return true, nil
 }
