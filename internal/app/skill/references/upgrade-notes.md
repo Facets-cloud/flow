@@ -40,6 +40,9 @@
 - **Database upgrade notices.** If a hook upgraded flow.db and the backup
   failed or tasks were demoted to backlog, the next SessionStart context
   carries that notice: tell the user at the start of your reply, as it says.
+- **Drivers stay available.** references/driver.md now says the main
+  driver conversation must always stay available to receive the user's
+  messages: don't block it doing the work yourself; delegate it.
 
 ## v0.1.0-alpha.41
 
