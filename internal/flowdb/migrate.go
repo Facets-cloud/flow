@@ -52,6 +52,27 @@ type Migration struct {
 var migrations = []Migration{
 	{Version: 1, Name: "baseline", Up: baseline},
 	{Version: 2, Name: "model-effort", Up: migrateModelEffort},
+	{Version: 3, Name: "task-session-history", Up: migrateTaskSessionHistory},
+}
+
+// migrateTaskSessionHistory (v3) adds task_session_history: the sessions a
+// task has left via `flow do --fresh` / a harness re-pin (#200). A new
+// table, so additive. IF NOT EXISTS because the pre-versioning build that
+// shipped it (alpha.41) created it on every open, so such DBs already
+// have it at user_version 0.
+func migrateTaskSessionHistory(q querier) error {
+	_, err := q.Exec(`
+CREATE TABLE IF NOT EXISTS task_session_history (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_slug        TEXT NOT NULL,
+    harness          TEXT NOT NULL,
+    session_id       TEXT NOT NULL,
+    session_started  TEXT,
+    ended_at         TEXT NOT NULL,
+    reason           TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_task_session_history_task ON task_session_history(task_slug);`)
+	return err
 }
 
 // migrateModelEffort (v2) adds the harness model / effort level picked with

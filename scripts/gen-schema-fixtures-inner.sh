@@ -48,7 +48,9 @@ SQL
   # publish it, and only then record the digest, so a failed dump never
   # makes a later tag with the same schema look covered.
   if ! dg=$(/tmp/sqldump -schema "$db"); then echo "$t: schema digest FAILED"; failed+=("$t"); continue; fi
-  d=$(printf '%s\n' "$dg" | sha1sum | cut -c1-12)
+  if ! d=$(printf '%s\n' "$dg" | sha1sum | cut -c1-12) || [ -z "$d" ]; then
+    echo "$t: schema digest FAILED"; failed+=("$t"); continue
+  fi
   if grep -q "^$d " "$seen"; then echo "$t: same schema as $(grep "^$d " "$seen" | cut -d' ' -f2)"; continue; fi
   if ! /tmp/sqldump "$db" > "$out/.$t.sql.tmp" || ! mv "$out/.$t.sql.tmp" "$out/$t.sql"; then
     rm -f "$out/.$t.sql.tmp"; echo "$t: dump FAILED"; failed+=("$t"); continue
