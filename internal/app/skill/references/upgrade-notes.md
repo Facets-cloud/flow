@@ -11,29 +11,6 @@
 
 ## Unreleased
 
-## v0.1.0-alpha.41
-
-- **Re-pin a task to another harness with the CLI.** `flow do <slug>
-  --harness <h> --fresh` starts a new session on `<h>` for a task that
-  already has one and keeps the old session in history. The harness
-  transfer recipe (references/harness-transfer.md) no longer edits
-  flow.db — never use the old sqlite un-pin. Every `--fresh` now records
-  the replaced session too.
-- **Machine-readable views.** `flow show task --json` and `flow transcript
-  --json` (references/commands-advanced.md) are for tools; keep reading
-  the text views yourself.
-
-## v0.1.0-alpha.40
-
-- **Pick a model per task.** `flow do`, `flow do --auto`, `flow auto` and
-  `flow run playbook` take `--model <m>` and `--effort <e>`, passed to the
-  harness as given. The task keeps them, so resumes reuse them; `flow show
-  task` prints `model:`/`effort:` when set. `--here` refuses both (exit 2).
-  Drivers: see "Choosing the child's model" in references/delegation.md
-  before putting a routine child on a cheaper model. The task's close-out
-  sweep runs on its stored model too. Owners take the same flags on `flow
-  add owner` and `flow owner start`; every tick runs on them, and the tasks
-  an owner dispatches keep their own (references/owners.md).
 - **Claude Code: flow's hooks now come from the flow plugin** inside the
   skill folder (`~/.claude/skills/flow/`, `flow@skills-dir`), not from
   `~/.claude/settings.json`; flow no longer writes that file. A session
@@ -61,6 +38,29 @@
   uninstall --harness claude` with the newer binary first, then install
   the older one.
 
+## v0.1.0-alpha.41
+
+- **Re-pin a task to another harness with the CLI.** `flow do <slug>
+  --harness <h> --fresh` starts a new session on `<h>` for a task that
+  already has one and keeps the old session in history. The harness
+  transfer recipe (references/harness-transfer.md) no longer edits
+  flow.db — never use the old sqlite un-pin. Every `--fresh` now records
+  the replaced session too.
+- **Machine-readable views.** `flow show task --json` and `flow transcript
+  --json` (references/commands-advanced.md) are for tools; keep reading
+  the text views yourself.
+
+## v0.1.0-alpha.40
+
+- **Pick a model per task.** `flow do`, `flow do --auto`, `flow auto` and
+  `flow run playbook` take `--model <m>` and `--effort <e>`, passed to the
+  harness as given. The task keeps them, so resumes reuse them; `flow show
+  task` prints `model:`/`effort:` when set. `--here` refuses both (exit 2).
+  Drivers: see "Choosing the child's model" in references/delegation.md
+  before putting a routine child on a cheaper model. The task's close-out
+  sweep runs on its stored model too. Owners take the same flags on `flow
+  add owner` and `flow owner start`; every tick runs on them, and the tasks
+  an owner dispatches keep their own (references/owners.md).
 - Restart running Codex sessions after upgrading, then review the pending hooks (`/hooks`) and trust flow's hooks.
 - **Every interactive task is a driver.** Rules: references/driver.md
   (flow's session line and a brief's `Role: driver` line point there).
