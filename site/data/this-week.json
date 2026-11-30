@@ -2,37 +2,38 @@
   "counts": {
     "asks_to_human": 0,
     "children": 88,
-    "dead": 5,
+    "dead": 4,
     "done": 85,
-    "messages_between_tasks": 182,
-    "notes": 381,
-    "refs": 42,
-    "running": 1,
-    "tasks": 96
+    "messages_between_tasks": 229,
+    "notes": 478,
+    "refs": 43,
+    "running": 2,
+    "tasks": 95
   },
   "dead_reasons": {
-    "unclassified": 3,
-    "waited on a login": 2
+    "rate limited": 1,
+    "unclassified": 2,
+    "waited on a login": 1
   },
-  "generated_at": "2026-11-29T11:30:24+05:30",
+  "generated_at": "2026-11-30T11:31:56+05:30",
   "leaves_behind": [
     {
       "items": 0,
       "name": "brief.md",
-      "tasks": 96
+      "tasks": 95
     },
     {
-      "items": 411,
+      "items": 508,
       "name": "updates/",
-      "tasks": 96
+      "tasks": 95
     },
     {
-      "items": 399,
+      "items": 506,
       "name": "auto-runs/",
-      "tasks": 87
+      "tasks": 86
     },
     {
-      "items": 126,
+      "items": 145,
       "name": "artifacts/",
       "tasks": 11
     },
@@ -81,8 +82,20 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-11-29-06-00",
+      "slug": "site-daily--2026-11-30-06-00",
       "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        185
+      ],
+      "shown": true,
+      "slug": "site-daily--2026-11-29-06-00",
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -186,26 +199,25 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 3,
+      "notes": 8,
       "refs": [],
       "shown": false,
       "slug": "iop-page-density",
       "status": "done"
     },
     {
-      "auto_run_status": "dead",
+      "auto_run_status": "completed",
       "child": true,
-      "dead_reason": "unclassified",
-      "notes": 13,
+      "dead_reason": null,
+      "notes": 25,
       "refs": [
         164,
         169,
-        175,
-        181
+        175
       ],
       "shown": true,
       "slug": "iop-approval-approach",
-      "status": "in-progress"
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -233,17 +245,19 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 23,
-      "refs": [],
-      "shown": false,
+      "notes": 37,
+      "refs": [
+        183
+      ],
+      "shown": true,
       "slug": "iop-page-history",
       "status": "done"
     },
     {
       "auto_run_status": "dead",
       "child": true,
-      "dead_reason": "waited on a login",
-      "notes": 10,
+      "dead_reason": "rate limited",
+      "notes": 16,
       "refs": [],
       "shown": true,
       "slug": "iop-remove-now",
@@ -257,7 +271,7 @@
       "refs": [
         185
       ],
-      "shown": true,
+      "shown": false,
       "slug": "site-daily--2026-11-27-06-00",
       "status": "done"
     },
@@ -272,10 +286,10 @@
       "status": "done"
     },
     {
-      "auto_run_status": "completed",
+      "auto_run_status": "running",
       "child": true,
       "dead_reason": null,
-      "notes": 9,
+      "notes": 12,
       "refs": [],
       "shown": false,
       "slug": "iop-dock-mockups",
@@ -285,7 +299,7 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 5,
+      "notes": 16,
       "refs": [],
       "shown": false,
       "slug": "iop-card-header",
@@ -345,7 +359,7 @@
       "auto_run_status": null,
       "child": true,
       "dead_reason": null,
-      "notes": 62,
+      "notes": 109,
       "refs": [
         12,
         104,
@@ -354,6 +368,7 @@
         156,
         157,
         164,
+        180,
         181,
         183
       ],
@@ -379,7 +394,7 @@
       "refs": [
         12
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-release-upgrade-plan",
       "status": "done"
     },
@@ -1093,30 +1108,6 @@
       "refs": [],
       "shown": false,
       "slug": "operator-remote-research",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        185
-      ],
-      "shown": false,
-      "slug": "site-daily--2026-11-23-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        185
-      ],
-      "shown": false,
-      "slug": "site-daily--2026-11-22-06-14",
       "status": "done"
     }
   ],
