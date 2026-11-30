@@ -251,7 +251,7 @@ func (c *claude) RewakeHookInstalled(command string) bool {
 		ok := false
 		for _, e := range s.Hooks[ev] {
 			for _, h := range e.Hooks {
-				if h["command"] == command && h["asyncRewake"] == true {
+				if cmd, _ := h["command"].(string); hookCommandMatches(cmd, command) && h["asyncRewake"] == true {
 					ok = true
 				}
 			}
@@ -300,7 +300,7 @@ func installAsyncHook(event, matcher, command, rewakeMessage string) (bool, erro
 		inner, _ := m["hooks"].([]any)
 		for _, h := range inner {
 			hm, ok := h.(map[string]any)
-			if !ok || hm["command"] != command {
+			if cmd, _ := hm["command"].(string); !ok || !hookCommandMatches(cmd, command) {
 				continue
 			}
 			changed := false

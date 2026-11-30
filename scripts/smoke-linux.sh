@@ -91,7 +91,8 @@ chmod +x "$WORK/bin/claude"
 step "4. flow init + verify"
 flow init
 [ -f "$HOME/.claude/skills/flow/SKILL.md" ] || fail "skill not installed under ~/.claude/skills/flow"
-grep -q "flow hook session-start" "$HOME/.claude/settings.json" || fail "SessionStart hook missing from ~/.claude/settings.json"
+grep -q "flow hook session-start" "$HOME/.claude/skills/flow/hooks/hooks.json" || fail "SessionStart hook missing from the flow plugin's hooks/hooks.json"
+[ -f "$HOME/.claude/skills/flow/.claude-plugin/plugin.json" ] || fail "flow plugin manifest missing"
 flow list tasks | grep -q "no tasks" || fail "fresh install should list no tasks"
 
 step "5. add a task"

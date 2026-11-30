@@ -55,7 +55,10 @@ flow/
 │   │   ├── skill/references/*.md     # on-demand workflow references (embedded)
 │   │   └── *_test.go
 │   ├── flowdb/                      # SQLite data layer
-│   │   ├── db.go                    # schema, models, CRUD queries
+│   │   ├── db.go                    # models, CRUD queries
+│   │   ├── migrate.go               # versioned migrator (user_version), OpenDB
+│   │   ├── baseline.go              # migration v1: every pre-versioning schema step
+│   │   ├── testdata/schemas/*.sql   # historical flow.db fixtures (scripts/gen-schema-fixtures.sh)
 │   │   └── db_test.go
 │   ├── iterm/                       # iTerm2 tab spawning
 │   │   └── iterm.go
@@ -78,7 +81,7 @@ flow/
 ## Package responsibilities
 
 - **`internal/app`** — all CLI command handlers, dispatch, shared helpers. One file per subcommand. Imports `flowdb` and `spawner`.
-- **`internal/flowdb`** — schema DDL, model structs (`Project`, `Task`, `Workdir`), scan helpers, CRUD queries, migrations. All DB access via `database/sql` + `modernc.org/sqlite`.
+- **`internal/flowdb`** — model structs (`Project`, `Task`, `Workdir`), scan helpers, CRUD queries, and the versioned schema migrator (`migrate.go` + `baseline.go`). All DB access via `database/sql` + `modernc.org/sqlite`.
 - **`internal/spawner`** — picks a terminal backend at runtime (`$ZELLIJ` > `$FLOW_TERM` > `$TERM_PROGRAM` > historical iTerm default) and forwards `SpawnTab` to it. Exposes `Override` for test pinning.
 - **`internal/iterm`** — osascript-based iTerm2 tab spawning. Exposes `iterm.Runner` for test mocking.
 - **`internal/terminal`** — osascript-based macOS Terminal.app tab spawning. Requires Accessibility for the cmd-T keystroke via System Events.
@@ -112,6 +115,22 @@ flow/
 
 ## Things to watch out for
 
-- `hookCommand` (SessionStart) and `userPromptSubmitHookCommand` (UserPromptSubmit) in `internal/app/skill.go` are the exact strings matched in `~/.claude/settings.json`. Changing either orphans existing installations.
-- `do.go` uses `openConcurrentDB` with `busy_timeout(30000)` and `_txlock=immediate` for safe concurrent access.
+- **Claude hooks ship as a skills-dir plugin, never in `~/.claude/settings.json`.** `flow skill install|update`, `flow init` and the implicit refresh write `~/.claude/skills/flow/.claude-plugin/plugin.json` (NO `skills` key — it would rename the skill `flow:flow`) and `hooks/hooks.json`, generated from `flowHooks()` + the rewake waiter by `pluginHooks()` in `internal/app/skill.go`, each command prefixed `FLOW_HOOK_SRC=plugin` (`pluginCommand`) — an env prefix, not a flag, so a rolled-back older binary ignores it instead of exiting 2, which Claude treats as "block"). Codex and prx still get config-file merges. `TestSkillInstallDoesNotTouchSettingsJSON` and the e2e step pin "no settings.json write".
+- The bare hook strings (`hookCommand`, `userPromptSubmitHookCommand`, `stopHookCommand`, `preToolUseHookCommand`, `postToolUseHookCommand`, `rewakeHookCommand`) are the exact-match keys for Codex/prx hook files and for stripping the legacy `~/.claude/settings.json` entries older flow versions wrote. Changing one orphans existing installations.
+- **Duplicate-copy claim guard (`internal/app/hookguard.go`):** while a pre-plugin install still has its settings.json entries, Claude runs both copies of every handler in parallel. Each handler calls `hookLoses(handler, src, payload)` right after reading its payload: an O_EXCL claim file under `$FLOW_ROOT/hooks/claims/` (flock-serialized), keyed on a native id where the input has one (`tool_use_id` for PreToolUse, `prompt_id` for UserPromptSubmit; no window) or else on sha256(handler, session, raw stdin) valid for 5s. First copy runs, the other exits 0 silently. Claims are taken only while `mayHaveTwoCopies` holds: a Claude hook (env or `hook_event_name` in the payload) AND legacy entries in settings.json (re-read every call, so a downgrade that re-adds them re-arms the guard) or within a minute of a strip. Every new `flow hook *` handler must register `--src` (`hookSrcFlag`), call `hookLoses`, and get a `hookHandle` case if its input has a unique id. A plugin copy records the session as on plugin (`$FLOW_ROOT/hooks/plugin/<sid>`).
+- **Legacy strip (`internal/app/legacystrip.go`):** runs automatically ONLY from the plugin copy of `flow hook session-start` (`FLOW_HOOK_SRC=plugin` — proof the plugin loads), and only when no other Claude session flow can see (ps + `claude agents`) is live; skipped with `FLOW_NO_AUTO_UPGRADE`. Ordinary commands and `flow skill install|update` never strip; `flow skill update --strip-legacy` forces it. A strip is flock-serialized, re-checks settings.json after removing, and announces itself once (`announceLegacyStrip`: a human FYI on the bus, plus a stderr line only for the forced CLI path); `$FLOW_ROOT/hooks/legacy-stripped` stamps the last strip (the guard's grace window only — never a "done" switch). settings.json edits keep key order and are atomic (`internal/harness/claude/settingsio.go`).
+- `do.go` uses `openConcurrentDB` (`flowdb.OpenDBImmediate`: `_txlock=immediate`) for safe concurrent access. Every open gets `busy_timeout(30000)` and `foreign_keys(1)` via the DSN.
+
+## Schema migrations
+
+flow.db's schema version is `PRAGMA user_version`. `OpenDB` reads it; at the latest version the open is one read with no write lock. Otherwise the migrator takes `BEGIN IMMEDIATE` (foreign keys off), re-reads the version, and only if migrations are still pending takes a `VACUUM INTO` backup to `$FLOW_ROOT/backups/` under that lock (newest 3 kept; a failed backup warns and the migration proceeds), so concurrent first opens back up once, before migrating. The pending migrations in `internal/flowdb/migrate.go` then run in that one transaction, followed by a `foreign_key_check` that fails on any violation not present before migrating. Violations are compared by child table + FK columns + the row's primary key and FK values, never rowid or FK ordinal, which a table rebuild changes. Hooks discard stderr, so in a hook (`flowdb.DeferNotices`) a failed backup or a baseline data fix that demotes tasks is saved to `$FLOW_ROOT/migration-notice.txt`; the next SessionStart context (outside auto runs) or interactive command shows it once. v1 (`baseline.go`) is every schema check the pre-versioning OpenDB ran on each open, and it accepts every historical shape.
+
+Rules for a schema change:
+
+- **Append a `Migration` to `migrations`.** Never edit, reorder or remove a shipped one, including the baseline.
+- **Additive is non-breaking.** New tables, nullable or defaulted columns, and indexes keep older binaries working, because queries name their columns explicitly. Set `Breaking: true` only when an older binary would misread or corrupt the new shape. That raises `schema_meta.min_binary_schema`, and older versioned binaries (the release that introduced the migrator and later) then refuse the DB with "run `flow upgrade`". Hooks treat that as unbound. Pre-versioning binaries never read the floor and will still open the DB, so a breaking change can't rely on the floor alone to keep them out.
+- **Rebuild tables dynamically.** A rebuild (CREATE new, copy, DROP, RENAME) takes its copy list from `pragma_table_info`, never a hard-coded list, so unknown or legacy columns (`tasks.deleted_at`) survive.
+- **Data fixes go in the same migration as their schema change.**
+- **No DDL anywhere else.** `ALTER/CREATE/DROP TABLE|INDEX`, `PRAGMA user_version`/`foreign_keys` and `columnExists(` outside `migrate.go`/`baseline.go` fail `TestNoSchemaWritesOutsideMigrations`.
+- **Fixtures:** `TestUpgradeFromEveryFixture` migrates every `internal/flowdb/testdata/schemas/*.sql` (one per distinct released schema, plus `drift-*` hand-made shapes) and requires the fresh-DB schema with all rows kept. After a release that changes the schema, run `scripts/gen-schema-fixtures.sh` (it builds every tag in Docker, which is slow) and commit the new fixture. Add drift shapes under `scripts/schema-drift/`.
 - Tests override `$HOME` — any code that calls `os.UserHomeDir()` will see the test's temp dir, not the real home.

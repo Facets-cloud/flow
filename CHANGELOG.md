@@ -12,6 +12,24 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **`parent` in `flow list tasks --format json`.** Each child task carries
   its parent task slug (omitted when it has none), so tools can nest
   children under their driver without a `flow show` per task.
+- **Versioned flow.db migrations.** flow.db now records its schema version
+  (`PRAGMA user_version`). Opening a current DB is a single read that skips
+  the per-open schema checks and data fixes, so it no longer takes a write
+  lock and no longer queues behind another writer's open transaction
+  (SQLite can still make it wait briefly while another process commits).
+  An upgrade first backs the DB up to a `backups/` directory beside
+  `flow.db` (`~/.flow/backups/` by default, `$FLOW_ROOT/backups/` when
+  `FLOW_ROOT` is set; the newest 3 are kept; a brand-new empty DB is not
+  backed up) and migrates in one transaction, so concurrent first opens no
+  longer fail with "duplicate column". If the backup can't be written (full
+  disk, unwritable `backups/`), flow warns and migrates anyway. When a hook
+  ran the upgrade, that warning and any tasks the upgrade demoted to
+  backlog are shown at the next session start or `flow` command instead
+  of being lost. Concurrent first opens take one backup, of the
+  pre-migration DB. Foreign keys are now enforced on every connection. An older flow keeps working on a newer DB unless a
+  change is marked breaking, in which case a flow from this release on asks
+  you to run `flow upgrade`. Releases before this one don't check the
+  schema version, so they can't refuse a breaking change.
 
 ## [0.1.0-alpha.41] — 2026-11-25
 

@@ -11,6 +11,35 @@
 
 ## Unreleased
 
+- **Claude Code: flow's hooks now come from the flow plugin** inside the
+  skill folder (`~/.claude/skills/flow/`, `flow@skills-dir`), not from
+  `~/.claude/settings.json`; flow no longer writes that file. A session
+  started before the upgrade keeps its old hooks until it restarts
+  (`/reload-plugins` or a restart switches it over); nothing fires twice
+  meanwhile. flow removes its old `settings.json` entries by itself only
+  when the plugin's own SessionStart runs (proof the plugin loads) and no
+  other Claude session flow can see is live; that session needs no
+  restart. The strip leaves an FYI in the user's inbox. `flow skill update
+  --strip-legacy` forces it (and prints a stderr line). If the plugin never
+  loads (older Claude Code, a policy that blocks plugins, the plugin
+  disabled), the old entries stay and keep working. A plain `claude`
+  started outside flow before the strip is invisible to the live check and
+  may lose flow hooks until restarted. The skill is still named `flow`. If
+  the user disabled the plugin, the plugin's hooks stay off — leave that
+  choice to them; any old `settings.json` entries still run until the user
+  runs `flow skill update --strip-legacy` (or uninstalls the skill).
+- **Rolling flow back** to a version without the plugin re-adds the
+  `settings.json` entries while the plugin stays in the skill folder. The
+  newer binary's hooks re-read `settings.json` on every invocation and
+  claim again, so nothing doubles while a plugin-aware flow runs the hooks.
+  An older binary has no claim guard: until the user upgrades again, every
+  flow hook can fire twice per event (doubled SessionStart context or
+  nudges; harmless but noisy). To roll back cleanly, run `flow skill
+  uninstall --harness claude` with the newer binary first, then install
+  the older one.
+- **Database upgrade notices.** If a hook upgraded flow.db and the backup
+  failed or tasks were demoted to backlog, the next SessionStart context
+  carries that notice: tell the user at the start of your reply, as it says.
 - **Drivers stay available.** references/driver.md now says the main
   driver conversation must always stay available to receive the user's
   messages: don't block it doing the work yourself; delegate it.
