@@ -606,4 +606,18 @@ type PluginHookInstaller interface {
 	// RemoveSkillKeepPlugin deletes the skill content but leaves the
 	// plugin manifest + hook file (`flow skill uninstall --keep-hook`).
 	RemoveSkillKeepPlugin() error
+	// LegacyHooksPresent reports whether the harness's user settings
+	// still hold any of hooks (entries an older flow wrote there). It
+	// parses the settings and applies exactly the command matching the
+	// Uninstall*Hook methods use, so "present" and "removable" can never
+	// disagree. A missing file is (false, nil); an unreadable or
+	// unparsable one is an error.
+	LegacyHooksPresent(hooks []LegacyHook) (bool, error)
+}
+
+// LegacyHook names one settings-file hook entry an older flow wrote: the
+// event it sits under and its bare command.
+type LegacyHook struct {
+	Event   string
+	Command string
 }

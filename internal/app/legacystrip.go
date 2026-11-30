@@ -106,7 +106,7 @@ func legacyStripDonePath() string {
 // before the strip may still be on its way to its guard.
 var legacyStripGrace = time.Minute
 
-// legacyStripRecent reports whether a strip removed entries within
+// legacyStripRecent reports whether a strip began removing entries within
 // legacyStripGrace.
 func legacyStripRecent() bool {
 	p := legacyStripDonePath()
@@ -117,9 +117,11 @@ func legacyStripRecent() bool {
 	return err == nil && time.Since(fi.ModTime()) < legacyStripGrace
 }
 
-// recordLegacyStrip stamps the last strip that removed entries. It is
-// informational plus the guard's grace window, never a "done, stop
-// checking" switch: the guard and the strip re-read settings.json.
+// recordLegacyStrip stamps the start of the last strip's removal (written
+// BEFORE settings.json is touched, so the grace window covers the whole
+// removal). It is informational plus the guard's grace window, never a
+// "done, stop checking" switch: the guard and the strip re-read
+// settings.json.
 func recordLegacyStrip() {
 	p := legacyStripDonePath()
 	if p == "" {
@@ -130,37 +132,32 @@ func recordLegacyStrip() {
 }
 
 // legacyClaudeEntriesPresent reports whether ~/.claude/settings.json still
-// holds any hook command an older flow wrote (exact JSON string match).
-// A missing file is "absent"; any other read failure is an error, so a
-// caller can tell "clean" from "could not look".
+// holds any hook entry an older flow wrote. It asks the Claude harness,
+// which parses the file and applies the same command matching (and the
+// same event scope) the removal uses, so an entry is "present" exactly
+// when the strip would remove it: a hand-edited but equivalent command
+// keeps the guard on AND gets stripped. A missing file is "absent"; any
+// other read or parse failure is an error, so a caller can tell "clean"
+// from "could not look".
 func legacyClaudeEntriesPresent() (bool, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return false, err
+	ph := claudePlugin()
+	if ph == nil {
+		return false, fmt.Errorf("claude harness has no plugin support")
 	}
-	raw, err := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
-	if os.IsNotExist(err) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	s := string(raw)
-	for _, c := range legacyHookCommands() {
-		if strings.Contains(s, `"`+c+`"`) {
-			return true, nil
-		}
-	}
-	return false, nil
+	return ph.LegacyHooksPresent(legacyClaudeHooks())
 }
 
-// legacyHookCommands is every bare command an older flow wrote.
-func legacyHookCommands() []string {
-	cmds := []string{postToolUseHookCommand, rewakeHookCommand}
+// legacyClaudeHooks is every (event, bare command) settings entry an older
+// flow wrote — the set migrateLegacyHooks removes.
+func legacyClaudeHooks() []harness.LegacyHook {
+	out := []harness.LegacyHook{{Event: "PostToolUse", Command: postToolUseHookCommand}}
 	for _, fh := range flowHooks() {
-		cmds = append(cmds, fh.command)
+		out = append(out, harness.LegacyHook{Event: fh.event, Command: fh.command})
 	}
-	return cmds
+	for _, ev := range []string{"SessionStart", "Stop"} { // UninstallRewakeHook's events
+		out = append(out, harness.LegacyHook{Event: ev, Command: rewakeHookCommand})
+	}
+	return out
 }
 
 // maybeAutoStripLegacy is the automatic strip, called by the SessionStart
@@ -250,18 +247,29 @@ func stripLegacyClaudeHooks(force bool, selfSession string) (bool, string) {
 			}
 		}
 	}
-	n := migrateLegacyHooks(h, true)
+	// Open the guard's grace window BEFORE touching settings.json. A copy
+	// whose guard reads the file after the last entry is gone must already
+	// see the stamp, or it would skip its claim while its twin (started
+	// before the strip) still claims or runs: both would run. Stamping
+	// first means "settings clean" always implies "grace open" until
+	// legacyStripGrace after the removal began. A strip that then removes
+	// nothing only keeps the guard claiming a little longer (harmless).
+	recordLegacyStrip()
+	n := removeLegacyHooks(h, true)
 	if still, err := legacyClaudeEntriesPresent(); err != nil || still {
 		// A write failed part-way: keep the guard on (it re-reads the
 		// file) and let a later session start retry.
 		return false, "could not remove every legacy entry from ~/.claude/settings.json"
 	}
 	if n > 0 {
-		recordLegacyStrip()
 		announceLegacyStrip(time.Now(), selfSession)
 	}
 	return n > 0, ""
 }
+
+// removeLegacyHooks is the removal step of a strip; a var so tests can
+// interleave a hook copy's guard between the grace stamp and the removal.
+var removeLegacyHooks = migrateLegacyHooks
 
 // lockLegacyStrip takes an exclusive flock on $FLOW_ROOT/hooks/strip.lock
 // (fails open: a filesystem error returns a no-op unlock).
