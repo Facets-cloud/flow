@@ -11,6 +11,10 @@
 
 ## Unreleased
 
+- **Drivers never go quiet.** references/driver.md now says: acknowledge
+  every user input at once, say what you delegated and to which child, and
+  report when it lands.
+
 ## v0.1.0-alpha.41
 
 - **Re-pin a task to another harness with the CLI.** `flow do <slug>
