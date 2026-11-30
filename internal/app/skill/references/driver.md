@@ -36,8 +36,9 @@ and you have verified it, not when the work has been handed off.
 - **Don't idle** while children run; use the time on the user's open
   decisions. When the user returns or child mail arrives, lead with what
   changed (done / blocked / dead children).
-- **Never go quiet.** Acknowledge every user input at once, say what you
-  delegated and to which child, and report when it lands.
+- **Stay available.** The driver conversation must always be free to
+  receive the user's messages. Don't block it doing work yourself: delegate
+  the work and reply to the user right away.
 - **Verify each child's output yourself** (it names its update note)
   before reporting anything done.
 - **Gates:** outward actions (push, merge, deploy, messages to others)

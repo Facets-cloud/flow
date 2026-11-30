@@ -11,9 +11,9 @@
 
 ## Unreleased
 
-- **Drivers never go quiet.** references/driver.md now says: acknowledge
-  every user input at once, say what you delegated and to which child, and
-  report when it lands.
+- **Drivers stay available.** references/driver.md now says the main
+  driver conversation must always stay available to receive the user's
+  messages: don't block it doing the work yourself; delegate it.
 
 ## v0.1.0-alpha.41
 
