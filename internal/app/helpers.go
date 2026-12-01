@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"flow/internal/flowdb"
+	"fmt"
 	"os"
 )
 
@@ -43,4 +44,19 @@ func currentSessionTask(db *sql.DB) (*flowdb.Task, error) {
 // scan errors when reverse-looking-up by $CLAUDE_CODE_SESSION_ID.
 func isNoBindingErr(err error) bool {
 	return errors.Is(err, sql.ErrNoRows)
+}
+
+// rejectLeftoverArgs refuses arguments a command's flag parse left over:
+// a stray positional, or anything after a `--` terminator. Commands that
+// spawn a harness session forward nothing verbatim to it, so a dropped
+// `-- --bg` would silently launch the wrong kind of session. Returns 0
+// when nothing is left, else 2 (usage error) after printing why.
+func rejectLeftoverArgs(cmd string, rest []string) int {
+	if len(rest) == 0 {
+		return 0
+	}
+	fmt.Fprintf(os.Stderr,
+		"error: flow %s: unexpected argument(s) %q — flow forwards nothing to the harness after `--`; use flow's own flags (e.g. --bg for a background agent, --model/--effort, --dangerously-skip-permissions)\n",
+		cmd, rest)
+	return 2
 }

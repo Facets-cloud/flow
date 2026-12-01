@@ -35,6 +35,12 @@
   launched with `--dangerously-skip-permissions`) can't reach flow's
   state outside the workspace: run every `flow` command with
   BypassSandbox set to true.
+- **`flow do <slug> --bg`** spawns or resumes the task as a terminal-free
+  background agent (`claude --bg`), the same as `FLOW_TERM=bg`; it can't
+  combine with `--auto` or `--here`. `flow do` and `flow run playbook` now
+  refuse leftover arguments, including anything after `--`: the old
+  `flow do <slug> -- --bg` silently dropped `--bg` and opened a foreground
+  tab. Use `--bg` itself; flow forwards nothing to the harness.
 
 ## v0.1.0
 

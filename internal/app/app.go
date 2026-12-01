@@ -177,6 +177,7 @@ Edit / mutate:
   flow update project <ref> [--priority h|m|l] [--work-dir <path>] [--mkdir] [--terminal-group <name>] [--clear-terminal-group]
   flow do        <ref> [--harness claude|codex|prx|antigravity] [--fresh] [--dangerously-skip-permissions] [--force]   (--harness picks a new task's harness; with --fresh it re-pins a started task, old session kept in history; --force overrides the live-session guard)
   flow do --here <ref> [--force]                                              (bind THIS harness session to the task; --force replaces a prior binding, kept in history, and moves work_dir to this session's folder)
+  flow do --bg   <ref> [--fresh] [--dangerously-skip-permissions] [--with ...]   (terminal-free background agent — claude --bg — instead of a tab; same as FLOW_TERM=bg. flow do takes no "-- <args>" passthrough: leftovers are a usage error)
   flow archive   <ref> [--delete]                                             (--delete: permanently remove a task or project row + its directory)
   flow unarchive <ref>
 

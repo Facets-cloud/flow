@@ -82,6 +82,7 @@ func cmdDo(args []string) int {
 	force := fs.Bool("force", false, "open even if the task's harness session is already running elsewhere")
 	here := fs.Bool("here", false, "bind THIS harness session to the task (no new tab); requires a supported harness session")
 	auto := fs.Bool("auto", false, "run headlessly in the background (no tab, no human); the session self-completes via `flow done`. Implies --dangerously-skip-permissions")
+	bgFlag := fs.Bool("bg", false, "spawn or resume the task as a terminal-free background agent (claude --bg), same as $FLOW_TERM=bg; you stay in charge of it, unlike --auto")
 	withInstr := fs.String("with", "", "inject `<instruction>` as the first user message after the bootstrap/resume")
 	withFile := fs.String("with-file", "", "inject 'read instructions at <path>' (mutually exclusive with --with)")
 	model, effort := modelFlags(fs)
@@ -99,6 +100,12 @@ func cmdDo(args []string) int {
 	if err := fs.Parse(fs.Args()[1:]); err != nil {
 		return 2
 	}
+	// Anything left is a second positional or a `-- <args>` passthrough.
+	// flow do forwards nothing to the harness, so refuse instead of
+	// silently dropping it (`-- --bg` used to open a foreground tab).
+	if rc := rejectLeftoverArgs("do", fs.Args()); rc != 0 {
+		return rc
+	}
 
 	injectionText, rc := loadInjectionText(fs, *withInstr, *withFile)
 	if rc != 0 {
@@ -115,6 +122,14 @@ func cmdDo(args []string) int {
 
 	if *auto && *here {
 		fmt.Fprintln(os.Stderr, "error: --auto cannot be used with --here (--auto launches its own detached session; --here binds the current one)")
+		return 2
+	}
+	if *bgFlag && *auto {
+		fmt.Fprintln(os.Stderr, "error: --bg cannot be combined with --auto (both spawn their own session; pick one)")
+		return 2
+	}
+	if *bgFlag && *here {
+		fmt.Fprintln(os.Stderr, "error: --bg cannot be used with --here (--bg launches a background session; --here binds the current one)")
 		return 2
 	}
 	if *here && rejectModelWithHere(*model, *effort) {
@@ -198,12 +213,12 @@ func cmdDo(args []string) int {
 		return 0
 	}
 
-	// Background-agent mode ($FLOW_TERM=bg): spawn a terminal-free
+	// Background-agent mode (--bg or $FLOW_TERM=bg): spawn a terminal-free
 	// background session via the harness's BackgroundLauncher instead of
 	// opening a tab. Checked BEFORE the spawn machinery (parallel to the
 	// --auto branch). bg can't combine with --auto (different spawn
 	// shapes) or --here (binds the current session, no spawn).
-	if spawner.IsBackground() {
+	if *bgFlag || spawner.IsBackground() {
 		if *auto {
 			fmt.Fprintln(os.Stderr, "error: $FLOW_TERM=bg cannot be combined with --auto (both spawn their own session; pick one)")
 			return 2
@@ -817,14 +832,14 @@ func warnOldSessionStillLive(task *flowdb.Task) {
 
 // backgroundLauncherFor returns the harness's BackgroundLauncher
 // capability, or a clean error if the harness can't host background
-// sessions. This is the capability gate for $FLOW_TERM=bg: flow never
+// sessions. This is the capability gate for --bg / $FLOW_TERM=bg: flow never
 // silently falls back to a terminal tab when the pinned harness lacks
 // the capability.
 func backgroundLauncherFor(h harness.Harness) (harness.BackgroundLauncher, error) {
 	bg, ok := h.(harness.BackgroundLauncher)
 	if !ok {
 		return nil, fmt.Errorf(
-			"$FLOW_TERM=bg requested a background agent, but harness %q has no background-session support (claude and prx do) — unset FLOW_TERM to open a terminal tab instead",
+			"a background agent (--bg / $FLOW_TERM=bg) was requested, but harness %q has no background-session support (claude and prx do) — drop --bg / unset FLOW_TERM to open a terminal tab instead",
 			h.Name())
 	}
 	return bg, nil
