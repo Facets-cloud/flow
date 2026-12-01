@@ -11,15 +11,8 @@
 
 ## Unreleased
 
-- **Moving a task that has a session:** `flow update task <slug>
-  --work-dir <new> --fresh` detaches the session (kept in history), moves
-  the task and drops it to backlog; the next `flow do` starts in the new
-  folder. `flow done` does not release a session — never suggest it for a
-  move. `flow do --here <slug> --force` from a session started elsewhere
-  now takes the task over and moves work_dir to that session's folder.
-- `flow update project <slug> --work-dir <path>` exists (new tasks only).
-- `flow archive --delete <ref>` permanently deletes a task or an empty
-  project; ask the user first.
+## v0.1.3
+
 - **Antigravity (`agy`) is a flow harness** (`--harness antigravity`; an
   agy shell is detected by `$ANTIGRAVITY_CONVERSATION_ID`). The skill
   installs to `~/.gemini/config/skills/flow/` and the hooks ship as a
@@ -42,6 +35,17 @@
   `flow do <slug> -- --bg` silently dropped `--bg` and opened a foreground
   tab. Use `--bg` itself; flow forwards nothing to the harness.
 
+## v0.1.2
+
+- **Moving a task that has a session:** `flow update task <slug>
+  --work-dir <new> --fresh` detaches the session (kept in history), moves
+  the task and drops it to backlog; the next `flow do` starts in the new
+  folder. `flow done` does not release a session — never suggest it for a
+  move. `flow do --here <slug> --force` from a session started elsewhere
+  now takes the task over and moves work_dir to that session's folder.
+- `flow update project <slug> --work-dir <path>` exists (new tasks only).
+- `flow archive --delete <ref>` permanently deletes a task or an empty
+  project; ask the user first.
 ## v0.1.0
 
 - **Claude Code: flow's hooks now come from the flow plugin** inside the

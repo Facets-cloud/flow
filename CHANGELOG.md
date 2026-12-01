@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.3] — 2026-12-01
+
 ### Added
 
 - **Antigravity (`agy`) as a session harness.** `flow do|auto --harness
@@ -22,6 +24,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   told to run `flow` with BypassSandbox, since agy's terminal sandbox
   can't reach flow's state outside the workspace. No push wake and no
   background (Agent View) launcher for agy.
+
+### Fixed
+
+- **`flow do <t> -- --bg` no longer silently opens a foreground tab.**
+  `flow do --bg` is now a real flag (same as `FLOW_TERM=bg`; not with
+  `--auto` or `--here`), and `flow do` / `flow run playbook` exit 2 on any
+  leftover arguments instead of dropping them.
 
 ## [0.1.2] — 2026-12-01
 
