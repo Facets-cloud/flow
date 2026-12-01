@@ -1080,3 +1080,104 @@ func TestNoNoticeWithoutSomethingToSay(t *testing.T) {
 		t.Errorf("interactive open saved notice %q", got)
 	}
 }
+
+// v0.1.0 regression: a DB holding a schema_meta flow did not create (the
+// baseline's CREATE IF NOT EXISTS kept it) failed every open with
+// "record compat floor: ... table schema_meta has no column named id".
+// Every foreign shape, from a pre-versioning DB and from one v0.1.0 already
+// migrated, must open, keep the foreign rows aside and record the floor.
+func TestForeignSchemaMetaShapes(t *testing.T) {
+	shapes := []struct {
+		name, ddl string
+		rows      int    // rows the foreign object holds
+		aside     string // where they must survive ("" = a view, dropped)
+	}{
+		{"key-value", `CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT);
+			INSERT INTO schema_meta VALUES ('version', '7'), ('owner', 'x');`, 2, "schema_meta_preflow"},
+		{"floor-without-id", `CREATE TABLE schema_meta (min_binary_schema INTEGER NOT NULL);
+			INSERT INTO schema_meta VALUES (0);`, 1, "schema_meta_preflow"},
+		{"id-not-primary-key", `CREATE TABLE schema_meta (id INTEGER, min_binary_schema INTEGER);
+			INSERT INTO schema_meta VALUES (1, 0);`, 1, "schema_meta_preflow"},
+		{"extra-required-column", `CREATE TABLE schema_meta (id INTEGER PRIMARY KEY, min_binary_schema INTEGER, note TEXT NOT NULL);`, 0, "schema_meta_preflow"},
+		{"empty-columns-only", `CREATE TABLE schema_meta (x);`, 0, "schema_meta_preflow"},
+		{"name-taken", `CREATE TABLE schema_meta_preflow (y); CREATE TABLE schema_meta (k TEXT);
+			INSERT INTO schema_meta VALUES ('a');`, 1, "schema_meta_preflow_2"},
+		{"view", `CREATE VIEW schema_meta AS SELECT 1 AS key;`, 0, ""},
+	}
+	starts := map[string]func(t *testing.T) string{
+		// A pre-versioning DB (user_version 0), as v0.1.0 users upgrade from.
+		"pre-versioning": func(t *testing.T) string {
+			path := loadFixture(t, filepath.Join("testdata", "schemas", "v0.1.0-alpha.41.sql"))
+			if _, err := rawOpen(t, path).Exec(`DROP TABLE IF EXISTS schema_meta`); err != nil {
+				t.Fatal(err)
+			}
+			return path
+		},
+		// A DB some binary at v3 (v0.1.0) left with a foreign schema_meta.
+		"v3": func(t *testing.T) string {
+			path := filepath.Join(t.TempDir(), "flow.db")
+			db, err := OpenDB(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			db.Close()
+			raw := rawOpen(t, path)
+			if _, err := raw.Exec(`DROP TABLE schema_meta; PRAGMA user_version = 3`); err != nil {
+				t.Fatal(err)
+			}
+			return path
+		},
+	}
+	want := freshShape(t)
+	for startName, start := range starts {
+		for _, sh := range shapes {
+			t.Run(startName+"/"+sh.name, func(t *testing.T) {
+				captureWarnings(t)
+				path := start(t)
+				raw := rawOpen(t, path)
+				if _, err := raw.Exec(sh.ddl); err != nil {
+					t.Fatal(err)
+				}
+				raw.Close()
+
+				db, err := OpenDB(path)
+				if err != nil {
+					t.Fatalf("OpenDB: %v", err)
+				}
+				defer db.Close()
+				if v, _ := userVersion(db); v != latestVersion() {
+					t.Errorf("user_version = %d, want %d", v, latestVersion())
+				}
+				var floor int
+				if err := db.QueryRow(`SELECT min_binary_schema FROM schema_meta WHERE id = 1`).Scan(&floor); err != nil {
+					t.Errorf("compat floor: %v", err)
+				}
+				if sh.aside != "" {
+					var n int
+					if err := db.QueryRow(fmt.Sprintf(`SELECT count(*) FROM %q`, sh.aside)).Scan(&n); err != nil || n != sh.rows {
+						t.Errorf("%s: %d rows (%v), want %d", sh.aside, n, err, sh.rows)
+					}
+				}
+				db.Close()
+				n := 0
+				afterMigrate = func(int, int) { n++ }
+				defer func() { afterMigrate = nil }()
+				db2, err := OpenDB(path)
+				if err != nil {
+					t.Fatalf("second OpenDB: %v", err)
+				}
+				defer db2.Close()
+				if n != 0 {
+					t.Errorf("second open migrated again")
+				}
+				// Apart from the kept-aside tables, the schema is the fresh one.
+				if _, err := db2.Exec(`DROP TABLE IF EXISTS schema_meta_preflow; DROP TABLE IF EXISTS schema_meta_preflow_2`); err != nil {
+					t.Fatal(err)
+				}
+				if got := schemaShape(t, db2, legacyColumns); got != want {
+					t.Errorf("schema != fresh schema:\n%s", diffLines(want, got))
+				}
+			})
+		}
+	}
+}
