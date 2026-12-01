@@ -46,6 +46,9 @@ func cmdRunPlaybook(args []string) int {
 	}
 
 	// Reject misuse before we materialize the run-task row.
+	if rc := rejectLeftoverArgs("run playbook", fs.Args()); rc != 0 {
+		return rc
+	}
 	if _, rc := loadInjectionText(fs, *withInstr, *withFile); rc != 0 {
 		return rc
 	}
