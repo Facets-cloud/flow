@@ -7,6 +7,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- **flow.db with a foreign `schema_meta` table no longer fails every
+  command.** 0.1.0 failed with `record compat floor: ... table schema_meta
+  has no column named id` when flow.db already held a `schema_meta` that
+  flow did not create. Migration v4 renames such a table to
+  `schema_meta_preflow` (its rows are kept), drops a view by that name, and
+  creates flow's table.
+
 ## [0.1.0] — 2026-11-30
 
 First release without the alpha suffix.

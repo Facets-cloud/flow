@@ -53,6 +53,98 @@ var migrations = []Migration{
 	{Version: 1, Name: "baseline", Up: baseline},
 	{Version: 2, Name: "model-effort", Up: migrateModelEffort},
 	{Version: 3, Name: "task-session-history", Up: migrateTaskSessionHistory},
+	{Version: 4, Name: "schema-meta-shape", Up: migrateSchemaMetaShape},
+}
+
+// migrateSchemaMetaShape (v4) makes sure schema_meta is flow's table. The
+// baseline creates it with CREATE TABLE IF NOT EXISTS, so a DB that already
+// had some other object named schema_meta (not made by any flow release)
+// kept that one, and the compat-floor write that ends every migration pass
+// failed with "table schema_meta has no column named id" on every open
+// (v0.1.0). A foreign table is renamed aside, data kept; a view is dropped.
+// Then flow's table is created. A no-op when the shape is already right.
+func migrateSchemaMetaShape(q querier) error {
+	var kind string
+	err := q.QueryRow(`SELECT type FROM sqlite_master WHERE name = 'schema_meta'`).Scan(&kind)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("inspect schema_meta: %w", err)
+	}
+	switch kind {
+	case "table":
+		ok, err := schemaMetaIsFlows(q)
+		if err != nil || ok {
+			return err
+		}
+		aside, err := freeTableName(q, "schema_meta_preflow")
+		if err != nil {
+			return err
+		}
+		if _, err := q.Exec(fmt.Sprintf(`ALTER TABLE schema_meta RENAME TO %q`, aside)); err != nil {
+			return fmt.Errorf("rename foreign schema_meta: %w", err)
+		}
+		noticef(q, "flow: flow.db had a schema_meta table flow did not create; kept it as %s\n", aside)
+	case "view":
+		if _, err := q.Exec(`DROP VIEW schema_meta`); err != nil {
+			return fmt.Errorf("drop schema_meta view: %w", err)
+		}
+		noticef(q, "flow: dropped a schema_meta view flow did not create\n")
+	case "":
+	default:
+		return fmt.Errorf("flow.db has a %s named schema_meta; rename it and retry", kind)
+	}
+	_, err = q.Exec(schemaMetaDDL)
+	return err
+}
+
+// schemaMetaIsFlows reports whether schema_meta has flow's shape: an id
+// INTEGER PRIMARY KEY (the upsert's conflict target), min_binary_schema,
+// and no other column the floor upsert would leave NULL against NOT NULL.
+func schemaMetaIsFlows(q querier) (bool, error) {
+	rows, err := q.Query(`SELECT name, type, pk, "notnull", dflt_value IS NOT NULL FROM pragma_table_info('schema_meta')`)
+	if err != nil {
+		return false, fmt.Errorf("inspect schema_meta: %w", err)
+	}
+	defer rows.Close()
+	var id, floor, otherRequired bool
+	pks := 0
+	for rows.Next() {
+		var name, typ string
+		var pk int
+		var notNull, hasDefault bool
+		if err := rows.Scan(&name, &typ, &pk, &notNull, &hasDefault); err != nil {
+			return false, err
+		}
+		if pk > 0 {
+			pks++
+		}
+		switch strings.ToLower(name) {
+		case "id":
+			id = pk > 0 && strings.EqualFold(typ, "INTEGER")
+		case "min_binary_schema":
+			floor = true
+		default:
+			// The floor upsert names only id and min_binary_schema.
+			otherRequired = otherRequired || (notNull && !hasDefault)
+		}
+	}
+	return id && floor && pks == 1 && !otherRequired, rows.Err()
+}
+
+// freeTableName returns base, or base_N for the first N not yet taken.
+func freeTableName(q querier, base string) (string, error) {
+	for i := 1; ; i++ {
+		name := base
+		if i > 1 {
+			name = fmt.Sprintf("%s_%d", base, i)
+		}
+		var n int
+		if err := q.QueryRow(`SELECT count(*) FROM sqlite_master WHERE name = ?`, name).Scan(&n); err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return name, nil
+		}
+	}
 }
 
 // migrateTaskSessionHistory (v3) adds task_session_history: the sessions a
