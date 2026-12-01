@@ -239,12 +239,16 @@ to the agent, not a rewrite of your command; `FLOW_PR_TRAILER=off` drops it.
 ## Works with, does not work with
 
 ```
-works with      Claude Code and Codex as the session harness. Terminals: iTerm,
+works with      Claude Code, Codex and Antigravity (agy) as the session harness. Terminals: iTerm,
                 Terminal.app, Warp, kitty, Ghostty, zellij, tmux. No terminal:
                 headless, resume by name.
 Codex           parity shipped in alpha.35. Honesty: all 479 of my tasks in the
                 last fortnight ran on Claude. The Codex path is tested by
                 contributors, not by my daily use.
+Antigravity     new: `--harness antigravity`. Hooks ship as a flow-owned agy
+                plugin. Degrades: no push wake (mail arrives at the next model
+                call or prompt), the session-start reload rides the first turn
+                after a spawn or resume. Not yet in my daily use.
 a colleague     an opt-in peer link lets your flow message a colleague's flow
                 and their human. Mail between two laptops, not a shared board.
 does not        Jira, Linear, GitHub Issues: no integration, none planned.

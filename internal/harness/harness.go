@@ -41,6 +41,8 @@ const (
 	NameClaude Name = "claude"
 	NameCodex  Name = "codex"
 	NamePrx    Name = "prx"
+	// NameAntigravity is Google's Antigravity CLI (binary `agy`).
+	NameAntigravity Name = "antigravity"
 )
 
 // InjectionMarker prefixes any first-user-message text injected via

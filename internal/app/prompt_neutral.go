@@ -1,8 +1,13 @@
 package app
 
-import "flow/internal/harness/codex"
+import (
+	"strings"
 
-// Session prompts are read by Claude Code, Codex or prx, so they never assume
+	"flow/internal/harness/antigravity"
+	"flow/internal/harness/codex"
+)
+
+// Session prompts are read by Claude Code, Codex, prx or Antigravity, so they never assume
 // one harness. Claude Code has a Skill tool; Codex lists installed skills
 // and reads SKILL.md by path, so the Codex install path is spelled out.
 // Kept shell-safe (no quotes, backticks or dollar signs): bootstrap
@@ -18,8 +23,15 @@ func flowSkillStep() string {
 // leading verb, no trailing period); hook text prefixes its own wording.
 func flowSkillHow() string {
 	s := "invoke it via the Skill tool if your harness has one (prx: activate_skills); otherwise read its SKILL.md"
+	var where []string
 	if p, err := codex.New().SkillInstallPath(); err == nil {
-		s += " (Codex: " + p + ")"
+		where = append(where, "Codex: "+p)
+	}
+	if p, err := antigravity.New().SkillInstallPath(); err == nil {
+		where = append(where, "Antigravity: "+p)
+	}
+	if len(where) > 0 {
+		s += " (" + strings.Join(where, "; ") + ")"
 	}
 	return s + " and the references/ files it points to on demand"
 }

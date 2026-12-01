@@ -40,7 +40,7 @@ the brief, updates and handoff, not from the old session's memory.
 3. **Re-pin into the target harness with the context injected:**
 
    ```
-   flow do <slug> --harness <claude|codex|prx> --fresh --with-file ~/.flow/tasks/<slug>/handoff-YYYY-MM-DD.md
+   flow do <slug> --harness <claude|codex|prx|antigravity> --fresh --with-file ~/.flow/tasks/<slug>/handoff-YYYY-MM-DD.md
    ```
 
    flow prints `--fresh: re-pinned <slug> from <old> to <new>; old <old>

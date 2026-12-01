@@ -20,6 +20,18 @@
 - `flow update project <slug> --work-dir <path>` exists (new tasks only).
 - `flow archive --delete <ref>` permanently deletes a task or an empty
   project; ask the user first.
+- **Antigravity (`agy`) is a flow harness** (`--harness antigravity`; an
+  agy shell is detected by `$ANTIGRAVITY_CONVERSATION_ID`). The skill
+  installs to `~/.gemini/config/skills/flow/` and the hooks ship as a
+  flow-owned agy plugin (`~/.gemini/config/plugins/flow/`); the user's own
+  `~/.gemini/config/hooks.json` is never edited. In an agy session the
+  per-prompt anchor and flow-bus notices arrive as system messages before
+  model calls (agy has no UserPromptSubmit event), and the session-start
+  reload arrives with the first turn after a `flow do` spawn or resume
+  (agy fires SessionStart for new conversations only). Like Codex and
+  prx: no inbox listener (`flow inbox pop --wait` is refused), pop in the
+  foreground when a notice says mail landed; an auto run's close-out
+  sweep is deferred to the supervisor.
 
 ## v0.1.0
 

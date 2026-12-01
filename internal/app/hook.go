@@ -39,6 +39,17 @@ func cmdHook(args []string) int {
 		return 2
 	}
 	sub, rest := args[0], args[1:]
+	hookWrote = false
+	rc := dispatchHook(sub, rest)
+	// agy reads a JSON object from every hook's stdout: a silent no-op
+	// still answers {}.
+	if hookIsAntigravity() && !hookWrote && rc == 0 {
+		fmt.Println("{}")
+	}
+	return rc
+}
+
+func dispatchHook(sub string, rest []string) int {
 	switch sub {
 	case "session-start":
 		return cmdHookSessionStart(rest)
@@ -94,6 +105,7 @@ var hookRawPayload []byte
 // JSON object; hookSessionID is then "" and the env var applies.
 func readHookPayload() (p hookPayload, ok bool) {
 	hookSessionID, hookPrompt, hookPromptKnown = "", "", false
+	agyPayload = nil
 	if fi, err := os.Stdin.Stat(); err != nil || fi.Mode()&os.ModeCharDevice != 0 {
 		return p, false
 	}
@@ -103,6 +115,7 @@ func readHookPayload() (p hookPayload, ok bool) {
 		return p, false
 	}
 	hookRawPayload = raw
+	translateAntigravityPayload(raw, &p)
 	hookSessionID = p.SessionID
 	hookPrompt, hookPromptKnown = p.Prompt, true
 	return p, true
@@ -146,6 +159,19 @@ func cmdHookSessionStart(args []string) int {
 	if loses {
 		return 0
 	}
+	if hookIsAntigravity() {
+		agyRecordProcess(currentSessionID())
+	}
+	return emitSessionStartContext(sessionStartBody(payload))
+}
+
+// sessionStartBody runs the session-start side effects (endpoint and
+// version records, idle mark) and returns the context to inject: the task
+// reload instructions for a bound session, the ambient skill hint for an
+// unbound one. The Antigravity prompt hook reuses it on the first turn of
+// a relaunched agy process (agy fires SessionStart for new conversations
+// only).
+func sessionStartBody(payload hookPayload) string {
 	// Claude socket push: only this hook process sees the session's
 	// socket token, so record it on every start/resume/compaction.
 	recordClaudeEndpoint(currentSessionID())
@@ -164,7 +190,7 @@ func cmdHookSessionStart(args []string) int {
 	if bound == nil {
 		// Unbound sessions are where the human usually sits — surface
 		// their pending-mail count here too (inform-only).
-		return emitAmbientSkillHint()
+		return ambientSkillHint()
 	}
 	slug := bound.Slug
 	pageCtx := busSessionStartContext()
@@ -205,7 +231,7 @@ func cmdHookSessionStart(args []string) int {
 		slug,
 	)
 
-	return emitSessionStartContext(instructions + appendStaleVersionHint() + pageCtx)
+	return instructions + appendStaleVersionHint() + pageCtx
 }
 
 // driverDelegationBlock is the SessionStart context that tells a bound,
@@ -285,14 +311,14 @@ func lookupBoundTaskSlug() string {
 	return ""
 }
 
-// emitAmbientSkillHint is the unbound-session branch of the
+// ambientSkillHint is the unbound-session branch of the
 // SessionStart hook. The user has installed flow — a personal task/
 // session manager and knowledge base — and benefits from having work
 // flow through it. The hint frames that value prop and tells Claude
 // to load the skill; it deliberately does NOT ask Claude to pre-judge
 // whether the user's request is "substantive enough". That gate is
 // the skill's job, not the hook's.
-func emitAmbientSkillHint() int {
+func ambientSkillHint() string {
 	// Substitute the real flow root so the hint points at the right
 	// paths under FLOW_ROOT (default ~/.flow). Falling back to literal
 	// "~/.flow" keeps the hint useful if home-dir lookup fails.
@@ -327,12 +353,18 @@ func emitAmbientSkillHint() int {
 		"done and archived tasks/projects (which need explicit `--status done` / " +
 		"`--include-archived` flags on the list commands). The skill's §4.10 governs " +
 		"how to lazy-load these without reading them eagerly every turn."
-	return emitSessionStartContext(hint + appendStaleVersionHint() + busHumanPendingNotice())
+	return hint + appendStaleVersionHint() + busHumanPendingNotice()
 }
 
 // emitSessionStartContext is a thin wrapper around emitHookContext for
 // the SessionStart event.
 func emitSessionStartContext(ctx string) int {
+	return emitHookContext("SessionStart", withMigrationNotice(ctx))
+}
+
+// withMigrationNotice prefixes a pending flow.db migration notice to
+// session-start context (once; never in a headless auto run).
+func withMigrationNotice(ctx string) string {
 	// Headless auto runs have no human to tell: leave the notice for the
 	// next interactive command.
 	if os.Getenv(autoRunEnvVar) == "" {
@@ -342,13 +374,17 @@ func emitSessionStartContext(ctx string) int {
 				n + "\n" + ctx
 		}
 	}
-	return emitHookContext("SessionStart", ctx)
+	return ctx
 }
 
 // emitHookContext marshals a hookSpecificOutput payload for the given
 // Claude Code hook event name. Used by both SessionStart and
 // UserPromptSubmit hook handlers.
 func emitHookContext(event, ctx string) int {
+	if hookIsAntigravity() {
+		return emitAntigravityContext(event, ctx)
+	}
+	hookWrote = true
 	out := map[string]any{
 		"hookSpecificOutput": map[string]any{
 			"hookEventName":     event,
@@ -388,6 +424,22 @@ func cmdHookUserPromptSubmit(args []string) int {
 	if hookLoses("user-prompt-submit", *src, p) {
 		return 0
 	}
+	// agy: this handler runs on PreInvocation (every model call) — act on
+	// a turn's first call only, and re-inject the session-start context
+	// agy never sent this process (see hook_antigravity.go).
+	restart := ""
+	if hookIsAntigravity() {
+		sid := currentSessionID()
+		if !agyNewTurn(sid) {
+			return 0
+		}
+		if agyRelaunched(sid) && lookupBoundTask() != nil {
+			// "startup" marks the intake turn only for a never-resumed
+			// task (roleBlockFor checks session_last_resumed).
+			p.Source = "startup"
+			restart = withMigrationNotice(sessionStartBody(p)) + "\n\n"
+		}
+	}
 	t := lookupBoundTask()
 	if t != nil && !isAutoRunSession(t) {
 		markSessionState(t.Slug, flowdb.SessionBusy)
@@ -411,7 +463,7 @@ func cmdHookUserPromptSubmit(args []string) int {
 			"offer to close it out. Else proceed silently.",
 		t.Name, t.Slug, role,
 	)
-	return emitHookContext("UserPromptSubmit", anchor+pageCtx)
+	return emitHookContext("UserPromptSubmit", restart+anchor+pageCtx)
 }
 
 // cmdHookPreToolUse implements `flow hook pre-tool-use`, wired as a

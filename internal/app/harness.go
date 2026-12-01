@@ -9,6 +9,7 @@ import (
 
 	"flow/internal/flowdb"
 	"flow/internal/harness"
+	"flow/internal/harness/antigravity"
 	"flow/internal/harness/claude"
 	"flow/internal/harness/codex"
 	"flow/internal/harness/prx"
@@ -23,7 +24,7 @@ func allHarnesses() []harness.Harness {
 		claude.New(),
 		codex.New(),
 		prx.New(),
-		// gemini.New(),   // wired when the gemini adapter lands
+		antigravity.New(),
 	}
 }
 

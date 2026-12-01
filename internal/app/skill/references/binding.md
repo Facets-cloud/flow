@@ -16,7 +16,7 @@ flow do --here <slug>
 
 Flow detects the active harness automatically: Claude Code exposes
 `$CLAUDE_CODE_SESSION_ID`; Codex exposes `$CODEX_THREAD_ID`; prx exposes
-`$PRAXIS_SESSION_ID`. It validates the
+`$PRAXIS_SESSION_ID`; Antigravity exposes `$ANTIGRAVITY_CONVERSATION_ID`. It validates the
 identifier, writes it to `tasks.session_id`, pins `tasks.harness`, and moves
 the task to `in-progress`. No terminal tab is spawned.
 

@@ -1840,6 +1840,10 @@ func parentListenerReminder() string {
 		return "  prx parent: no inbox listener — the child's reports surface as flow-bus notices at your " +
 			"next tool call or prompt; then run a one-shot `flow inbox pop` in the foreground."
 	}
+	if sessionHarness(nil) == harness.NameAntigravity {
+		return "  Antigravity parent: no inbox listener — the child's reports surface as flow-bus notices at your " +
+			"next step or prompt; then run a one-shot `flow inbox pop` in the foreground."
+	}
 	if sessionHarness(nil) == harness.NameCodex {
 		return "  Codex parent: no inbox listener — the child's reports surface as flow-bus notices at your " +
 			"next tool call or prompt; then run a one-shot `flow inbox pop` in the foreground."
