@@ -18,8 +18,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `~/.gemini/config/skills/flow/`, hooks as a flow-owned plugin in
   `~/.gemini/config/plugins/flow/`). flow translates agy's hook protocol
   (camelCase payloads, `injectSteps` output); its prompt hook runs on
-  PreInvocation once per turn. No push wake and no background (Agent
-  View) launcher for agy.
+  PreInvocation once per turn (`invocationNum` 0), and agy sessions are
+  told to run `flow` with BypassSandbox, since agy's terminal sandbox
+  can't reach flow's state outside the workspace. No push wake and no
+  background (Agent View) launcher for agy.
 
 ## [0.1.2] — 2026-12-01
 

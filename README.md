@@ -248,7 +248,11 @@ Codex           parity shipped in alpha.35. Honesty: all 479 of my tasks in the
 Antigravity     new: `--harness antigravity`. Hooks ship as a flow-owned agy
                 plugin. Degrades: no push wake (mail arrives at the next model
                 call or prompt), the session-start reload rides the first turn
-                after a spawn or resume. Not yet in my daily use.
+                after a spawn or resume; agy's terminal sandbox blocks flow's
+                state outside the workspace, so the agent runs `flow` with
+                BypassSandbox (the session context tells it to). The first
+                interactive launch in a new folder asks agy's workspace-trust
+                question. Not yet in my daily use.
 a colleague     an opt-in peer link lets your flow message a colleague's flow
                 and their human. Mail between two laptops, not a shared board.
 does not        Jira, Linear, GitHub Issues: no integration, none planned.

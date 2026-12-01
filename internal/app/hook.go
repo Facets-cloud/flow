@@ -190,7 +190,7 @@ func sessionStartBody(payload hookPayload) string {
 	if bound == nil {
 		// Unbound sessions are where the human usually sits — surface
 		// their pending-mail count here too (inform-only).
-		return ambientSkillHint()
+		return ambientSkillHint() + agySandboxHint()
 	}
 	slug := bound.Slug
 	pageCtx := busSessionStartContext()
@@ -231,7 +231,23 @@ func sessionStartBody(payload hookPayload) string {
 		slug,
 	)
 
-	return instructions + appendStaleVersionHint() + pageCtx
+	return instructions + appendStaleVersionHint() + agySandboxHint() + pageCtx
+}
+
+// agySandboxHint tells an Antigravity agent to run flow outside agy's
+// terminal sandbox. Live agy 1.5.20 (sandbox on, the default unless
+// launched with --dangerously-skip-permissions) refuses reads, writes and
+// exec under $HOME outside the workspace, so a sandboxed `flow` can't
+// reach $FLOW_ROOT, and a flow binary under $HOME won't even start
+// ("operation not permitted"). Hooks run outside the sandbox and are
+// unaffected. "" outside agy.
+func agySandboxHint() string {
+	if !hookIsAntigravity() {
+		return ""
+	}
+	return " Antigravity terminal sandbox: flow keeps its state outside this workspace, so a sandboxed " +
+		"`flow` command fails (\"operation not permitted\"). Run every `flow` command with BypassSandbox " +
+		"set to true from the first call; don't wait for a sandbox failure first."
 }
 
 // driverDelegationBlock is the SessionStart context that tells a bound,

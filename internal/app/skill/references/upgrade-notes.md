@@ -31,7 +31,10 @@
   (agy fires SessionStart for new conversations only). Like Codex and
   prx: no inbox listener (`flow inbox pop --wait` is refused), pop in the
   foreground when a notice says mail landed; an auto run's close-out
-  sweep is deferred to the supervisor.
+  sweep is deferred to the supervisor. agy's terminal sandbox (on unless
+  launched with `--dangerously-skip-permissions`) can't reach flow's
+  state outside the workspace: run every `flow` command with
+  BypassSandbox set to true.
 
 ## v0.1.0
 

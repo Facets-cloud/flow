@@ -118,7 +118,7 @@ func TestAgySessionStartBoundInjectsSystemMessage(t *testing.T) {
 		t.Fatalf("rc=%d", rc)
 	}
 	ctx := injected(t, out)
-	for _, want := range []string{`flow execution session for task "ag"`, "Antigravity session", "do NOT arm an inbox listener"} {
+	for _, want := range []string{`flow execution session for task "ag"`, "Antigravity session", "do NOT arm an inbox listener", "BypassSandbox"} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("SessionStart missing %q:\n%s", want, ctx)
 		}
@@ -138,7 +138,7 @@ func TestAgySessionStartUnboundAmbientHint(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	stubAgyPID(t, 0)
 	_, out := agyHookRun(t, agyPayloadJSON(t, map[string]any{"hookEventName": "SessionStart"}), "session-start")
-	if ctx := injected(t, out); !strings.Contains(ctx, "not bound to a flow task") {
+	if ctx := injected(t, out); !strings.Contains(ctx, "not bound to a flow task") || !strings.Contains(ctx, "BypassSandbox") {
 		t.Errorf("unbound SessionStart:\n%s", ctx)
 	}
 }
@@ -159,12 +159,16 @@ func TestAgyPromptHookOncePerTurnAndRelaunchReload(t *testing.T) {
 	if !strings.Contains(ctx, `flow session → task "ag"`) || !strings.Contains(ctx, "re-load your task context") {
 		t.Errorf("first turn:\n%s", ctx)
 	}
-	// A later model call of the same turn: silent {}.
-	m := turn(3, "hello")
-	m["invocationNum"] = 4
-	_, out = agyHookRun(t, agyPayloadJSON(t, m), "user-prompt-submit")
-	if strings.TrimSpace(out) != "{}" {
-		t.Errorf("same turn answered %q, want {}", out)
+	// Later model calls of the same turn: silent {}. Live agy (1.5.20)
+	// reports initialNumSteps as the step count before EACH model call, so
+	// it grows within a turn; invocationNum is what restarts at 0.
+	for i, steps := range []int{6, 9, 12} {
+		m := turn(steps, "hello")
+		m["invocationNum"] = i + 1
+		_, out = agyHookRun(t, agyPayloadJSON(t, m), "user-prompt-submit")
+		if strings.TrimSpace(out) != "{}" {
+			t.Errorf("same turn, invocation %d answered %q, want {}", i+1, out)
+		}
 	}
 	// Next turn, same process: the anchor only.
 	_, out = agyHookRun(t, agyPayloadJSON(t, turn(9, "next")), "user-prompt-submit")

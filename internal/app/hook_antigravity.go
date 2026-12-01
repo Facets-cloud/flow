@@ -23,9 +23,9 @@ import (
 //     handler that says nothing still answers {} (cmdHook).
 //
 // agy has no UserPromptSubmit event. flow installs its prompt handler on
-// PreInvocation (before every model call) and acts once per turn
-// (agyNewTurn). agy fires SessionStart for new conversations only, so the
-// prompt handler also re-injects the session-start context on the first
+// PreInvocation (before every model call) and acts once per turn, on
+// invocationNum 0 (agyNewTurn). agy fires SessionStart for new
+// conversations only, so the prompt handler also re-injects the session-start context on the first
 // turn of a relaunched agy process (`flow do` resume, or the first turn of
 // a `flow do` spawn, whose conversation was minted by a probe that saw
 // SessionStart while still unbound).
@@ -35,8 +35,7 @@ type agyHookPayload struct {
 	ConversationID     string `json:"conversationId"`
 	HookEventName      string `json:"hookEventName"`
 	LastUserInput      string `json:"lastUserInput"`
-	InvocationNum      int    `json:"invocationNum"`
-	InitialNumSteps    int    `json:"initialNumSteps"`
+	InvocationNum      *int   `json:"invocationNum"`
 	ContinuationActive bool   `json:"continuationActive"`
 	ToolCall           struct {
 		ID string `json:"id"`
@@ -193,14 +192,19 @@ func agyRecordProcess(sid string) {
 }
 
 // agyNewTurn reports whether this PreInvocation call is the first model
-// call of a turn, i.e. whether the prompt handler should act. It keys the
-// turn on the step count at turn start plus the latest user input, both
-// constant across a turn's model calls, and records it.
+// call of a turn, i.e. whether the prompt handler should act. agy numbers
+// a turn's model calls from 0 (invocationNum). initialNumSteps is NOT a
+// turn key: live agy (1.5.20) sends the step count before each model
+// call, so it grows within a turn. A payload without invocationNum falls
+// back to recording the latest user input and acting when it changes.
 func agyNewTurn(sid string) bool {
 	if agyPayload == nil || sid == "" {
 		return true
 	}
-	sum := sha256.Sum256([]byte(strconv.Itoa(agyPayload.InitialNumSteps) + "\x00" + agyPayload.LastUserInput))
+	if agyPayload.InvocationNum != nil {
+		return *agyPayload.InvocationNum == 0
+	}
+	sum := sha256.Sum256([]byte(agyPayload.LastUserInput))
 	turn := hex.EncodeToString(sum[:8])
 	s, _ := readAgyState(sid)
 	if s.Turn == turn {
