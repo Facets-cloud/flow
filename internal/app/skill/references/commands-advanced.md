@@ -51,7 +51,7 @@ ever added, never removed or retyped without a schema bump):
   is_error?}` with `role` user|assistant|tool and `kind`
   text|thinking|tool_call|tool_result. A tool call's `text` summarises
   its input: Claude Code calls get the text view's summary (e.g.
-  `$ <command>`, a file path); Codex and prx calls carry the raw
+  `$ <command>`, a file path); Codex, prx and Antigravity calls carry the raw
   arguments truncated to 500 bytes. Either may span lines. Tool results
   are truncated like the text view.
 

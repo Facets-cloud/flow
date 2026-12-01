@@ -433,6 +433,13 @@ func inboxPop(args []string) int {
 			"run a one-shot `flow inbox pop` in the foreground (exit 3)")
 		return popExitNoListener
 	}
+	// Antigravity: no streaming listener and no push channel either.
+	if *wait && sessionHarness(nil) == harness.NameAntigravity {
+		fmt.Fprintln(os.Stderr, "flow inbox pop --wait: refused in an Antigravity session — agy has no streaming "+
+			"listener, so a background wait would ack your mail unseen; when a flow-bus notice says mail landed, "+
+			"run a one-shot `flow inbox pop` in the foreground (exit 3)")
+		return popExitNoListener
+	}
 	db, err := openBusDB()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)

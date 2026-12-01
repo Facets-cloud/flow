@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"flow/internal/flowdb"
+	"flow/internal/harness"
+	"flow/internal/harness/antigravity"
 	"flow/internal/harness/claude"
 	"flow/internal/harness/codex"
 )
@@ -89,6 +91,11 @@ func upgradeNoticeContext(bound *flowdb.Task) string {
 func upgradeNotesPath(bound *flowdb.Task) string {
 	notes := func(skillMD string) string {
 		return filepath.Join(filepath.Dir(skillMD), "references", "upgrade-notes.md")
+	}
+	if sessionHarness(bound) == harness.NameAntigravity {
+		if p, err := antigravity.New().SkillInstallPath(); err == nil {
+			return notes(p)
+		}
 	}
 	cx := codex.New()
 	if isCodexSession(bound) {
