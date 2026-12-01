@@ -7,6 +7,29 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-01
+
+### Added
+
+- **`flow update task <t> --work-dir <new> --fresh`.** Moves a task that
+  already has a session: the session is detached (kept in session history,
+  reason `move`), the task moves and drops to backlog, and the next
+  `flow do` / `flow do --here` starts in the new folder. Refused for done
+  tasks and running auto runs.
+- **`flow update project <p> --work-dir <path> [--mkdir]`.** Sets the
+  folder for new tasks in the project; existing tasks keep theirs.
+- **`flow archive --delete <ref>`.** Permanently deletes a task (children
+  are detached) or a project with nothing left in it.
+
+### Fixed
+
+- **Moving a task with a session no longer dead-ends.** The refusal used to
+  say `flow done` releases the session, which it never did. It now offers
+  `--fresh`.
+- **`flow do --here <t> --force` from a session started in another folder**
+  now takes the task over: work_dir follows that session, and the replaced
+  session is kept in history (reason `replaced`).
+
 ## [0.1.1] — 2026-12-01
 
 ### Fixed
