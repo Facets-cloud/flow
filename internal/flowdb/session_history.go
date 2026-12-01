@@ -6,7 +6,8 @@ import (
 )
 
 // task_session_history records the sessions a task has LEFT: every time
-// `flow do --fresh` (optionally with --harness to re-pin) replaces a
+// `flow do --fresh` (optionally with --harness to re-pin), `flow update task
+// --work-dir --fresh` or `flow do --here --force` replaces a
 // task's session, the old (harness, session_id) lands there so its
 // transcript stays findable. The live session stays on tasks.session_id.
 // The table is created by migration v3 (migrate.go).
@@ -17,7 +18,7 @@ type PriorSession struct {
 	SessionID      string  `json:"session_id"`
 	SessionStarted *string `json:"session_started"` // null when unknown
 	EndedAt        string  `json:"ended_at"`
-	Reason         string  `json:"reason"` // "fresh" | "repin"
+	Reason         string  `json:"reason"` // "fresh" | "repin" | "move" (update --work-dir --fresh) | "replaced" (do --here --force)
 }
 
 // execer is satisfied by *sql.DB and *sql.Tx.

@@ -1661,12 +1661,15 @@ func cmdDoHere(query string, force bool) int {
 	}
 
 	// A never-bound task has no transcript keyed on its work_dir yet:
-	// adopt this session's start dir instead of refusing the bind.
+	// adopt this session's start dir instead of refusing the bind. A
+	// --force replacement adopts it too: the old session (the only thing
+	// tying work_dir to the old directory) is leaving, so work_dir must
+	// follow the session being bound, or a session started elsewhere
+	// could never take the task over.
 	adopted := ""
-	if !task.SessionID.Valid || task.SessionID.String == "" {
-		if start := sessionStartDir(h, sid); start != "" && start != task.WorkDir {
-			task.WorkDir, adopted = start, start
-		}
+	replacing := task.SessionID.Valid && task.SessionID.String != ""
+	if start := sessionStartDir(h, sid); start != "" && start != task.WorkDir {
+		task.WorkDir, adopted = start, start
 	}
 
 	// Invariant validation. Any task with session_id has work_dir
@@ -1694,21 +1697,36 @@ func cmdDoHere(query string, force bool) int {
 	}
 
 	now := flowdb.NowISO()
+	tx, err := db.Begin()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: begin tx: %v\n", err)
+		return 1
+	}
+	defer tx.Rollback()
+	// A --force replacement keeps the old session in the task's session
+	// history, like `flow do --fresh`, so its transcript stays findable.
+	if replacing {
+		if err := flowdb.RecordPriorSession(tx, task.Slug, task.Harness.String,
+			task.SessionID.String, task.SessionStarted.String, "replaced"); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			return 1
+		}
+	}
 	// Also writes harness — for a previously-unpinned task this
 	// is the first bind; for a same-harness --here it's a no-op
 	// write; for a --force harness switch it persists the swap
 	// alongside the new session_id.
-	res, err := db.Exec(
+	res, err := tx.Exec(
 		`UPDATE tasks SET
 			session_id      = ?,
-			session_started = COALESCE(session_started, ?),
+			session_started = CASE WHEN ? THEN ? ELSE COALESCE(session_started, ?) END,
 			status          = 'in-progress',
 			status_changed_at = CASE WHEN status != 'in-progress' THEN ? ELSE status_changed_at END,
 			harness         = ?,
 			work_dir        = ?,
 			updated_at      = ?
 		WHERE slug = ?`,
-		sid, now, now, string(h.Name()), task.WorkDir, now, task.Slug,
+		sid, replacing, now, now, now, string(h.Name()), task.WorkDir, now, task.Slug,
 	)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: bind session: %v\n", err)
@@ -1717,6 +1735,13 @@ func cmdDoHere(query string, force bool) int {
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		fmt.Fprintf(os.Stderr, "error: task %q not updated\n", task.Slug)
 		return 1
+	}
+	if err := tx.Commit(); err != nil {
+		fmt.Fprintf(os.Stderr, "error: commit: %v\n", err)
+		return 1
+	}
+	if replacing {
+		fmt.Printf("--force: replaced session %s (kept in history)\n", task.SessionID.String)
 	}
 	fmt.Printf("Bound %s to this session (%s)\n", task.Slug, sid)
 	if adopted != "" {
@@ -1755,11 +1780,17 @@ func sessionStartDir(h harness.Harness, sid string) string {
 // directory against that session and refuses, so no repoint is offered.
 func repointHint(slug, started, boundSID string) string {
 	if boundSID != "" {
+		dir := "<dir>"
+		if started != "" {
+			dir = spawner.ShellQuote(started)
+		}
 		return fmt.Sprintf(
-			"  - work_dir can't move to this session's directory: the task is still bound to session %s,\n"+
-				"    and `flow update task %s --work-dir` accepts only that session's start directory.\n"+
-				"    continue the task in that session, or use the new tab above.\n",
-			boundSID, slug)
+			"  - move the task to this session's directory: the task is still bound to session %s, so detach it\n"+
+				"    (kept in history) and move in one step, then bind:\n"+
+				"      flow update task %s --work-dir %s --fresh\n"+
+				"      flow do --here %s\n"+
+				"    (<dir> is the directory this session was STARTED in, not the shell's current directory)\n",
+			boundSID, slug, dir, slug)
 	}
 	if started == "" {
 		return fmt.Sprintf(

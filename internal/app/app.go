@@ -167,17 +167,17 @@ Read:
 
 Edit / mutate:
   flow edit        <ref>
-  flow update task    <ref> [--work-dir <path>] [--mkdir]
+  flow update task    <ref> [--work-dir <path>] [--mkdir] [--fresh]   (--fresh: detach the session, kept in history, so a bound task can move)
                             [--status <s>] [--priority h|m|l]
                             [--assignee <name>] [--clear-assignee]
                             [--due-date <date>] [--clear-due]
                             [--waiting "<who or what>"] [--clear-waiting]
                             [--tag <t> ...] [--remove-tag <t> ...] [--clear-tags]
                             [--project <slug>] [--clear-project]
-  flow update project <ref> [--priority h|m|l] [--terminal-group <name>] [--clear-terminal-group]
+  flow update project <ref> [--priority h|m|l] [--work-dir <path>] [--mkdir] [--terminal-group <name>] [--clear-terminal-group]
   flow do        <ref> [--harness claude|codex|prx] [--fresh] [--dangerously-skip-permissions] [--force]   (--harness picks a new task's harness; with --fresh it re-pins a started task, old session kept in history; --force overrides the live-session guard)
-  flow do --here <ref> [--force]                                              (bind THIS harness session to the task; --force overwrites a prior binding)
-  flow archive   <ref>
+  flow do --here <ref> [--force]                                              (bind THIS harness session to the task; --force replaces a prior binding, kept in history, and moves work_dir to this session's folder)
+  flow archive   <ref> [--delete]                                             (--delete: permanently remove a task or project row + its directory)
   flow unarchive <ref>
 
 Message bus (directed + broadcast, CLI-only — see flow skill §4.18):
