@@ -98,7 +98,7 @@ mini-commands like `flow priority` / `flow due` / `flow waiting` /
 
 ```
 flow update task <ref>
-    [--work-dir <path>] [--mkdir]
+    [--work-dir <path>] [--mkdir] [--fresh]
     [--status backlog|in-progress|done]
     [--priority high|medium|low]
     [--assignee <name>] [--clear-assignee]
@@ -109,6 +109,7 @@ flow update task <ref>
 
 flow update project <ref>
     [--priority high|medium|low]
+    [--work-dir <path>] [--mkdir]   (default for NEW tasks; existing tasks keep theirs)
     [--terminal-group <name>] [--clear-terminal-group]
 ```
 
@@ -116,7 +117,15 @@ When to use which flag:
 
 - **`--work-dir <path>`** — the repo moved on disk (renamed parent,
   moved between drives, cloned to a new path). Pass `--mkdir` if the
-  new path doesn't exist yet.
+  new path doesn't exist yet. A task with a session is keyed to the
+  folder that session started in, so a move elsewhere is refused unless
+  you add `--fresh`: it detaches the session (kept in the task's
+  session history, `flow show task --json`), drops the task to backlog,
+  and the next `flow do` / `flow do --here` starts a new session in the
+  new folder. `flow done` never releases a session. A session already
+  started in the new folder can instead take the task over with `flow
+  do --here <slug> --force` (old session kept in history, work_dir
+  follows). Refused for a done task (reopen first) or a running auto run.
 - **`--status <s>`** — primary use case is rolling a `done` task back
   to `in-progress` so `flow do` will reopen it (the do-from-done path
   is gated). Also handy for in-progress → backlog to "demote" a task

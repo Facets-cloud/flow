@@ -183,13 +183,13 @@ Read
 
 Edit / mutate
   flow edit           <ref>          opens brief.md in $EDITOR, bumps updated_at
-  flow update task    <ref> [--work-dir <path>] [--mkdir]
+  flow update task    <ref> [--work-dir <path>] [--mkdir] [--fresh]
                             [--status backlog|in-progress|done] [--priority high|medium|low]
                             [--assignee <name>] [--clear-assignee]
                             [--due-date <date>] [--clear-due]
                             [--waiting "<who or what>"] [--clear-waiting]
-  flow update project <ref> [--priority high|medium|low]
-  flow archive        <ref>
+  flow update project <ref> [--priority high|medium|low] [--work-dir <path>]
+  flow archive        <ref> [--delete]   (--delete: task/project gone for good)
   flow unarchive      <ref>
   (flow edit, flow archive, flow unarchive also accept playbook refs)
 

@@ -1611,32 +1611,25 @@ func TestCmdAddTaskNoHereBindWarning(t *testing.T) {
 	}
 }
 
-// TestCmdDoHereForceRefusalOmitsRepoint pins the --force case of GH #173:
-// the task is still bound to another session, so `flow update task
-// --work-dir <this session's dir>` would be refused. The hint must not
-// offer it, and must name the binding that blocks it.
-func TestCmdDoHereForceRefusalOmitsRepoint(t *testing.T) {
-	setupFlowRoot(t)
-	started, elsewhere := realTempDir(t), realTempDir(t)
+// TestRepointHintWhileBoundOffersFreshMove pins the --force case of GH
+// #173 after Anshul's report: a --force bind now adopts the new session's
+// start dir (TestDoHereForceAdoptsNewSessionDir), so this hint only shows
+// when that dir is unknown. A plain `flow update task --work-dir` would be
+// refused while the old session is bound, so the hint offers the --fresh
+// move, and must name the binding.
+func TestRepointHintWhileBoundOffersFreshMove(t *testing.T) {
 	const other = "55555555-6666-4777-8888-999999999999"
-	const sid = "66666666-7777-4888-8999-aaaaaaaaaaaa"
-	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
-	if rc := cmdAdd([]string{"task", "bound-elsewhere", "--work-dir", elsewhere}); rc != 0 {
-		t.Fatalf("seed task rc=%d", rc)
+	got := repointHint("bound-elsewhere", "", other)
+	for _, want := range []string{
+		"still bound to session " + other,
+		"flow update task bound-elsewhere --work-dir <dir> --fresh",
+		"flow do --here bound-elsewhere",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("hint missing %q; got:\n%s", want, got)
+		}
 	}
-	bindSession(t, "bound-elsewhere", other)
-	t.Setenv("CLAUDE_CODE_SESSION_ID", sid)
-	writeClaudeTranscript(t, started, sid)
-
-	stderr := captureStderr(t)
-	if rc := cmdDoHere("bound-elsewhere", true); rc != 1 {
-		t.Fatalf("cmdDoHere --force rc=%d, want 1", rc)
-	}
-	got := stderr()
-	if strings.Contains(got, "--work-dir "+spawner.ShellQuote(started)) {
-		t.Errorf("hint offers a repoint that update would refuse:\n%s", got)
-	}
-	if want := "still bound to session " + other; !strings.Contains(got, want) {
-		t.Errorf("stderr missing %q; got:\n%s", want, got)
+	if strings.Contains(got, "flow done") {
+		t.Errorf("hint recommends flow done, which does not release the session:\n%s", got)
 	}
 }

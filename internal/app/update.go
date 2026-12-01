@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"flow/internal/flowdb"
+	"flow/internal/spawner"
 	"fmt"
 	"os"
 	"strings"
@@ -53,6 +54,7 @@ func cmdUpdateTask(args []string) int {
 	fs := flagSet("update task")
 	workDir := fs.String("work-dir", "", "new absolute work directory")
 	mkdir := fs.Bool("mkdir", false, "create --work-dir if it does not exist")
+	freshMove := fs.Bool("fresh", false, "with --work-dir: detach the task's session (kept in history) so it can move; the next flow do starts a new session there")
 	status := fs.String("status", "", "new status: backlog|in-progress|done")
 	priority := fs.String("priority", "", "new priority: high|medium|low")
 	assignee := fs.String("assignee", "", "new assignee (use \"\" to keep, --clear-assignee to clear)")
@@ -73,6 +75,10 @@ func cmdUpdateTask(args []string) int {
 	}
 	if *mkdir && *workDir == "" {
 		fmt.Fprintln(os.Stderr, "error: --mkdir requires --work-dir <path>")
+		return 2
+	}
+	if *freshMove && *workDir == "" {
+		fmt.Fprintln(os.Stderr, "error: --fresh requires --work-dir <path> (it detaches the session so the task can move)")
 		return 2
 	}
 	anyField := *workDir != "" || *status != "" || *priority != "" ||
@@ -195,7 +201,12 @@ func cmdUpdateTask(args []string) int {
 		// invariant-violating row" a supported path: the user
 		// points work_dir at the cwd the harness was really
 		// started in.
-		if absWorkDir != task.WorkDir && task.SessionID.Valid && task.SessionID.String != "" {
+		bound := task.SessionID.Valid && task.SessionID.String != ""
+		if absWorkDir != task.WorkDir && bound && *freshMove {
+			if rc := detachSessionForMove(db, task, now); rc != 0 {
+				return rc
+			}
+		} else if absWorkDir != task.WorkDir && bound {
 			h, hErr := harnessForTask(task)
 			if hErr != nil {
 				fmt.Fprintf(os.Stderr, "error: %v\n", hErr)
@@ -205,9 +216,10 @@ func cmdUpdateTask(args []string) int {
 				fmt.Fprintf(os.Stderr,
 					"error: can't move task %q's work_dir to %q while session %s is attached — the harness transcript isn't there:\n"+
 						"  %v\n"+
-						"to change work_dir without losing the session, point it at where the harness was actually started. "+
-						"to abandon the session entirely, release it first via `flow done %s` (or re-bootstrap with `flow do %s --fresh`), then re-run this update.\n",
-					task.Slug, absWorkDir, task.SessionID.String, err, task.Slug, task.Slug)
+						"to keep the session, point work_dir at where the harness was actually started.\n"+
+						"to move the task anyway, re-run with --fresh: the session is detached (kept in the task's session history) and the next `flow do %s` starts a new one in the new directory:\n"+
+						"  flow update task %s --work-dir %s --fresh\n",
+					task.Slug, absWorkDir, task.SessionID.String, err, task.Slug, task.Slug, spawner.ShellQuote(absWorkDir))
 				return 1
 			}
 		}
@@ -349,6 +361,62 @@ func cmdUpdateTask(args []string) int {
 	return 0
 }
 
+// detachSessionForMove is `flow update task --work-dir <new> --fresh`:
+// the task's session is keyed on its old work_dir, so it is moved into
+// the task's session history (reason "move", the transcript stays
+// findable) and cleared from the row. A task without a session must be
+// in backlog (schema CHECK), so an in-progress task drops to backlog
+// until the next `flow do` / `flow do --here` starts a session in the new
+// directory and flips it back. A done task is refused: reopen it first.
+// A running autonomous run is refused too: its supervisor still drives
+// that session.
+func detachSessionForMove(db *sql.DB, task *flowdb.Task, now string) int {
+	if task.Status == "done" {
+		fmt.Fprintf(os.Stderr,
+			"error: task %q is done; reopen it first (flow update task %s --status in-progress), then move it with --fresh\n",
+			task.Slug, task.Slug)
+		return 1
+	}
+	reconcileAutoRun(db, task)
+	if task.AutoRunStatus.Valid && task.AutoRunStatus.String == "running" {
+		fmt.Fprintf(os.Stderr,
+			"error: task %q has an autonomous run in progress (pid %d); wait for it to finish before moving its work_dir\n",
+			task.Slug, task.AutoRunPID.Int64)
+		return 1
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: begin tx: %v\n", err)
+		return 1
+	}
+	defer tx.Rollback()
+	if err := flowdb.RecordPriorSession(tx, task.Slug, task.Harness.String,
+		task.SessionID.String, task.SessionStarted.String, "move"); err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		return 1
+	}
+	if _, err := tx.Exec(
+		`UPDATE tasks SET session_id=NULL, status='backlog',
+		 status_changed_at = CASE WHEN status != 'backlog' THEN ? ELSE status_changed_at END,
+		 updated_at=? WHERE slug=?`,
+		now, now, task.Slug,
+	); err != nil {
+		fmt.Fprintf(os.Stderr, "error: detach session: %v\n", err)
+		return 1
+	}
+	if err := tx.Commit(); err != nil {
+		fmt.Fprintf(os.Stderr, "error: commit: %v\n", err)
+		return 1
+	}
+	fmt.Printf("--fresh: detached session %s (kept in history)\n", task.SessionID.String)
+	if task.Status != "backlog" {
+		fmt.Printf("status → backlog (no session until the next `flow do %s`)\n", task.Slug)
+	}
+	task.SessionID = sql.NullString{}
+	task.Status = "backlog"
+	return 0
+}
+
 // stringSliceFlag adapts a *[]string into a flag.Value so the same
 // flag name can be passed multiple times and accumulate. Used for
 // repeatable `--tag` / `--remove-tag` on `flow update task`.
@@ -371,10 +439,9 @@ func isValidStatus(s string) bool {
 	return s == "backlog" || s == "in-progress" || s == "done"
 }
 
-// cmdUpdateProject implements `flow update project <ref> [--priority <p>]`.
-// Project field edits are minimal — priority is the only post-creation
-// field with a real reason to change. Status and other shape edits go
-// through `flow archive` / `flow edit`.
+// cmdUpdateProject implements `flow update project <ref> [--priority <p>]
+// [--work-dir <path> [--mkdir]] [--terminal-group <g> | --clear-terminal-group]`.
+// Status and other shape edits go through `flow archive` / `flow edit`.
 func cmdUpdateProject(args []string) int {
 	if len(args) < 1 {
 		fmt.Fprintln(os.Stderr, "error: update project requires a project ref")
@@ -383,14 +450,20 @@ func cmdUpdateProject(args []string) int {
 	ref := args[0]
 	fs := flagSet("update project")
 	priority := fs.String("priority", "", "new priority: high|medium|low")
+	workDir := fs.String("work-dir", "", "new absolute work directory for the project (existing tasks keep theirs)")
+	mkdir := fs.Bool("mkdir", false, "create --work-dir if it does not exist")
 	terminalGroup := fs.String("terminal-group", "", "where flow do opens this project's task tabs (Rex session label)")
 	clearTerminalGroup := fs.Bool("clear-terminal-group", false, "open task tabs wherever flow do runs from")
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
 	}
 	group := strings.TrimSpace(*terminalGroup)
-	if *priority == "" && group == "" && !*clearTerminalGroup {
-		fmt.Fprintln(os.Stderr, "error: give at least one of --priority, --terminal-group, --clear-terminal-group")
+	if *mkdir && *workDir == "" {
+		fmt.Fprintln(os.Stderr, "error: --mkdir requires --work-dir <path>")
+		return 2
+	}
+	if *priority == "" && group == "" && !*clearTerminalGroup && *workDir == "" {
+		fmt.Fprintln(os.Stderr, "error: give at least one of --priority, --work-dir, --terminal-group, --clear-terminal-group")
 		return 2
 	}
 	if *priority != "" && !isValidPriority(*priority) {
@@ -405,6 +478,15 @@ func cmdUpdateProject(args []string) int {
 	if *terminalGroup != "" && group == "" {
 		fmt.Fprintln(os.Stderr, "error: --terminal-group must not be blank (use --clear-terminal-group to unset)")
 		return 2
+	}
+	var absWorkDir string
+	if *workDir != "" {
+		abs, err := resolveWorkDir(*workDir, *mkdir)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			return 1
+		}
+		absWorkDir = abs
 	}
 
 	dbPath, err := flowDBPath()
@@ -439,6 +521,27 @@ func cmdUpdateProject(args []string) int {
 			return 1
 		}
 		fmt.Printf("priority → %s\n", *priority)
+	}
+	if absWorkDir != "" {
+		// A project's work_dir is only the default for tasks created in it
+		// later; each task keeps its own (and its session is keyed on it),
+		// so existing tasks are not moved.
+		if _, err := db.Exec(
+			`UPDATE projects SET work_dir=?, updated_at=? WHERE slug=?`,
+			absWorkDir, now, p.Slug,
+		); err != nil {
+			fmt.Fprintf(os.Stderr, "error: update work_dir: %v\n", err)
+			return 1
+		}
+		fmt.Printf("work_dir → %s\n", absWorkDir)
+		var stay int
+		if err := db.QueryRow(
+			`SELECT count(*) FROM tasks WHERE project_slug=? AND work_dir != ? AND archived_at IS NULL AND status != 'done'`,
+			p.Slug, absWorkDir,
+		).Scan(&stay); err == nil && stay > 0 {
+			fmt.Printf("note: %d open task(s) in %s keep their own work_dir; move one with `flow update task <slug> --work-dir %s` (add --fresh if it has a session)\n",
+				stay, p.Slug, spawner.ShellQuote(absWorkDir))
+		}
 	}
 	if group != "" || *clearTerminalGroup {
 		var val any
