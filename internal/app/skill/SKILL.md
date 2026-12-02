@@ -747,6 +747,12 @@ consume.
 
 Full workflow, address grammar, etiquette → read **references/messaging.md**.
 
+**Watching something** ("watch PR #12", "tell me when CI/deploy finishes"):
+NEVER poll with a Monitor, `/loop` or sleep loop — each check bills a full
+turn. Write a check script under the task dir, `flow trigger add --every
+<dur> -- <script>`, go idle; flow runs it token-free and a fire arrives as
+bus mail → read **references/triggers.md**.
+
 ### 4.19 Report a flow bug
 
 "file a bug" / "report this" / "open an issue" about flow or a connector, or

@@ -54,6 +54,38 @@ var migrations = []Migration{
 	{Version: 2, Name: "model-effort", Up: migrateModelEffort},
 	{Version: 3, Name: "task-session-history", Up: migrateTaskSessionHistory},
 	{Version: 4, Name: "schema-meta-shape", Up: migrateSchemaMetaShape},
+	{Version: 5, Name: "triggers", Up: migrateTriggers},
+}
+
+// migrateTriggers (v5) adds triggers: zero-token event checks that the
+// Claude rewake waiter runs (see flowdb/triggers.go). A new table, so
+// additive. Timestamps are UTC RFC3339 so the due/lease comparisons can
+// run in SQL. lease_pid/lease_until are the running waiter's claim.
+func migrateTriggers(q querier) error {
+	_, err := q.Exec(`
+CREATE TABLE IF NOT EXISTS triggers (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_slug    TEXT NOT NULL,
+    name         TEXT NOT NULL,
+    cmd          TEXT NOT NULL,
+    cwd          TEXT NOT NULL,
+    every        TEXT NOT NULL,
+    once         INTEGER NOT NULL DEFAULT 0,
+    expires_at   TEXT,
+    next_run_at  TEXT NOT NULL,
+    lease_pid    INTEGER,
+    lease_until  TEXT,
+    last_run_at  TEXT,
+    last_exit    INTEGER,
+    last_output  TEXT,
+    last_error   TEXT,
+    last_fp      TEXT,
+    fires        INTEGER NOT NULL DEFAULT 0,
+    status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused','retired')),
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_triggers_due ON triggers(status, next_run_at);`)
+	return err
 }
 
 // migrateSchemaMetaShape (v4) makes sure schema_meta is flow's table. The

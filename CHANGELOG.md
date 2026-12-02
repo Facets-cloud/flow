@@ -7,6 +7,34 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- **`flow trigger` — zero-token "watch X".** `flow trigger add [--task
+  <slug>] --every <dur> [--once] [--ttl <dur>] [--name <n>] -- <cmd>`
+  stores a shell check (new `triggers` table, schema v5, additive). The
+  Claude rewake waiter (`flow inbox wait --rewake`) runs due checks in the
+  background — no daemon, no model turns: exit 0 with non-empty stdout
+  fires, and stdout (first 2 KB) is sent as bus mail from `trigger:<name>`
+  to `user/<task>`, which the normal wake delivers. Output identical to the
+  last fire is skipped. Any interactive waiter runs every due trigger on
+  the machine (a lease keeps two off the same row; a dead or expired lease
+  is reclaimed); at most 2 checks per waiter, 60 s timeout that kills the
+  process group. `--once`, `--ttl`, and a done/archived task retire a
+  trigger. Also `flow trigger list [--all] | run <id> | pause | resume |
+  rm`; `run` is a foreground debug run that never fires. Checks run
+  unattended without a permission prompt, and only while some interactive
+  Claude session is open. Skill: references/triggers.md — never poll with
+  a Monitor or loop.
+
+### Changed
+
+- **The rewake waiter outlives the hour.** Without `--timeout`, `flow
+  inbox wait --rewake` now lives 23 h (just under the hook's one-day
+  limit) instead of 1 h, so an idle session is still woken — and triggers
+  still run — after an hour of no turns. An unbound session's waiter now
+  runs triggers only (exits at once when there are none); auto runs,
+  headless Claude and `FLOW_NO_WAKE` still exit at once.
+
 ## [0.1.3] — 2026-12-01
 
 ### Added

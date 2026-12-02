@@ -120,6 +120,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdBroadcast(rest)
 	case "watch":
 		return cmdWatch(rest)
+	case "trigger", "triggers":
+		return cmdTrigger(rest)
 	case "-h", "--help", "help":
 		printUsage()
 		return 0
@@ -196,6 +198,14 @@ Message bus (directed + broadcast, CLI-only — see flow skill §4.18):
                                       delivers, clears; loop it freely; --wait blocks until mail)
   flow inbox stats                   (wait-time metrics)
   flow watch <task|project|assignee> [--as <assignee>] | --list | --rm <target>
+
+Triggers (zero-token "watch X": a shell check run in the background, fires as bus mail — skill references/triggers.md):
+  flow trigger add [--task <slug>] --every <dur> [--once] [--ttl <dur>] [--name <n>] -- <cmd...>
+                                     (exit 0 + non-empty stdout = fired → message from trigger:<name>
+                                      to user/<task>; same output as the last fire is skipped. Runs
+                                      unattended with no permission prompt, only while an interactive
+                                      Claude session is open on this machine.)
+  flow trigger list [--all] | run <id> (foreground debug run; never fires) | pause <id> | resume <id> | rm <id>
 
 Human connectors (opt-in pings for asks to the human — skill references/connectors.md):
   flow connector add <dir|sample>    (validate, install, store its secret, send a test notification;

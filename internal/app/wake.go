@@ -80,6 +80,13 @@ var rewakeGrace = 3 * time.Second
 // (so marked busy) but really idle session can be confirmed idle.
 var rewakeRenudgeAfter = 30 * time.Second
 
+// rewakeDefaultTimeout is how long the hook-armed waiter lives without
+// an explicit --timeout: just under the asyncRewake hook's one-day
+// timeout (Claude kills the hook then). It was the plain form's 1h, which
+// left an idle machine with no waiter — so no wake and no triggers — an
+// hour after the last turn ended.
+const rewakeDefaultTimeout = 23 * time.Hour
+
 // rewakePoll is how often a waiter checks the inbox.
 const rewakePoll = time.Second
 
@@ -296,9 +303,12 @@ func pruneClaudeEndpoints(dir string) {
 // a hook already showed, nudges rows older than rewakeGrace that nobody
 // pushed (the sender's socket push goes first), re-nudges once a push
 // still unread after rewakeRenudgeAfter, and runs one waiter per session
-// (pid lock). It exits quietly when wake is off, in an auto run, under a
-// headless Claude (`claude -p`, Agent SDK), in an unbound
-// or closed session, or when the Claude process is gone.
+// (pid lock). Every rewake waiter also runs the machine's due flow
+// triggers (trigger_runner.go); an unbound or closed session's waiter runs
+// triggers only, and only while any are active. It exits quietly when
+// wake is off, in an auto run, under a headless Claude (`claude -p`,
+// Agent SDK), in an unbound or closed session with no active triggers,
+// or when the Claude process is gone.
 func cmdInboxWait(args []string) int {
 	fs := flagSet("inbox wait")
 	rewake := fs.Bool("rewake", false, "asyncRewake hook mode (exit 2 + notice on stderr)")
@@ -308,7 +318,11 @@ func cmdInboxWait(args []string) int {
 		return 2
 	}
 	if *rewake {
-		return rewakeWait(time.Duration(*timeout)*time.Second, *src)
+		d := time.Duration(*timeout) * time.Second
+		if !flagPassed(fs, "timeout") {
+			d = rewakeDefaultTimeout
+		}
+		return rewakeWait(d, *src)
 	}
 	db, err := openBusDB()
 	if err != nil {
@@ -340,6 +354,13 @@ func cmdInboxWait(args []string) int {
 		}
 		time.Sleep(rewakePoll)
 	}
+}
+
+// triggersActive reports whether any trigger is active (a DB error
+// counts as none: the waiter must never hang a session on it).
+func triggersActive(db *sql.DB) bool {
+	n, err := flowdb.ActiveTriggerCount(db)
+	return err == nil && n > 0
 }
 
 func taskClosed(db *sql.DB, slug string) bool {
@@ -380,10 +401,20 @@ func rewakeWait(timeout time.Duration, src string) int {
 	}
 	defer db.Close()
 	t, err := flowdb.TaskBySessionID(db, sid)
-	if err != nil || t == nil || isAutoRunSession(t) {
+	if err != nil && err != sql.ErrNoRows {
 		return 0
 	}
-	if t.Harness.Valid && t.Harness.String != "" && t.Harness.String != string(harness.NameClaude) {
+	if t != nil && isAutoRunSession(t) {
+		return 0
+	}
+	if t != nil && t.Harness.Valid && t.Harness.String != "" && t.Harness.String != string(harness.NameClaude) {
+		return 0
+	}
+	// deliver: this waiter also wakes its own bound task's session. An
+	// unbound session (or one whose task closed) runs triggers only, and
+	// only while there are any: with none, it costs nothing.
+	deliver := t != nil && !taskClosed(db, t.Slug)
+	if !deliver && !triggersActive(db) {
 		return 0
 	}
 	// One waiter per session: SessionStart and every Stop re-fire this
@@ -405,6 +436,11 @@ func rewakeWait(timeout time.Duration, src string) int {
 			_ = os.Remove(lock)
 		}
 	}()
+	// Triggers ride along: any interactive waiter runs every due trigger
+	// (trigger_runner.go). Exiting kills its running checks and frees
+	// their leases for the next waiter.
+	runner := newTriggerRunner(db)
+	defer runner.stop()
 	parent, _ := strconv.Atoi(os.Getenv("CLAUDE_PID"))
 	// idle mirrors the sender's decision (sessionIdleNow), with the
 	// harness cross-check of a quiet "busy" session throttled to one per
@@ -427,10 +463,21 @@ func rewakeWait(timeout time.Duration, src string) int {
 	}
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		if taskClosed(db, t.Slug) || !wakeActive() || (parent > 0 && !claude.ProcessAlive(parent)) {
+		if !wakeActive() || (parent > 0 && !claude.ProcessAlive(parent)) {
 			return 0
 		}
 		now := time.Now()
+		runner.tick(now)
+		if deliver && taskClosed(db, t.Slug) {
+			deliver = false // the session lives on: keep running triggers
+		}
+		if !deliver {
+			if !runner.busy() && runner.scanned(now) && !triggersActive(db) {
+				return 0
+			}
+			time.Sleep(rewakePoll)
+			continue
+		}
 		cutoff, renudge := now.Add(-rewakeGrace), now.Add(-rewakeRenudgeAfter)
 		if flowdb.WakeDue(db, t.Slug, cutoff, renudge) && idle(now) {
 			won, _ := flowdb.ClaimWakeNudge(db, t.Slug, cutoff, true, now)
