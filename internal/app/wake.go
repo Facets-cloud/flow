@@ -80,12 +80,17 @@ var rewakeGrace = 3 * time.Second
 // (so marked busy) but really idle session can be confirmed idle.
 var rewakeRenudgeAfter = 30 * time.Second
 
-// rewakeDefaultTimeout is how long the hook-armed waiter lives without
-// an explicit --timeout: just under the asyncRewake hook's one-day
-// timeout (Claude kills the hook then). It was the plain form's 1h, which
-// left an idle machine with no waiter — so no wake and no triggers — an
-// hour after the last turn ended.
-const rewakeDefaultTimeout = 23 * time.Hour
+// Without an explicit --timeout the hook-armed waiter lives
+// rewakeBaseTimeout, and past that only while some trigger is active, up
+// to rewakeMaxTimeout: just under the asyncRewake hook's one-day timeout
+// (Claude kills the hook then). So a machine with no triggers keeps the
+// 1h waiters it always had, while a watched trigger keeps running on an
+// idle machine. Nothing re-arms a waiter that exits: the session's next
+// turn end (Stop) or start does. Vars so tests can shorten them.
+var (
+	rewakeBaseTimeout = time.Hour
+	rewakeMaxTimeout  = 23 * time.Hour
+)
 
 // rewakePoll is how often a waiter checks the inbox.
 const rewakePoll = time.Second
@@ -318,11 +323,11 @@ func cmdInboxWait(args []string) int {
 		return 2
 	}
 	if *rewake {
-		d := time.Duration(*timeout) * time.Second
 		if !flagPassed(fs, "timeout") {
-			d = rewakeDefaultTimeout
+			return rewakeWait(rewakeBaseTimeout, rewakeMaxTimeout, *src)
 		}
-		return rewakeWait(d, *src)
+		d := time.Duration(*timeout) * time.Second
+		return rewakeWait(d, d, *src)
 	}
 	db, err := openBusDB()
 	if err != nil {
@@ -383,7 +388,9 @@ func headlessClaude() bool {
 	return strings.HasPrefix(os.Getenv("CLAUDE_CODE_ENTRYPOINT"), "sdk-")
 }
 
-func rewakeWait(timeout time.Duration, src string) int {
+// rewakeWait runs the waiter for timeout, extended up to maxTimeout while
+// any trigger is active (maxTimeout <= timeout: no extension).
+func rewakeWait(timeout, maxTimeout time.Duration, src string) int {
 	p, _ := readHookPayload()
 	if hookLoses("rewake", src, p) {
 		return 0
@@ -461,18 +468,29 @@ func rewakeWait(timeout time.Duration, src string) int {
 		}
 		return sessionIdleNow(db, t.Slug, t.SessionID.String, w)
 	}
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
+	start := time.Now()
+	deadline, hardDeadline := start.Add(timeout), start.Add(max(timeout, maxTimeout))
+	active := false // some trigger active, refreshed on every runner scan
+	for {
 		if !wakeActive() || (parent > 0 && !claude.ProcessAlive(parent)) {
 			return 0
 		}
 		now := time.Now()
+		if !now.Before(hardDeadline) {
+			return 0
+		}
 		runner.tick(now)
+		if runner.scanned(now) {
+			active = triggersActive(db)
+		}
+		if !now.Before(deadline) && !active && !runner.busy() {
+			return 0 // past the base timeout and nothing left to run
+		}
 		if deliver && taskClosed(db, t.Slug) {
 			deliver = false // the session lives on: keep running triggers
 		}
 		if !deliver {
-			if !runner.busy() && runner.scanned(now) && !triggersActive(db) {
+			if !runner.busy() && runner.scanned(now) && !active {
 				return 0
 			}
 			time.Sleep(rewakePoll)
@@ -509,5 +527,4 @@ func rewakeWait(timeout time.Duration, src string) int {
 		}
 		time.Sleep(rewakePoll)
 	}
-	return 0
 }

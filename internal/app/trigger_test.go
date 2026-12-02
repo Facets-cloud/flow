@@ -560,3 +560,67 @@ func TestTriggerAddDefaultsToBoundTask(t *testing.T) {
 		t.Errorf("row: %+v", got)
 	}
 }
+
+// shortRewakeLifetime shrinks the default (no --timeout) waiter lifetime:
+// base 1s, extended to at most max while a trigger is active.
+func shortRewakeLifetime(t *testing.T, base, max time.Duration) {
+	t.Helper()
+	b, m := rewakeBaseTimeout, rewakeMaxTimeout
+	rewakeBaseTimeout, rewakeMaxTimeout = base, max
+	t.Cleanup(func() { rewakeBaseTimeout, rewakeMaxTimeout = b, m })
+}
+
+// Without --timeout: no trigger → the waiter keeps its base lifetime; an
+// active trigger extends it up to the max; once the last trigger stops
+// being active, the extended waiter exits.
+func TestRewakeLifetimeExtendsOnlyWhileTriggersActive(t *testing.T) {
+	db := wakeSetup(t)
+	stubWaker(t, &fakeWaker{live: false})
+	fastTriggers(t, 10*time.Second)
+	shortRewakeLifetime(t, time.Second, 4*time.Second)
+	payload := `{"session_id":"sid-w","hook_event_name":"Stop"}`
+
+	start := time.Now()
+	if rc, _, _ := runInboxWait(t, payload, "--rewake"); rc != 0 {
+		t.Fatalf("rc=%d", rc)
+	}
+	if d := time.Since(start); d < 900*time.Millisecond || d > 2500*time.Millisecond {
+		t.Fatalf("no triggers: lived %s, want the 1s base", d)
+	}
+
+	// A never-firing active trigger extends the waiter to the max.
+	tr := addTrigger(t, db, "w", "exit 1", func(tr *flowdb.Trigger) { tr.Every = "1s" })
+	start = time.Now()
+	if rc, _, _ := runInboxWait(t, payload, "--rewake"); rc != 0 {
+		t.Fatalf("rc=%d", rc)
+	}
+	if d := time.Since(start); d < 3800*time.Millisecond || d > 6*time.Second {
+		t.Fatalf("active trigger: lived %s, want the 4s max", d)
+	}
+	if getTrigger(t, db, tr.ID).LastRunAt == "" {
+		t.Error("trigger never ran in the extended waiter")
+	}
+
+	// Pausing the trigger mid-extension ends the waiter soon after.
+	go func() {
+		time.Sleep(1500 * time.Millisecond)
+		_, _ = flowdb.SetTriggerStatus(db, tr.ID, "paused", "active")
+	}()
+	start = time.Now()
+	if rc, _, _ := runInboxWait(t, payload, "--rewake"); rc != 0 {
+		t.Fatalf("rc=%d", rc)
+	}
+	if d := time.Since(start); d < 1400*time.Millisecond || d > 3500*time.Millisecond {
+		t.Fatalf("paused at 1.5s: lived %s, want exit just after", d)
+	}
+
+	// An explicit --timeout is never extended.
+	_, _ = flowdb.SetTriggerStatus(db, tr.ID, "active", "paused")
+	start = time.Now()
+	if rc, _, _ := runInboxWait(t, payload, "--rewake", "--timeout", "1"); rc != 0 {
+		t.Fatalf("rc=%d", rc)
+	}
+	if d := time.Since(start); d > 2500*time.Millisecond {
+		t.Fatalf("explicit --timeout 1 extended to %s", d)
+	}
+}

@@ -28,12 +28,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- **The rewake waiter outlives the hour.** Without `--timeout`, `flow
-  inbox wait --rewake` now lives 23 h (just under the hook's one-day
-  limit) instead of 1 h, so an idle session is still woken — and triggers
-  still run — after an hour of no turns. An unbound session's waiter now
-  runs triggers only (exits at once when there are none); auto runs,
-  headless Claude and `FLOW_NO_WAKE` still exit at once.
+- **The rewake waiter outlives the hour while triggers are active.**
+  Without `--timeout`, `flow inbox wait --rewake` still lives 1 h, but
+  keeps going past that — up to 23 h, just under the hook's one-day
+  limit — while any trigger is active, so watched triggers keep running
+  on an idle machine. With no triggers nothing changes. A waiter that
+  exits re-arms on its session's next turn end or start. An unbound
+  session's waiter now runs triggers only (exits at once when there are
+  none); auto runs, headless Claude and `FLOW_NO_WAKE` still exit at once.
 
 ## [0.1.3] — 2026-12-01
 

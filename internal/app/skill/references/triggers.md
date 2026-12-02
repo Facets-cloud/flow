@@ -58,8 +58,10 @@ background; the model runs only when it actually fires.
   session). Any live waiter runs ALL due triggers on the machine; a lease
   keeps two waiters off the same check, at most 2 checks run per waiter.
 - **Triggers run only while some interactive Claude session is open on
-  this machine.** With none open, nothing runs (no launchd/cron); checks
-  resume when a session starts or a turn ends. Headless runs (`flow do
+  this machine** and had a turn in the last ~23 h (a waiter lives 1 h after
+  its session's last turn, extended to 23 h while any trigger is active;
+  nothing re-arms it but the next turn end or session start). Otherwise
+  nothing runs (no launchd/cron); checks resume at the next turn. Headless runs (`flow do
   --auto`, `claude -p`) never run triggers.
 - A waiter exits after delivering its own session's mail; checks it was
   running are killed and their leases released, and another waiter (or the
