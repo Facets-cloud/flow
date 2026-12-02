@@ -420,3 +420,20 @@ May; the CLI surface still moves. If you try it and bounce, open an issue and
 say at which step. We read them.
 
 MIT.
+
+### Task usage estimates
+
+`flow show task <slug>` displays the pinned harness, observed model, and an
+estimated public API price for the currently bound session when local usage is
+available. `flow list tasks --cost` adds harness and estimated cost columns;
+`--format json` and `--format tsv` include the same optional fields. Run
+`flow show task <slug>` for the reason an estimate is unknown.
+
+These estimates use the embedded, dated standard API rate snapshot, not an
+invoice or a subscription charge. The snapshot is applied to observed usage;
+provider, pricing tier, discounts, region, and historical price changes may
+make actual cost different. A task includes its current bound session only;
+replaced sessions and separate child tasks are excluded. Local session files
+may be missing, incomplete, ambiguous, or use unsupported models and cache
+formats. In those cases Flow reports `unknown` instead of a partial total.
+Praxis and Antigravity usage currently report unknown.

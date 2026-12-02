@@ -5,6 +5,7 @@ import (
 	"flag"
 	"flow/internal/flowdb"
 	"flow/internal/listfmt"
+	"flow/internal/taskcost"
 	"fmt"
 	"io"
 	"os"
@@ -199,6 +200,7 @@ func listTagsCmd(args []string) int {
 
 func listTasksCmd(args []string) int {
 	fs := flagSet("list tasks")
+	showCost := fs.Bool("cost", false, "show API-price estimates for current sessions (see show task for unknown reasons)")
 	status := fs.String("status", "", "backlog|in-progress|done")
 	project := fs.String("project", "", "project slug")
 	priority := fs.String("priority", "", "high|medium|low")
@@ -270,6 +272,10 @@ func listTasksCmd(args []string) int {
 		"stale", "stale_days", "waiting_on", "assignee", "live",
 		"auto_run", "auto_run_pid", "archived", "tags",
 	}
+	if *showCost {
+		headers = append(headers, "HARNESS", "EST. COST")
+		tsvHeaders = append(tsvHeaders, "harness", "estimated_cost")
+	}
 	if len(tasks) == 0 {
 		return emptyResult(fmtKind, "tasks", tsvHeaders)
 	}
@@ -300,6 +306,10 @@ func listTasksCmd(args []string) int {
 	}
 	tagsByTask, _ := flowdb.GetTaskTagsBatch(db, slugs)
 
+	costs := map[string]taskcost.Result{}
+	if *showCost {
+		costs = taskCosts(tasks)
+	}
 	rows := make([]taskListRow, 0, len(tasks))
 	for _, t := range tasks {
 		r := taskListRow{
@@ -369,6 +379,10 @@ func listTasksCmd(args []string) int {
 				}
 			}
 		}
+		if *showCost {
+			r.Harness = costHarness(t)
+			r.EstimatedCost = costs[t.Slug].CostLabel()
+		}
 		rows = append(rows, r)
 	}
 
@@ -396,6 +410,9 @@ func listTasksCmd(args []string) int {
 				boolStr(r.Archived),
 				strings.Join(r.Tags, ","),
 			}
+			if *showCost {
+				tsvRows[i] = append(tsvRows[i], r.Harness, r.EstimatedCost)
+			}
 		}
 		_ = listfmt.RenderTSV(os.Stdout, tsvHeaders, tsvRows)
 		return 0
@@ -414,6 +431,9 @@ func listTasksCmd(args []string) int {
 			painter.Wrap(r.DueLabel, dueColor(r)),
 			autoCell(painter, r),
 			notesCell(painter, r, opts.waitMax()),
+		}
+		if *showCost {
+			tableRows[i] = append(tableRows[i], r.Harness, r.EstimatedCost)
 		}
 	}
 	tab := &listfmt.Table{
@@ -466,27 +486,29 @@ func boolStr(b bool) string {
 // taskListRow is the row shape that feeds table, JSON, and TSV rendering
 // for `flow list tasks`. Field order matters for JSON output stability.
 type taskListRow struct {
-	Slug       string   `json:"slug"`
-	Name       string   `json:"name"`
-	Status     string   `json:"status"`
-	Priority   string   `json:"priority"`
-	Project    string   `json:"project,omitempty"`
-	AgeDays    int      `json:"age_days,omitempty"`
-	Due        string   `json:"due,omitempty"`
-	DueInDays  *int     `json:"due_in_days,omitempty"`
-	DueLabel   string   `json:"due_label,omitempty"`
-	Stale      bool     `json:"stale,omitempty"`
-	StaleDays  int      `json:"stale_days,omitempty"`
-	WaitingOn  string   `json:"waiting_on,omitempty"`
-	Assignee   string   `json:"assignee,omitempty"`
-	Live       bool     `json:"live,omitempty"`
-	AutoRun    string   `json:"auto_run,omitempty"`
-	AutoRunPID int      `json:"auto_run_pid,omitempty"`
-	Archived   bool     `json:"archived,omitempty"`
-	Updated    string   `json:"updated,omitempty"`
-	Tags       []string `json:"tags,omitempty"`
-	Driver     bool     `json:"driver,omitempty"`
-	Parent     string   `json:"parent,omitempty"`
+	Harness       string   `json:"harness,omitempty"`
+	EstimatedCost string   `json:"estimated_cost,omitempty"`
+	Slug          string   `json:"slug"`
+	Name          string   `json:"name"`
+	Status        string   `json:"status"`
+	Priority      string   `json:"priority"`
+	Project       string   `json:"project,omitempty"`
+	AgeDays       int      `json:"age_days,omitempty"`
+	Due           string   `json:"due,omitempty"`
+	DueInDays     *int     `json:"due_in_days,omitempty"`
+	DueLabel      string   `json:"due_label,omitempty"`
+	Stale         bool     `json:"stale,omitempty"`
+	StaleDays     int      `json:"stale_days,omitempty"`
+	WaitingOn     string   `json:"waiting_on,omitempty"`
+	Assignee      string   `json:"assignee,omitempty"`
+	Live          bool     `json:"live,omitempty"`
+	AutoRun       string   `json:"auto_run,omitempty"`
+	AutoRunPID    int      `json:"auto_run_pid,omitempty"`
+	Archived      bool     `json:"archived,omitempty"`
+	Updated       string   `json:"updated,omitempty"`
+	Tags          []string `json:"tags,omitempty"`
+	Driver        bool     `json:"driver,omitempty"`
+	Parent        string   `json:"parent,omitempty"`
 }
 
 // autoCell builds the AUTO column in table output: the run status, with
