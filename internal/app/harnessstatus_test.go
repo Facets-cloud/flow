@@ -255,3 +255,31 @@ func TestMessageWakeResumesOnlyDownSessions(t *testing.T) {
 		t.Errorf("resumed=%v: live and done sessions must not be resumed", resumed)
 	}
 }
+
+func TestToolInputSummaryAndTurnFacts(t *testing.T) {
+	if got := toolInputSummary(json.RawMessage(`{"command":"terraform  apply -auto-approve","timeout":5}`)); got != "terraform apply -auto-approve" {
+		t.Errorf("summary=%q", got)
+	}
+	if got := toolInputSummary(json.RawMessage(`{"cmd":["git","push"]}`)); got != "git push" {
+		t.Errorf("codex argv summary=%q", got)
+	}
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	oldAlive := harnessAlive
+	harnessAlive = func(int) bool { return true }
+	t.Cleanup(func() { harnessAlive = oldAlive })
+	now := time.Now()
+	sid := "66666666-0000-0000-0000-000000000006"
+	mkBusTask(t, db, "facts", sid)
+	ts := evAt(now, 3*time.Minute, evTurnStart)
+	ts.Origin = "user"
+	tool := toolAt(now, time.Minute, evToolStart, "Bash", "x")
+	tool.Input = "git push"
+	writeEvents(t, sid, now, ts, tool)
+	tk, _ := flowdb.GetTask(db, "facts")
+	got := evalTaskHarnessState(db, tk, now)
+	if got.TurnStartedAt == "" || got.LastUserTurnAt == "" || got.ToolInput != "git push" || got.ToolStartedAt == "" || got.TurnOrigin != "user" {
+		t.Errorf("turn facts missing: %+v", got)
+	}
+}

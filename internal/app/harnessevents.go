@@ -51,6 +51,43 @@ type harnessEvent struct {
 	// "wake" (a flow bus notice), "keepup" (a supervisor line) or "auto"
 	// (an auto run). Idle after a user-typed turn waits on that user.
 	Origin string `json:"origin,omitempty"`
+	// Input (tool-start only): the tool's command / path, ≤ 200 chars —
+	// lets a supervisor spare side-effecting calls.
+	Input string `json:"input,omitempty"`
+}
+
+// toolInputSummary is a tool call's command or path, ≤ 200 chars.
+func toolInputSummary(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var m map[string]any
+	if json.Unmarshal(raw, &m) != nil {
+		return ""
+	}
+	for _, k := range []string{"command", "cmd", "file_path", "path", "url", "pattern", "description", "prompt"} {
+		if v, ok := m[k]; ok {
+			s := ""
+			switch x := v.(type) {
+			case string:
+				s = x
+			case []any:
+				for _, e := range x {
+					if es, ok := e.(string); ok {
+						s += es + " "
+					}
+				}
+			}
+			s = strings.Join(strings.Fields(s), " ")
+			if len([]rune(s)) > 200 {
+				s = string([]rune(s)[:200])
+			}
+			if s != "" {
+				return s
+			}
+		}
+	}
+	return ""
 }
 
 // harnessEventsOff disables recording (tests of unrelated hooks, or a user
@@ -111,6 +148,9 @@ func recordHarnessEventOrigin(kind string, p hookPayload, origin string) {
 	}
 	ev := harnessEvent{TS: harnessNow().UTC().Format(time.RFC3339Nano), Kind: kind,
 		Harness: hookHarnessName(p), Tool: p.ToolName, ToolID: p.ToolUseID, Origin: origin}
+	if kind == evToolStart {
+		ev.Input = toolInputSummary(p.ToolInput)
+	}
 	if kind == evSessionStart || kind == evTurnStart {
 		ev.PID = harnessPID()
 	}

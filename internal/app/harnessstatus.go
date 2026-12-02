@@ -112,6 +112,15 @@ type taskHarnessState struct {
 	Ask        string `json:"open_ask,omitempty"`
 	Children   int    `json:"children_running"`
 	WaitingOn  string `json:"waiting_on,omitempty"`
+	// Turn facts for a supervisor (keepup) that decides from hooks alone.
+	TurnStartedAt string `json:"turn_started_at,omitempty"`
+	// LastTurnStartedAt is set even after the turn ended: an ask sent
+	// before it is stale (answered in the session or superseded).
+	LastTurnStartedAt string `json:"last_turn_started_at,omitempty"`
+	TurnOrigin        string `json:"turn_origin,omitempty"`
+	LastUserTurnAt    string `json:"last_user_turn_at,omitempty"`
+	ToolStartedAt     string `json:"tool_started_at,omitempty"`
+	ToolInput         string `json:"tool_input,omitempty"`
 }
 
 // harnessTransition is one line of transitions.jsonl.
@@ -125,8 +134,8 @@ type harnessTransition struct {
 }
 
 type openTool struct {
-	id, name string
-	at       time.Time
+	id, name, input string
+	at              time.Time
 }
 
 // replayEvents folds the event log into turn position.
@@ -137,6 +146,7 @@ type replay struct {
 	lastAt           time.Time
 	turnStartAt      time.Time
 	turnOrigin       string
+	lastUserTurnAt   time.Time
 	pid              int
 	harness          string
 }
@@ -160,9 +170,12 @@ func replayHarnessEvents(evs []harnessEvent) replay {
 			r.inTurn, r.open = false, nil
 		case evTurnStart:
 			r.inTurn, r.everTurn, r.open, r.turnStartAt, r.turnOrigin = true, true, nil, at, ev.Origin
+			if ev.Origin == "user" {
+				r.lastUserTurnAt = at
+			}
 		case evToolStart:
 			r.inTurn, r.everTurn = true, true
-			r.open = append(r.open, openTool{ev.ToolID, ev.Tool, at})
+			r.open = append(r.open, openTool{ev.ToolID, ev.Tool, ev.Input, at})
 		case evToolEnd:
 			r.inTurn, r.everTurn = true, true
 			r.open = closeTool(r.open, ev)
@@ -227,7 +240,17 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		s.LastEvent, s.LastAt = r.last.Kind, r.lastAt.UTC().Format(time.RFC3339)
 	}
 	if len(r.open) > 0 {
-		s.OpenTool = r.open[len(r.open)-1].name
+		o := r.open[len(r.open)-1]
+		s.OpenTool, s.ToolInput, s.ToolStartedAt = o.name, o.input, o.at.UTC().Format(time.RFC3339)
+	}
+	if r.inTurn && !r.turnStartAt.IsZero() {
+		s.TurnStartedAt, s.TurnOrigin = r.turnStartAt.UTC().Format(time.RFC3339), r.turnOrigin
+	}
+	if !r.turnStartAt.IsZero() {
+		s.LastTurnStartedAt = r.turnStartAt.UTC().Format(time.RFC3339)
+	}
+	if !r.lastUserTurnAt.IsZero() {
+		s.LastUserTurnAt = r.lastUserTurnAt.UTC().Format(time.RFC3339)
 	}
 	// Liveness: the pid the hooks recorded; an auto run's supervisor when
 	// there is none yet. Unknown (no pid at all) never reads as Down.

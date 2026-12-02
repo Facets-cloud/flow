@@ -84,14 +84,15 @@ var (
 // hookPayload is the subset of the JSON that Claude Code and Codex write to
 // a hook's stdin that flow reads.
 type hookPayload struct {
-	SessionID      string `json:"session_id"`
-	Source         string `json:"source"`
-	StopHookActive bool   `json:"stop_hook_active"`
-	Prompt         string `json:"prompt"`
-	HookEventName  string `json:"hook_event_name"`
-	PromptID       string `json:"prompt_id"`
-	ToolUseID      string `json:"tool_use_id"`
-	ToolName       string `json:"tool_name"`
+	SessionID      string          `json:"session_id"`
+	Source         string          `json:"source"`
+	StopHookActive bool            `json:"stop_hook_active"`
+	Prompt         string          `json:"prompt"`
+	HookEventName  string          `json:"hook_event_name"`
+	PromptID       string          `json:"prompt_id"`
+	ToolUseID      string          `json:"tool_use_id"`
+	ToolName       string          `json:"tool_name"`
+	ToolInput      json.RawMessage `json:"tool_input"`
 }
 
 // hookRawPayload is the hook's raw stdin bytes (nil outside a hook). The
