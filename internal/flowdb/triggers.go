@@ -169,16 +169,22 @@ func DeleteTrigger(db *sql.DB, id int64) (bool, error) {
 }
 
 // ClaimTrigger takes the run lease on t for pid until `until`. It is a
-// compare-and-swap on the lease t was read with, so of two runners that
-// both saw the row free (or both saw the same dead/expired lease) exactly
-// one wins. The caller decides whether a held lease is reclaimable (dead
-// pid or past lease_until) before calling. On success t carries the new
-// lease, which FinishTriggerRun must present.
-func ClaimTrigger(db *sql.DB, t *Trigger, pid int, until time.Time) (bool, error) {
+// compare-and-swap on the lease AND the next_run_at t was read with, so of
+// two runners that both saw the row free (or both saw the same dead/
+// expired lease) exactly one wins, and a runner holding a stale read
+// cannot re-run a check another runner already finished (which moved
+// next_run_at). The caller decides whether a held lease is reclaimable
+// (dead pid or past lease_until) before calling. maxLive caps the checks
+// running machine-wide: the claim fails while maxLive other rows hold an
+// unexpired lease. On success t carries the new lease, which
+// FinishTriggerRun must present.
+func ClaimTrigger(db *sql.DB, t *Trigger, pid int, now, until time.Time, maxLive int) (bool, error) {
 	u := TriggerTime(until)
 	res, err := db.Exec(`UPDATE triggers SET lease_pid = ?, lease_until = ?
-	    WHERE id = ? AND status = 'active' AND IFNULL(lease_pid,0) = ? AND IFNULL(lease_until,'') = ?`,
-		pid, u, t.ID, t.LeasePID, t.LeaseUntil)
+	    WHERE id = ? AND status = 'active' AND IFNULL(lease_pid,0) = ? AND IFNULL(lease_until,'') = ?
+	      AND next_run_at = ?
+	      AND (SELECT COUNT(*) FROM triggers WHERE id != ? AND lease_until > ?) < ?`,
+		pid, u, t.ID, t.LeasePID, t.LeaseUntil, t.NextRunAt, t.ID, TriggerTime(now), maxLive)
 	if err != nil {
 		return false, err
 	}

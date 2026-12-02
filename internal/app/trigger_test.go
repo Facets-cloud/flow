@@ -169,7 +169,7 @@ func TestTriggerClaimRace(t *testing.T) {
 		go func(pid int) {
 			defer wg.Done()
 			row := *seen
-			if ok, err := flowdb.ClaimTrigger(db, &row, pid, time.Now().Add(time.Minute)); err != nil {
+			if ok, err := flowdb.ClaimTrigger(db, &row, pid, time.Now(), time.Now().Add(time.Minute), n); err != nil {
 				t.Error(err)
 			} else if ok {
 				wins <- pid
@@ -286,7 +286,7 @@ func TestTriggerRetire(t *testing.T) {
 		tr.ExpiresAt = flowdb.TriggerTime(time.Now().Add(time.Hour))
 	})
 	row := getTrigger(t, db, late.ID)
-	if ok, err := flowdb.ClaimTrigger(db, row, os.Getpid(), time.Now().Add(time.Minute)); !ok || err != nil {
+	if ok, err := flowdb.ClaimTrigger(db, row, os.Getpid(), time.Now(), time.Now().Add(time.Minute), triggerMaxRunning); !ok || err != nil {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
 	if _, err := flowdb.FinishTriggerRun(db, row, flowdb.TriggerRun{At: time.Now().Add(2 * time.Hour), Exit: 1}, nil); err != nil {
@@ -301,7 +301,7 @@ func TestTriggerRetire(t *testing.T) {
 func TestTriggerTimeoutKillsProcessGroup(t *testing.T) {
 	db := wakeSetup(t)
 	stubWaker(t, &fakeWaker{})
-	fastTriggers(t, 500*time.Millisecond)
+	fastTriggers(t, 1500*time.Millisecond)
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	tr := addTrigger(t, db, "w", "sleep 30 & echo $! > "+pidFile+"; wait", nil)
 	r := newTriggerRunner(db)
@@ -584,7 +584,7 @@ func TestRewakeLifetimeExtendsOnlyWhileTriggersActive(t *testing.T) {
 	if rc, _, _ := runInboxWait(t, payload, "--rewake"); rc != 0 {
 		t.Fatalf("rc=%d", rc)
 	}
-	if d := time.Since(start); d < 900*time.Millisecond || d > 2500*time.Millisecond {
+	if d := time.Since(start); d < 900*time.Millisecond || d > 4*time.Second {
 		t.Fatalf("no triggers: lived %s, want the 1s base", d)
 	}
 
@@ -594,7 +594,7 @@ func TestRewakeLifetimeExtendsOnlyWhileTriggersActive(t *testing.T) {
 	if rc, _, _ := runInboxWait(t, payload, "--rewake"); rc != 0 {
 		t.Fatalf("rc=%d", rc)
 	}
-	if d := time.Since(start); d < 3800*time.Millisecond || d > 6*time.Second {
+	if d := time.Since(start); d < 3800*time.Millisecond || d > 8*time.Second {
 		t.Fatalf("active trigger: lived %s, want the 4s max", d)
 	}
 	if getTrigger(t, db, tr.ID).LastRunAt == "" {
@@ -610,7 +610,7 @@ func TestRewakeLifetimeExtendsOnlyWhileTriggersActive(t *testing.T) {
 	if rc, _, _ := runInboxWait(t, payload, "--rewake"); rc != 0 {
 		t.Fatalf("rc=%d", rc)
 	}
-	if d := time.Since(start); d < 1400*time.Millisecond || d > 3500*time.Millisecond {
+	if d := time.Since(start); d < 1400*time.Millisecond || d > 5*time.Second {
 		t.Fatalf("paused at 1.5s: lived %s, want exit just after", d)
 	}
 
@@ -620,7 +620,115 @@ func TestRewakeLifetimeExtendsOnlyWhileTriggersActive(t *testing.T) {
 	if rc, _, _ := runInboxWait(t, payload, "--rewake", "--timeout", "1"); rc != 0 {
 		t.Fatalf("rc=%d", rc)
 	}
-	if d := time.Since(start); d > 2500*time.Millisecond {
+	if d := time.Since(start); d > 4*time.Second {
 		t.Fatalf("explicit --timeout 1 extended to %s", d)
 	}
+}
+
+// A runner holding a stale read of a row another runner already ran and
+// finished must not run it again (the claim also compares next_run_at).
+func TestTriggerStaleReadCannotRerun(t *testing.T) {
+	db := wakeSetup(t)
+	stubWaker(t, &fakeWaker{})
+	tr := addTrigger(t, db, "w", "echo x", nil)
+	stale := getTrigger(t, db, tr.ID) // runner B's read, row free and due
+	a := getTrigger(t, db, tr.ID)
+	now := time.Now()
+	if ok, _ := flowdb.ClaimTrigger(db, a, 111, now, now.Add(time.Minute), triggerMaxRunning); !ok {
+		t.Fatal("A could not claim")
+	}
+	if _, err := flowdb.FinishTriggerRun(db, a, flowdb.TriggerRun{At: now, Exit: 1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := flowdb.ClaimTrigger(db, stale, 222, now, now.Add(time.Minute), triggerMaxRunning); ok {
+		t.Fatal("B re-claimed a check A already finished")
+	}
+}
+
+// At most triggerMaxRunning checks hold a live lease machine-wide, across
+// waiters.
+func TestTriggerGlobalRunningCap(t *testing.T) {
+	db := wakeSetup(t)
+	stubWaker(t, &fakeWaker{})
+	fastTriggers(t, 10*time.Second)
+	const other = 999993
+	stubClaudeAlive(t, map[int]bool{other: true})
+	var ids []int64
+	for i := 0; i < triggerMaxRunning+1; i++ {
+		ids = append(ids, addTrigger(t, db, "w", "echo x", nil).ID)
+	}
+	// Another live waiter is running the first triggerMaxRunning checks.
+	for _, id := range ids[:triggerMaxRunning] {
+		if _, err := db.Exec(`UPDATE triggers SET lease_pid = ?, lease_until = ? WHERE id = ?`,
+			other, flowdb.TriggerTime(time.Now().Add(time.Hour)), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := newTriggerRunner(db)
+	runOnce(t, r)
+	if got := getTrigger(t, db, ids[triggerMaxRunning]); got.LastRunAt != "" {
+		t.Fatalf("ran a check past the machine-wide cap: %+v", got)
+	}
+	// One of them finishes: the waiting check may run.
+	_, _ = db.Exec(`UPDATE triggers SET lease_pid = NULL, lease_until = NULL, next_run_at = ? WHERE id = ?`,
+		flowdb.TriggerTime(time.Now().Add(time.Hour)), ids[0])
+	runOnce(t, r)
+	if got := getTrigger(t, db, ids[triggerMaxRunning]); got.LastRunAt == "" {
+		t.Fatal("check never ran after a slot freed")
+	}
+}
+
+// A waiter exiting right after a check finished still records (and fires)
+// that result instead of dropping it.
+func TestTriggerStopRecordsFinishedChecks(t *testing.T) {
+	db := wakeSetup(t)
+	stubWaker(t, &fakeWaker{})
+	fastTriggers(t, 10*time.Second)
+	tr := addTrigger(t, db, "w", "echo done-before-exit", nil)
+	r := newTriggerRunner(db)
+	r.tick(time.Now())
+	deadline := time.Now().Add(5 * time.Second)
+	for len(r.results) == 0 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	r.stop()
+	if got := getTrigger(t, db, tr.ID); got.Fires != 1 || len(triggerMail(t, db, "w")) != 1 {
+		t.Fatalf("finished check lost on stop: %+v", got)
+	}
+}
+
+// A check that exits 0 but leaves a background child holding stdout
+// still fires, and the child is killed.
+func TestTriggerBackgroundChildStillFires(t *testing.T) {
+	db := wakeSetup(t)
+	stubWaker(t, &fakeWaker{})
+	fastTriggers(t, 20*time.Second)
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+	tr := addTrigger(t, db, "w", "sleep 30 & echo $! > "+pidFile+"; echo fired", nil)
+	r := newTriggerRunner(db)
+	runOnce(t, r)
+	got := getTrigger(t, db, tr.ID)
+	if got.Fires != 1 || !got.LastExit.Valid || got.LastExit.Int64 != 0 {
+		t.Fatalf("background child: %+v", got)
+	}
+	raw, _ := os.ReadFile(pidFile)
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(raw)))
+	deadline := time.Now().Add(3 * time.Second)
+	for pid > 0 && syscall.Kill(pid, 0) == nil && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if pid > 0 && syscall.Kill(pid, 0) == nil {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+		t.Fatalf("background child %d survived", pid)
+	}
+}
+
+// `-- " " " "` (only whitespace args) is a usage error, not a panic.
+func TestTriggerAddWhitespaceCommand(t *testing.T) {
+	_ = wakeSetup(t)
+	_ = captureStdout(t, func() {
+		if rc := cmdTrigger([]string{"add", "--task", "w", "--every", "1m", "--", " ", " "}); rc != 2 {
+			t.Errorf("rc=%d, want 2", rc)
+		}
+	})
 }

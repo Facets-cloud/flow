@@ -140,12 +140,17 @@ func triggerAdd(args []string) int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1
 	}
+	words := strings.Fields(strings.Join(argv, " "))
+	if len(words) == 0 {
+		fmt.Fprintln(os.Stderr, "error: empty check command")
+		return 2
+	}
 	n := strings.TrimSpace(*name)
 	if n == "" {
-		n = filepath.Base(strings.Fields(strings.Join(argv, " "))[0])
+		n = filepath.Base(words[0])
 	}
-	if len(n) > 40 {
-		n = n[:40]
+	if r := []rune(n); len(r) > 40 {
+		n = string(r[:40])
 	}
 	now := time.Now()
 	tr := &flowdb.Trigger{
@@ -201,7 +206,7 @@ func triggerList(args []string) int {
 			if at, err := time.Parse(time.RFC3339, t.NextRunAt); err == nil && at.After(now) {
 				next = "in " + at.Sub(now).Round(time.Second).String()
 			}
-			if t.LeasePID != 0 {
+			if t.LeasePID != 0 && t.LeaseUntil > flowdb.TriggerTime(now) {
 				next = "running"
 			}
 		}
@@ -264,6 +269,7 @@ func triggerRunOnce(args []string) int {
 	defer cancel()
 	cmd, stdout, stderr := triggerCommand(ctx, t)
 	err = cmd.Run()
+	killGroup(cmd)
 	run := triggerOutcome(ctx, err, stdout, stderr)
 	fmt.Printf("exit: %d\n", run.Exit)
 	if s := strings.TrimSpace(stdout.String()); s != "" {

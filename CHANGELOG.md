@@ -18,7 +18,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   to `user/<task>`, which the normal wake delivers. Output identical to the
   last fire is skipped. Any interactive waiter runs every due trigger on
   the machine (a lease keeps two off the same row; a dead or expired lease
-  is reclaimed); at most 2 checks per waiter, 60 s timeout that kills the
+  is reclaimed); at most 2 checks at once machine-wide, 60 s timeout that kills the
   process group. `--once`, `--ttl`, and a done/archived task retire a
   trigger. Also `flow trigger list [--all] | run <id> | pause | resume |
   rm`; `run` is a foreground debug run that never fires. Checks run

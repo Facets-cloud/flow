@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -48,7 +49,8 @@ var (
 )
 
 const (
-	// triggerMaxRunning caps the checks one waiter runs at once.
+	// triggerMaxRunning caps the checks running at once, per waiter and
+	// machine-wide (a claim fails while this many rows hold a live lease).
 	triggerMaxRunning = 2
 	// triggerOutputCap is how much of stdout becomes the message body (and
 	// the row's last_output); stderr is kept to the same size.
@@ -115,7 +117,7 @@ func (r *triggerRunner) tick(now time.Time) {
 		if !triggerLeaseFree(t, now) {
 			continue
 		}
-		won, err := flowdb.ClaimTrigger(r.db, t, r.pid, now.Add(triggerTimeout+triggerLeaseSlack))
+		won, err := flowdb.ClaimTrigger(r.db, t, r.pid, now, now.Add(triggerTimeout+triggerLeaseSlack), triggerMaxRunning)
 		if err != nil || !won {
 			continue
 		}
@@ -149,13 +151,13 @@ func (r *triggerRunner) waitIdle(d time.Duration) {
 	}
 }
 
-// stop kills the running checks' process groups and drops this waiter's
-// leases so another waiter picks them up at once.
+// stop records checks that already finished, kills the still-running
+// checks' process groups and drops this waiter's leases so another waiter
+// picks them up at once.
 func (r *triggerRunner) stop() {
+	r.drain()
 	for _, c := range r.running {
-		if c.Process != nil {
-			_ = syscall.Kill(-c.Process.Pid, syscall.SIGKILL)
-		}
+		killGroup(c)
 	}
 	r.running = map[int64]*exec.Cmd{}
 	_ = flowdb.ReleaseTriggerLeases(r.db, r.pid)
@@ -205,6 +207,7 @@ func (r *triggerRunner) start(t *flowdb.Trigger) {
 	go func() {
 		defer cancel()
 		err := cmd.Wait()
+		killGroup(cmd) // background children the check left behind
 		r.results <- triggerResult{t: t, run: triggerOutcome(ctx, err, stdout, stderr)}
 	}()
 }
@@ -232,15 +235,18 @@ func triggerCommand(ctx context.Context, t *flowdb.Trigger) (*exec.Cmd, *capBuff
 	stderr := &capBuffer{max: triggerOutputCap}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error {
-		if cmd.Process == nil {
-			return nil
-		}
-		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	}
+	cmd.Cancel = func() error { killGroup(cmd); return nil }
 	// A grandchild still holding stdout must not stall Wait forever.
 	cmd.WaitDelay = 2 * time.Second
 	return cmd, stdout, stderr
+}
+
+// killGroup SIGKILLs cmd's process group (the check and anything it
+// left running in the background). A check that setsid()s escapes it.
+func killGroup(cmd *exec.Cmd) {
+	if cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
 }
 
 // triggerOutcome applies the check contract: exit 0 with non-empty
@@ -252,6 +258,10 @@ func triggerOutcome(ctx context.Context, err error, stdout, stderr *capBuffer) f
 	case ctx.Err() == context.DeadlineExceeded:
 		run.Exit = -1
 		run.Stderr = capText(fmt.Sprintf("timed out after %s (process group killed)\n", triggerTimeout)+run.Stderr, triggerOutputCap)
+	case errors.Is(err, exec.ErrWaitDelay):
+		// The check exited 0 but a background child kept its stdout open;
+		// the exit status counts (the child is killed by killGroup).
+		run.Stderr = capText("note: a background child held stdout open past exit (killed)\n"+run.Stderr, triggerOutputCap)
 	case err != nil:
 		run.Exit = -1
 		if ee, ok := err.(*exec.ExitError); ok {
