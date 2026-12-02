@@ -1,51 +1,47 @@
 {
   "counts": {
     "asks_to_human": 0,
-    "children": 88,
-    "dead": 4,
-    "done": 85,
+    "children": 129,
+    "dead": 13,
+    "done": 121,
     "messages_between_tasks": 229,
-    "notes": 478,
-    "refs": 43,
+    "notes": 982,
+    "refs": 49,
     "running": 2,
-    "tasks": 95
+    "tasks": 135
   },
   "dead_reasons": {
-    "rate limited": 1,
-    "unclassified": 2,
+    "exited without closing": 6,
+    "rate limited": 2,
+    "unclassified": 4,
     "waited on a login": 1
   },
-  "generated_at": "2026-11-30T11:31:56+05:30",
+  "generated_at": "2026-12-02T11:30:17+05:30",
   "leaves_behind": [
     {
       "items": 0,
       "name": "brief.md",
-      "tasks": 95
+      "tasks": 135
     },
     {
-      "items": 508,
+      "items": 1117,
       "name": "updates/",
-      "tasks": 95
+      "tasks": 135
     },
     {
-      "items": 506,
+      "items": 852,
       "name": "auto-runs/",
-      "tasks": 86
+      "tasks": 126
     },
     {
-      "items": 145,
+      "items": 146,
       "name": "artifacts/",
       "tasks": 11
     },
     {
-      "items": 12,
-      "name": "workspace/",
-      "tasks": 5
-    },
-    {
-      "items": 3,
+      "items": 19,
       "name": "other files",
-      "tasks": 3
+      "tasks": 5
     },
     {
       "items": 11,
@@ -53,8 +49,23 @@
       "tasks": 2
     },
     {
-      "items": 2,
-      "name": "review-payloads/",
+      "items": 29,
+      "name": "shots/",
+      "tasks": 2
+    },
+    {
+      "items": 24,
+      "name": "handoff/",
+      "tasks": 1
+    },
+    {
+      "items": 6,
+      "name": "parked/",
+      "tasks": 1
+    },
+    {
+      "items": 28,
+      "name": "raw/",
       "tasks": 1
     },
     {
@@ -65,6 +76,11 @@
     {
       "items": 1,
       "name": "snapshots/",
+      "tasks": 1
+    },
+    {
+      "items": 3,
+      "name": "tools/",
       "tasks": 1
     }
   ],
@@ -82,7 +98,518 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-11-30-06-00",
+      "slug": "site-daily--2026-12-02-06-00",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "running",
+      "child": true,
+      "dead_reason": null,
+      "notes": 2,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-page-events",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-round2",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 3,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-page-fix4",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-note-once",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 4,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-live-reply",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 6,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-doc-images",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 6,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-render",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "dead",
+      "child": true,
+      "dead_reason": "rate limited",
+      "notes": 16,
+      "refs": [],
+      "shown": true,
+      "slug": "iop-lists",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 20,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-qa",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 20,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-console",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 10,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-paste-view",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-paste-owner",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 11,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-pane-bugs",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 18,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-detail-mock",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-paste-mock",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 4,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-hist-scen",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-hist-view",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-hist-owner",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-gate-review",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 11,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-mockups",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "dead",
+      "child": true,
+      "dead_reason": "exited without closing",
+      "notes": 13,
+      "refs": [],
+      "shown": true,
+      "slug": "iop-next-hub",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "dead",
+      "child": true,
+      "dead_reason": "exited without closing",
+      "notes": 10,
+      "refs": [],
+      "shown": true,
+      "slug": "iop-next-details",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 5,
+      "refs": [
+        1,
+        3,
+        5,
+        7,
+        10,
+        12
+      ],
+      "shown": false,
+      "slug": "iop-r-events-review",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 2,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-next-server",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-react-router",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 7,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-react-cards",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "dead",
+      "child": true,
+      "dead_reason": "exited without closing",
+      "notes": 18,
+      "refs": [
+        51
+      ],
+      "shown": true,
+      "slug": "iop-r-cpu",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-pictorial-rule",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "dead",
+      "child": true,
+      "dead_reason": "exited without closing",
+      "notes": 12,
+      "refs": [],
+      "shown": true,
+      "slug": "iop-r-nudge-config",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-doc-open",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        14
+      ],
+      "shown": false,
+      "slug": "iop-r-nochange-quiet",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-driver-children-rule",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "dead",
+      "child": true,
+      "dead_reason": "exited without closing",
+      "notes": 11,
+      "refs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "shown": true,
+      "slug": "iop-r-sse-replay",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "dead",
+      "child": true,
+      "dead_reason": "exited without closing",
+      "notes": 5,
+      "refs": [],
+      "shown": true,
+      "slug": "iop-r-v1-card-fields",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-details-ref",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-writer-path",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-api-schema",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-world-fast",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-react-scaffold",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-cli-diff",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 2,
+      "refs": [
+        181
+      ],
+      "shown": false,
+      "slug": "iop-r-p0-asks",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-arch-review",
+      "status": "done"
+    },
+    {
+      "auto_run_status": null,
+      "child": true,
+      "dead_reason": null,
+      "notes": 231,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-rebuild-ui",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-speed",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r10-followups",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        14
+      ],
+      "shown": false,
+      "slug": "iop-r14-visual-docs",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-r-closed-stars",
+      "status": "done"
+    },
+    {
+      "auto_run_status": null,
+      "child": true,
+      "dead_reason": null,
+      "notes": 38,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-rebuild-10-14",
       "status": "in-progress"
     },
     {
@@ -93,7 +620,19 @@
       "refs": [
         185
       ],
-      "shown": true,
+      "shown": false,
+      "slug": "site-daily--2026-11-30-06-00",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        185
+      ],
+      "shown": false,
       "slug": "site-daily--2026-11-29-06-00",
       "status": "done"
     },
@@ -115,7 +654,7 @@
       "refs": [
         185
       ],
-      "shown": true,
+      "shown": false,
       "slug": "site-daily--2026-11-28-06-00",
       "status": "done"
     },
@@ -127,7 +666,7 @@
       "refs": [
         181
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-surface-review",
       "status": "done"
     },
@@ -149,7 +688,7 @@
       "refs": [
         181
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-daemon-surface",
       "status": "done"
     },
@@ -181,7 +720,7 @@
       "refs": [
         157
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-paused-mock",
       "status": "done"
     },
@@ -206,10 +745,10 @@
       "status": "done"
     },
     {
-      "auto_run_status": "completed",
+      "auto_run_status": "dead",
       "child": true,
-      "dead_reason": null,
-      "notes": 25,
+      "dead_reason": "unclassified",
+      "notes": 26,
       "refs": [
         164,
         169,
@@ -233,19 +772,19 @@
       "auto_run_status": null,
       "child": true,
       "dead_reason": null,
-      "notes": 20,
+      "notes": 21,
       "refs": [
         172
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-paste",
-      "status": "in-progress"
+      "status": "done"
     },
     {
-      "auto_run_status": "completed",
+      "auto_run_status": "dead",
       "child": true,
-      "dead_reason": null,
-      "notes": 37,
+      "dead_reason": "unclassified",
+      "notes": 38,
       "refs": [
         183
       ],
@@ -261,7 +800,7 @@
       "refs": [],
       "shown": true,
       "slug": "iop-remove-now",
-      "status": "in-progress"
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -286,10 +825,10 @@
       "status": "done"
     },
     {
-      "auto_run_status": "running",
+      "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 12,
+      "notes": 13,
       "refs": [],
       "shown": false,
       "slug": "iop-dock-mockups",
@@ -299,7 +838,7 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 16,
+      "notes": 17,
       "refs": [],
       "shown": false,
       "slug": "iop-card-header",
@@ -359,7 +898,7 @@
       "auto_run_status": null,
       "child": true,
       "dead_reason": null,
-      "notes": 109,
+      "notes": 123,
       "refs": [
         12,
         104,
@@ -374,7 +913,7 @@
       ],
       "shown": false,
       "slug": "iop-longrun",
-      "status": "in-progress"
+      "status": "done"
     },
     {
       "auto_run_status": "dead",
@@ -434,7 +973,7 @@
       "dead_reason": "waited on a login",
       "notes": 1,
       "refs": [],
-      "shown": true,
+      "shown": false,
       "slug": "fhw-points-codex",
       "status": "in-progress"
     },
@@ -980,7 +1519,7 @@
       "refs": [],
       "shown": false,
       "slug": "iop-deep-dev",
-      "status": "in-progress"
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -1002,112 +1541,6 @@
       ],
       "shown": false,
       "slug": "iop-telemetry",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        185
-      ],
-      "shown": false,
-      "slug": "site-daily--2026-11-25-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": null,
-      "child": true,
-      "dead_reason": null,
-      "notes": 0,
-      "refs": [],
-      "shown": false,
-      "slug": "help-23",
-      "status": "backlog"
-    },
-    {
-      "auto_run_status": null,
-      "child": true,
-      "dead_reason": null,
-      "notes": 0,
-      "refs": [],
-      "shown": false,
-      "slug": "help-22",
-      "status": "backlog"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        185
-      ],
-      "shown": false,
-      "slug": "site-daily--2026-11-24-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "hud-typing-guard",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 9,
-      "refs": [
-        200,
-        201,
-        202,
-        204,
-        205,
-        206
-      ],
-      "shown": false,
-      "slug": "flow-harness-json",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 2,
-      "refs": [
-        38,
-        41,
-        50,
-        193
-      ],
-      "shown": false,
-      "slug": "operator-pr-design",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 6,
-      "refs": [],
-      "shown": false,
-      "slug": "flow-pr-explain",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 4,
-      "refs": [],
-      "shown": false,
-      "slug": "operator-remote-research",
       "status": "done"
     }
   ],
