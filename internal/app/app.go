@@ -102,6 +102,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdSkill(rest)
 	case "transcript":
 		return cmdTranscript(rest)
+	case "harness-status":
+		return cmdHarnessStatus(rest)
 	case "stats":
 		return cmdStats(rest)
 	case "hook":
@@ -160,6 +162,7 @@ Read:
   flow show task       [<ref>] [--json]              (--json: stable machine-readable view — harness, session, live, bg/auto run)
   flow show project    [<ref>]
   flow transcript      [<ref>] [--compact] [--json]  (readable transcript; --json: harness-neutral entries)
+  flow harness-status  [<ref>...] [--json] [--record]  (one STATE per task: Done|Backlog|Down|Stuck|Working|Waiting|Idle)
   flow stats           [--since all|<N>d] [--project <slug>] [--card] [--out <path>]
   flow list tasks    [--status ...] [--project ...] [--priority ...] [--tag <t>] [--since ...] [--include-archived] [--harness]
   flow list projects [--status ...] [--include-archived]

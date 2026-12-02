@@ -464,3 +464,33 @@ func rewakeWait(timeout time.Duration, src string) int {
 	}
 	return 0
 }
+
+// doBackgroundResume resumes slug's session as a background agent with
+// inject as its first input (`flow do <slug> --bg --with <inject>`).
+// Tests replace it.
+var doBackgroundResume = func(slug, inject string) int {
+	return cmdDo([]string{slug, "--bg", "--with", inject})
+}
+
+// wakeResume is `flow message --wake`: when the recipient task's session
+// is not running (STATE Down, see harnessstatus.go), resume it in the
+// background so it reads its mail. A live session is left to the normal
+// wake path; a task that is not in progress is never resumed.
+func wakeResume(db *sql.DB, slug string) string {
+	t, err := flowdb.GetTask(db, slug)
+	if err != nil || t == nil {
+		return "wake: no such task"
+	}
+	if t.Status != "in-progress" || t.ArchivedAt.Valid {
+		return "wake: not resumed (task " + t.Status + ")"
+	}
+	st := evalTaskHarnessState(db, t, time.Now())
+	if st.State != StateDown {
+		return "wake: not resumed (session is " + st.State + "; the normal wake path delivers)"
+	}
+	n, _ := flowdb.PendingCountForTask(db, slug)
+	if rc := doBackgroundResume(slug, wakeNotice(n)); rc != 0 {
+		return fmt.Sprintf("wake: resume failed (flow do %s --bg exited %d)", slug, rc)
+	}
+	return "wake: resumed " + slug + " in the background to read its mail"
+}

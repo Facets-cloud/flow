@@ -150,7 +150,7 @@ func legacyClaudeEntriesPresent() (bool, error) {
 // legacyClaudeHooks is every (event, bare command) settings entry an older
 // flow wrote — the set migrateLegacyHooks removes.
 func legacyClaudeHooks() []harness.LegacyHook {
-	out := []harness.LegacyHook{{Event: "PostToolUse", Command: postToolUseHookCommand}}
+	var out []harness.LegacyHook
 	for _, fh := range flowHooks() {
 		out = append(out, harness.LegacyHook{Event: fh.event, Command: fh.command})
 	}

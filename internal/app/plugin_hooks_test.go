@@ -81,7 +81,8 @@ func TestPluginHooksMatchFlowHooks(t *testing.T) {
 	hooks := readPluginHooks(t, home)
 	wantMatcher := map[string]string{
 		"SessionStart":     "startup|resume|compact|fork",
-		"PreToolUse":       "Bash|Edit|Write|Read|Glob|Grep|Agent|WebFetch|WebSearch",
+		"PreToolUse":       "*",
+		"PostToolUse":      "*",
 		"UserPromptSubmit": "",
 		"Stop":             "",
 	}
@@ -90,7 +91,7 @@ func TestPluginHooksMatchFlowHooks(t *testing.T) {
 	for _, fh := range flowHooks() {
 		wants = append(wants, want{fh.event, "FLOW_HOOK_SRC=plugin " + fh.command})
 	}
-	if len(wants) != 4 {
+	if len(wants) != 5 {
 		t.Fatalf("flowHooks has %d entries; update this test's matcher table", len(wants))
 	}
 	for _, w := range wants {

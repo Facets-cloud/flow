@@ -36,8 +36,8 @@ func cmdMessage(args []string) int {
 	// --body constantly). Previously the body was a blind positional, so a
 	// flag written before it became the literal body ("--urgent") and the
 	// real text was silently dropped. Unknown flags now error instead.
-	usage := `usage: flow message <assignee>[/<task-slug>] "<body>" [--urgent] [--reply-to <id>] [--options "A|B"] [--fyi] [--attach <file> ...]   (body also accepts --body "<text>")`
-	var urgent, haveBody, rest, fyi, haveOptions bool
+	usage := `usage: flow message <assignee>[/<task-slug>] "<body>" [--urgent] [--reply-to <id>] [--options "A|B"] [--fyi] [--wake] [--attach <file> ...]   (body also accepts --body "<text>")`
+	var urgent, haveBody, rest, fyi, haveOptions, wake bool
 	var bodyFlag, replyTo, optionsFlag string
 	var pos, attach []string
 	for i := 0; i < len(args); i++ {
@@ -69,6 +69,8 @@ func cmdMessage(args []string) int {
 			replyTo = a[len("--reply-to="):]
 		case a == "--fyi" || a == "-fyi":
 			fyi = true
+		case a == "--wake" || a == "-wake":
+			wake = true
 		case a == "--options" || a == "-options":
 			if i+1 >= len(args) {
 				fmt.Fprintln(os.Stderr, `error: --options needs a value, e.g. --options "Yes|No"`)
@@ -86,7 +88,7 @@ func cmdMessage(args []string) int {
 		case strings.HasPrefix(a, "--attach="):
 			attach = append(attach, a[len("--attach="):])
 		case a != "-" && strings.HasPrefix(a, "-"):
-			fmt.Fprintf(os.Stderr, "error: unknown flag %q — the body is positional or use --body \"...\"; only --urgent/--body/--reply-to/--options/--fyi/--attach are flags\n%s\n", a, usage)
+			fmt.Fprintf(os.Stderr, "error: unknown flag %q — the body is positional or use --body \"...\"; only --urgent/--body/--reply-to/--options/--fyi/--wake/--attach are flags\n%s\n", a, usage)
 			return 2
 		default:
 			pos = append(pos, a)
@@ -229,8 +231,14 @@ func cmdMessage(args []string) int {
 		}
 		fmt.Printf("messaged %s [%s] — pending until answered (their reply in this session, or `flow inbox read <id>`)\n",
 			toAssignee, m.ID)
+		if wake {
+			fmt.Fprintln(os.Stderr, "note: --wake applies to a task session (<assignee>/<task-slug>); ignored")
+		}
 	} else {
 		fmt.Printf("messaged session %s/%s [%s] — %s\n", toAssignee, toSlug, m.ID, wakeOutcome(m.ID))
+		if wake {
+			fmt.Println(wakeResume(db, toSlug))
+		}
 	}
 	_ = flowdb.SweepBus(db, time.Now())
 	pruneAttachments(db)

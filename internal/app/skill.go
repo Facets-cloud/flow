@@ -61,9 +61,8 @@ const stopHookCommand = "flow hook stop"
 // existing installations.
 const preToolUseHookCommand = "flow hook pre-tool-use"
 
-// postToolUseHookCommand is RETIRED (per-tool-call delivery replaced by
-// the `flow inbox pop --wait` listener discipline). The string is kept
-// only so installs that registered it can be cleaned up on upgrade.
+// postToolUseHookCommand records tool-end in the harness event log
+// (harnessevents.go). Per-tool-call bus delivery stays retired. Stable.
 const postToolUseHookCommand = "flow hook post-tool-use"
 
 // readSkillVersion returns the version string recorded in h's
@@ -135,6 +134,8 @@ func flowHooks() []flowHook {
 			harness.Harness.InstallStopHook, harness.Harness.UninstallStopHook},
 		{"PreToolUse", preToolUseHookCommand, "delta-gated inbox nudge before each tool call",
 			harness.Harness.InstallPreToolUseHook, harness.Harness.UninstallPreToolUseHook},
+		{"PostToolUse", postToolUseHookCommand, "records tool-end for the harness state",
+			harness.Harness.InstallPostToolUseHook, harness.Harness.UninstallPostToolUseHook},
 	}
 }
 
@@ -208,9 +209,6 @@ func installHooksOpts(h harness.Harness, quiet, stripLegacy bool) {
 		}
 		return
 	}
-	if removed, err := h.UninstallPostToolUseHook(postToolUseHookCommand); err == nil && removed && !quiet {
-		fmt.Printf("%s: removed retired PostToolUse hook (bus delivery now rides `flow inbox pop --wait`)\n", name)
-	}
 	for _, fh := range flowHooks() {
 		added, err := fh.install(h, fh.command)
 		switch {
@@ -245,9 +243,7 @@ func installHooksOpts(h harness.Harness, quiet, stripLegacy bool) {
 func migrateLegacyHooks(h harness.Harness, quiet bool) int {
 	name := h.Name()
 	n := 0
-	hooks := append(flowHooks(), flowHook{"PostToolUse", postToolUseHookCommand, "", nil,
-		harness.Harness.UninstallPostToolUseHook})
-	for _, fh := range hooks {
+	for _, fh := range flowHooks() {
 		if removed, err := fh.remove(h, fh.command); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: %s: could not remove %s hook: %v\n", name, fh.event, err)
 		} else if removed {

@@ -166,7 +166,7 @@ func claudePluginActive() bool {
 // it has none (the payload-hash claim applies).
 func hookHandle(handler string, p hookPayload) string {
 	switch handler {
-	case "pre-tool-use":
+	case "pre-tool-use", "post-tool-use":
 		return p.ToolUseID
 	case "user-prompt-submit":
 		return p.PromptID

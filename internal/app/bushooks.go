@@ -437,6 +437,7 @@ func cmdHookStop(args []string) int {
 	if !ok || hookLoses("stop", *src, p) {
 		return 0
 	}
+	recordHarnessEvent(evTurnEnd, p)
 	db, err := openBusDB()
 	if err != nil {
 		return 0
