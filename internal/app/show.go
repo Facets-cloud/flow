@@ -242,6 +242,17 @@ func printTaskMetadata(db *sql.DB, t *flowdb.Task, root string) {
 		fmt.Printf("spun_off:      %s\n", strings.Join(kids, ", "))
 	}
 	fmt.Printf("status:        %s\n", t.Status)
+	if t.SessionID.Valid && t.SessionID.String != "" && t.Status != "backlog" {
+		st := evalTaskHarnessState(db, t, time.Now())
+		line := st.State
+		if st.Since != "" {
+			line += " (" + ago(time.Now(), parseTS(st.Since)) + ")"
+		}
+		if st.Detail != "" {
+			line += " — " + st.Detail
+		}
+		fmt.Printf("state:         %s\n", line)
+	}
 
 	// Staleness marker for in-progress tasks.
 	if t.Status == "in-progress" && !t.ArchivedAt.Valid {

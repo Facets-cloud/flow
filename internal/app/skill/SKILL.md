@@ -112,6 +112,14 @@ an intent, follow the matching recipe instead of re-asking via §1a.
 - **Status is 3 values:** `backlog`, `in-progress`, `done` (no `blocked`).
   Waiting on someone → set `waiting_on` (§4.6). Set aside permanently →
   `archive`.
+- **Session STATE** (`flow status [<slug>]`, also in `flow show task` and
+  `flow list tasks`) is what the task's session is doing now, from hooks:
+  `Working` (turn running) · `Waiting` (turn over, a wait reported: an ask,
+  `waiting_on`, running children, or the user's own turn) · `Idle` (turn
+  over, nothing reported) · `Stuck` (no progress: model or tool silent past
+  its limit, or mail unread while idle) · `Down` (no process, task not done)
+  · `Done` · `Backlog`. A supervisor nudges on held states: going idle
+  without reporting a wait reads as stopping short — say what you wait on.
 
 ## 3. First-run detection & setup
 
@@ -173,6 +181,7 @@ Owners (autonomous ownership — see §4.17)
   (scheduled ticks run headlessly; `flow owner tick` is the on-demand / guided-first-run path)
 
 Read
+  flow status       [<ref>...] [--json]   one session STATE per task (§2)
   flow show task    [<ref>]     (no arg → reverse-lookup via the active harness session id)
   flow show project [<ref>]     (no arg → project of the bound task)
   flow show playbook    [<ref>]

@@ -11,6 +11,15 @@
 
 ## Unreleased
 
+- **Session STATE.** `flow status [<slug>]` (and a `state:` line in `flow
+  show task`, a STATE column in `flow list tasks`) reports each task's
+  session as Working / Waiting / Idle / Stuck / Down / Done / Backlog, from
+  hook events every harness now records (PostToolUse is installed again for
+  this). A supervisor nudges on held states: if you end a turn on purpose,
+  report the wait (an ask, `--waiting`, child tasks) so you read as Waiting,
+  not Idle. `flow message <a>/<task> "..." --wake` resumes a recipient whose
+  session is Down so it reads its mail.
+
 ## v0.1.3
 
 - **Antigravity (`agy`) is a flow harness** (`--harness antigravity`; an

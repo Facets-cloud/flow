@@ -470,7 +470,7 @@ func cmdHarnessStatus(args []string) int {
 	for len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		refs, args = append(refs, args[0]), args[1:]
 	}
-	fs := flagSet("harness-status")
+	fs := flagSet("status")
 	asJSON := fs.Bool("json", false, "emit JSON")
 	record := fs.Bool("record", false, "persist states and append changes to $FLOW_ROOT/harness/transitions.jsonl; prints the transitions")
 	if err := fs.Parse(args); err != nil {
