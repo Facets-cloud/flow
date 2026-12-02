@@ -62,6 +62,26 @@ var (
 	harnessToolLimits = map[string]time.Duration{"Agent": 30 * time.Minute, "Task": 30 * time.Minute}
 )
 
+// applyHarnessLimitEnv reads FLOW_HARNESS_LIMITS="model=5m,tool=10m,mail=2m"
+// (any subset) — for trials and tuning.
+func applyHarnessLimitEnv() {
+	for _, kv := range strings.Split(os.Getenv("FLOW_HARNESS_LIMITS"), ",") {
+		k, v, ok := strings.Cut(strings.TrimSpace(kv), "=")
+		d, err := time.ParseDuration(v)
+		if !ok || err != nil || d <= 0 {
+			continue
+		}
+		switch k {
+		case "model":
+			harnessModelLimit = d
+		case "tool":
+			harnessToolLimit = d
+		case "mail":
+			harnessMailLimit = d
+		}
+	}
+}
+
 // harnessAlive reports whether pid is a live process (tests pin it).
 var harnessAlive = func(pid int) bool {
 	if pid <= 0 {
@@ -457,6 +477,7 @@ func cmdHarnessStatus(args []string) int {
 		return 2
 	}
 	refs = append(refs, fs.Args()...)
+	applyHarnessLimitEnv()
 	db, err := openBusDB()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
