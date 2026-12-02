@@ -8,7 +8,6 @@ import (
 	"flow/internal/harness"
 	"flow/internal/spawner"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -59,37 +58,13 @@ func loadInjectionText(fs *flag.FlagSet, withInstr, withFile string) (string, in
 	return "read instructions at " + abs, 0
 }
 
-// openConcurrentDB opens flow.db with a generous busy_timeout so that two
-// concurrent `flow do` processes (or two goroutines in the tests) will
-// serialize at the SQLite file level rather than failing fast with
-// SQLITE_BUSY. The pragma is applied at connection-open time via the DSN
-// so every conn in the pool inherits it. Schema creation still runs via
-// OpenDB to keep DDL in one place.
+// openConcurrentDB opens flow.db for `flow do`'s bootstrap transaction:
+// busy_timeout(30000) on every pooled connection, and `_txlock=immediate`
+// so BEGIN takes the RESERVED lock up front and two concurrent `flow do`
+// transactions serialize at tx.Begin() instead of racing to the first
+// write. One open: the schema step is part of it (flowdb.OpenDBImmediate).
 func openConcurrentDB(path string) (*sql.DB, error) {
-	// Ensure schema exists via the shared OpenDB path.
-	pre, err := flowdb.OpenDB(path)
-	if err != nil {
-		return nil, err
-	}
-	pre.Close()
-
-	q := url.Values{}
-	// 30s is enough to cover realistic bootstraps; tests finish in ms.
-	q.Set("_pragma", "busy_timeout(30000)")
-	// BEGIN IMMEDIATE acquires a RESERVED lock up-front, so two concurrent
-	// `flow do` transactions serialize at tx.Begin() (waiting on the busy
-	// timeout) instead of racing to the first write and failing.
-	q.Set("_txlock", "immediate")
-	dsn := "file:" + path + "?" + q.Encode()
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		return nil, fmt.Errorf("open sqlite %s: %w", path, err)
-	}
-	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("enable foreign_keys: %w", err)
-	}
-	return db, nil
+	return flowdb.OpenDBImmediate(path)
 }
 
 // cmdDo flips a task to in-progress, bootstraps a Claude session if
@@ -107,6 +82,7 @@ func cmdDo(args []string) int {
 	force := fs.Bool("force", false, "open even if the task's harness session is already running elsewhere")
 	here := fs.Bool("here", false, "bind THIS harness session to the task (no new tab); requires a supported harness session")
 	auto := fs.Bool("auto", false, "run headlessly in the background (no tab, no human); the session self-completes via `flow done`. Implies --dangerously-skip-permissions")
+	bgFlag := fs.Bool("bg", false, "spawn or resume the task as a terminal-free background agent (claude --bg), same as $FLOW_TERM=bg; you stay in charge of it, unlike --auto")
 	withInstr := fs.String("with", "", "inject `<instruction>` as the first user message after the bootstrap/resume")
 	withFile := fs.String("with-file", "", "inject 'read instructions at <path>' (mutually exclusive with --with)")
 	model, effort := modelFlags(fs)
@@ -124,6 +100,12 @@ func cmdDo(args []string) int {
 	if err := fs.Parse(fs.Args()[1:]); err != nil {
 		return 2
 	}
+	// Anything left is a second positional or a `-- <args>` passthrough.
+	// flow do forwards nothing to the harness, so refuse instead of
+	// silently dropping it (`-- --bg` used to open a foreground tab).
+	if rc := rejectLeftoverArgs("do", fs.Args()); rc != 0 {
+		return rc
+	}
 
 	injectionText, rc := loadInjectionText(fs, *withInstr, *withFile)
 	if rc != 0 {
@@ -140,6 +122,14 @@ func cmdDo(args []string) int {
 
 	if *auto && *here {
 		fmt.Fprintln(os.Stderr, "error: --auto cannot be used with --here (--auto launches its own detached session; --here binds the current one)")
+		return 2
+	}
+	if *bgFlag && *auto {
+		fmt.Fprintln(os.Stderr, "error: --bg cannot be combined with --auto (both spawn their own session; pick one)")
+		return 2
+	}
+	if *bgFlag && *here {
+		fmt.Fprintln(os.Stderr, "error: --bg cannot be used with --here (--bg launches a background session; --here binds the current one)")
 		return 2
 	}
 	if *here && rejectModelWithHere(*model, *effort) {
@@ -223,12 +213,12 @@ func cmdDo(args []string) int {
 		return 0
 	}
 
-	// Background-agent mode ($FLOW_TERM=bg): spawn a terminal-free
+	// Background-agent mode (--bg or $FLOW_TERM=bg): spawn a terminal-free
 	// background session via the harness's BackgroundLauncher instead of
 	// opening a tab. Checked BEFORE the spawn machinery (parallel to the
 	// --auto branch). bg can't combine with --auto (different spawn
 	// shapes) or --here (binds the current session, no spawn).
-	if spawner.IsBackground() {
+	if *bgFlag || spawner.IsBackground() {
 		if *auto {
 			fmt.Fprintln(os.Stderr, "error: $FLOW_TERM=bg cannot be combined with --auto (both spawn their own session; pick one)")
 			return 2
@@ -842,14 +832,14 @@ func warnOldSessionStillLive(task *flowdb.Task) {
 
 // backgroundLauncherFor returns the harness's BackgroundLauncher
 // capability, or a clean error if the harness can't host background
-// sessions. This is the capability gate for $FLOW_TERM=bg: flow never
+// sessions. This is the capability gate for --bg / $FLOW_TERM=bg: flow never
 // silently falls back to a terminal tab when the pinned harness lacks
 // the capability.
 func backgroundLauncherFor(h harness.Harness) (harness.BackgroundLauncher, error) {
 	bg, ok := h.(harness.BackgroundLauncher)
 	if !ok {
 		return nil, fmt.Errorf(
-			"$FLOW_TERM=bg requested a background agent, but harness %q has no background-session support (claude and prx do) — unset FLOW_TERM to open a terminal tab instead",
+			"a background agent (--bg / $FLOW_TERM=bg) was requested, but harness %q has no background-session support (claude and prx do) — drop --bg / unset FLOW_TERM to open a terminal tab instead",
 			h.Name())
 	}
 	return bg, nil
@@ -1686,12 +1676,15 @@ func cmdDoHere(query string, force bool) int {
 	}
 
 	// A never-bound task has no transcript keyed on its work_dir yet:
-	// adopt this session's start dir instead of refusing the bind.
+	// adopt this session's start dir instead of refusing the bind. A
+	// --force replacement adopts it too: the old session (the only thing
+	// tying work_dir to the old directory) is leaving, so work_dir must
+	// follow the session being bound, or a session started elsewhere
+	// could never take the task over.
 	adopted := ""
-	if !task.SessionID.Valid || task.SessionID.String == "" {
-		if start := sessionStartDir(h, sid); start != "" && start != task.WorkDir {
-			task.WorkDir, adopted = start, start
-		}
+	replacing := task.SessionID.Valid && task.SessionID.String != ""
+	if start := sessionStartDir(h, sid); start != "" && start != task.WorkDir {
+		task.WorkDir, adopted = start, start
 	}
 
 	// Invariant validation. Any task with session_id has work_dir
@@ -1719,21 +1712,36 @@ func cmdDoHere(query string, force bool) int {
 	}
 
 	now := flowdb.NowISO()
+	tx, err := db.Begin()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: begin tx: %v\n", err)
+		return 1
+	}
+	defer tx.Rollback()
+	// A --force replacement keeps the old session in the task's session
+	// history, like `flow do --fresh`, so its transcript stays findable.
+	if replacing {
+		if err := flowdb.RecordPriorSession(tx, task.Slug, task.Harness.String,
+			task.SessionID.String, task.SessionStarted.String, "replaced"); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			return 1
+		}
+	}
 	// Also writes harness — for a previously-unpinned task this
 	// is the first bind; for a same-harness --here it's a no-op
 	// write; for a --force harness switch it persists the swap
 	// alongside the new session_id.
-	res, err := db.Exec(
+	res, err := tx.Exec(
 		`UPDATE tasks SET
 			session_id      = ?,
-			session_started = COALESCE(session_started, ?),
+			session_started = CASE WHEN ? THEN ? ELSE COALESCE(session_started, ?) END,
 			status          = 'in-progress',
 			status_changed_at = CASE WHEN status != 'in-progress' THEN ? ELSE status_changed_at END,
 			harness         = ?,
 			work_dir        = ?,
 			updated_at      = ?
 		WHERE slug = ?`,
-		sid, now, now, string(h.Name()), task.WorkDir, now, task.Slug,
+		sid, replacing, now, now, now, string(h.Name()), task.WorkDir, now, task.Slug,
 	)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: bind session: %v\n", err)
@@ -1742,6 +1750,13 @@ func cmdDoHere(query string, force bool) int {
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		fmt.Fprintf(os.Stderr, "error: task %q not updated\n", task.Slug)
 		return 1
+	}
+	if err := tx.Commit(); err != nil {
+		fmt.Fprintf(os.Stderr, "error: commit: %v\n", err)
+		return 1
+	}
+	if replacing {
+		fmt.Printf("--force: replaced session %s (kept in history)\n", task.SessionID.String)
 	}
 	fmt.Printf("Bound %s to this session (%s)\n", task.Slug, sid)
 	if adopted != "" {
@@ -1780,11 +1795,17 @@ func sessionStartDir(h harness.Harness, sid string) string {
 // directory against that session and refuses, so no repoint is offered.
 func repointHint(slug, started, boundSID string) string {
 	if boundSID != "" {
+		dir := "<dir>"
+		if started != "" {
+			dir = spawner.ShellQuote(started)
+		}
 		return fmt.Sprintf(
-			"  - work_dir can't move to this session's directory: the task is still bound to session %s,\n"+
-				"    and `flow update task %s --work-dir` accepts only that session's start directory.\n"+
-				"    continue the task in that session, or use the new tab above.\n",
-			boundSID, slug)
+			"  - move the task to this session's directory: the task is still bound to session %s, so detach it\n"+
+				"    (kept in history) and move in one step, then bind:\n"+
+				"      flow update task %s --work-dir %s --fresh\n"+
+				"      flow do --here %s\n"+
+				"    (<dir> is the directory this session was STARTED in, not the shell's current directory)\n",
+			boundSID, slug, dir, slug)
 	}
 	if started == "" {
 		return fmt.Sprintf(
@@ -1833,6 +1854,10 @@ func parentListenerReminder() string {
 	if sessionHarness(nil) == harness.NamePrx {
 		return "  prx parent: no inbox listener — the child's reports surface as flow-bus notices at your " +
 			"next tool call or prompt; then run a one-shot `flow inbox pop` in the foreground."
+	}
+	if sessionHarness(nil) == harness.NameAntigravity {
+		return "  Antigravity parent: no inbox listener — the child's reports surface as flow-bus notices at your " +
+			"next step or prompt; then run a one-shot `flow inbox pop` in the foreground."
 	}
 	if sessionHarness(nil) == harness.NameCodex {
 		return "  Codex parent: no inbox listener — the child's reports surface as flow-bus notices at your " +

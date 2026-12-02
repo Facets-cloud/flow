@@ -31,6 +31,16 @@ func Run(args []string) int {
 		maybeAutoUpgradeSkill()
 	}
 
+	// A hook-triggered DB upgrade saves notices nobody saw (a failed
+	// backup, demoted tasks); show them on the next interactive command.
+	switch cmd {
+	case "hook", "__auto-exec", "__owner-tick", selfUpgradeArg:
+	default:
+		if n := takeMigrationNotice(); n != "" {
+			fmt.Fprint(os.Stderr, n)
+		}
+	}
+
 	rc := runCommand(cmd, rest)
 	// Upgrade the binary after the command, so the command never waits.
 	// See maybeSelfUpgrade.
@@ -123,10 +133,10 @@ func printUsage() {
 	fmt.Println(`flow — personal task and agent-session manager
 
 Setup:
-  flow init [--harness claude|codex|prx]
-  flow skill install [--force] [--harness claude|codex|prx]
-  flow skill uninstall [--harness claude|codex|prx]
-  flow skill update [--harness claude|codex|prx]
+  flow init [--harness claude|codex|prx|antigravity]
+  flow skill install [--force] [--harness claude|codex|prx|antigravity]
+  flow skill uninstall [--harness claude|codex|prx|antigravity]
+  flow skill update [--harness claude|codex|prx|antigravity] [--strip-legacy]   (--strip-legacy: drop old flow hooks from ~/.claude/settings.json now)
   (default: every present harness — binary on PATH or config home exists)
   flow upgrade [--check] [--force]             (install the latest release now; flow also upgrades
                                                 itself after a command and refreshes an older skill —
@@ -138,13 +148,13 @@ Create:
                    (from a task-bound session: records that task as parent, inherits its project)
 
 Sessions:
-  flow do                <ref> [--harness claude|codex|prx] [--fresh] [--dangerously-skip-permissions] [--model <m>] [--effort <e>]
-  flow do --auto         <ref> [--harness claude|codex|prx] [--model <m>] [--effort <e>] (run headlessly in the background; self-completes via flow done)
-  flow auto "<name>" --brief <file|-> [--slug <s>] [--priority h|m|l] [--work-dir <path>] [--mkdir] [--harness claude|codex|prx] [--model <m>] [--effort <e>]
+  flow do                <ref> [--harness claude|codex|prx|antigravity] [--fresh] [--dangerously-skip-permissions] [--model <m>] [--effort <e>]
+  flow do --auto         <ref> [--harness claude|codex|prx|antigravity] [--model <m>] [--effort <e>] (run headlessly in the background; self-completes via flow done)
+  flow auto "<name>" --brief <file|-> [--slug <s>] [--priority h|m|l] [--work-dir <path>] [--mkdir] [--harness claude|codex|prx|antigravity] [--model <m>] [--effort <e>]
                          (one-shot: add task + write brief + do --auto; from a driver session the child
                           gets it as parent and is auto-watched; refused inside an auto run)
   flow done              <ref>
-  flow hook session-start                      (SessionStart hook handler — wire via ~/.claude/settings.json)
+  flow hook session-start                      (SessionStart hook handler — Claude: the flow plugin's hooks.json)
 
 Read:
   flow show task       [<ref>] [--json]              (--json: stable machine-readable view — harness, session, live, bg/auto run)
@@ -157,17 +167,18 @@ Read:
 
 Edit / mutate:
   flow edit        <ref>
-  flow update task    <ref> [--work-dir <path>] [--mkdir]
+  flow update task    <ref> [--work-dir <path>] [--mkdir] [--fresh]   (--fresh: detach the session, kept in history, so a bound task can move)
                             [--status <s>] [--priority h|m|l]
                             [--assignee <name>] [--clear-assignee]
                             [--due-date <date>] [--clear-due]
                             [--waiting "<who or what>"] [--clear-waiting]
                             [--tag <t> ...] [--remove-tag <t> ...] [--clear-tags]
                             [--project <slug>] [--clear-project]
-  flow update project <ref> [--priority h|m|l] [--terminal-group <name>] [--clear-terminal-group]
-  flow do        <ref> [--harness claude|codex|prx] [--fresh] [--dangerously-skip-permissions] [--force]   (--harness picks a new task's harness; with --fresh it re-pins a started task, old session kept in history; --force overrides the live-session guard)
-  flow do --here <ref> [--force]                                              (bind THIS harness session to the task; --force overwrites a prior binding)
-  flow archive   <ref>
+  flow update project <ref> [--priority h|m|l] [--work-dir <path>] [--mkdir] [--terminal-group <name>] [--clear-terminal-group]
+  flow do        <ref> [--harness claude|codex|prx|antigravity] [--fresh] [--dangerously-skip-permissions] [--force]   (--harness picks a new task's harness; with --fresh it re-pins a started task, old session kept in history; --force overrides the live-session guard)
+  flow do --here <ref> [--force]                                              (bind THIS harness session to the task; --force replaces a prior binding, kept in history, and moves work_dir to this session's folder)
+  flow do --bg   <ref> [--fresh] [--dangerously-skip-permissions] [--with ...]   (terminal-free background agent — claude --bg — instead of a tab; same as FLOW_TERM=bg. flow do takes no "-- <args>" passthrough: leftovers are a usage error)
+  flow archive   <ref> [--delete]                                             (--delete: permanently remove a task or project row + its directory)
   flow unarchive <ref>
 
 Message bus (directed + broadcast, CLI-only — see flow skill §4.18):

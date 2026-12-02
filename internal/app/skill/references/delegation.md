@@ -151,7 +151,7 @@ the work in the other harness (references/harness-transfer.md).
 
 `flow auto` takes `--model <m>` and `--effort <e>` and passes them to the
 child's harness as given (claude `--model`/`--effort`, codex `-m` and
-`model_reasoning_effort`, prx `-model`/`-thinking`). The task keeps them,
+`model_reasoning_effort`, prx `-model`/`-thinking`, Antigravity `--model`/`--effort`). The task keeps them,
 so a resumed or woken child stays on the same model. Leave both off and
 the child gets the harness default.
 

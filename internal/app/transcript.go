@@ -48,7 +48,7 @@ func cmdTranscript(args []string) int {
 		if lookupErr != nil {
 			if isNoBindingErr(lookupErr) {
 				if currentSessionID() == "" {
-					fmt.Fprintln(os.Stderr, "error: no task ref given and not running inside a harness session ($CLAUDE_CODE_SESSION_ID, $CODEX_THREAD_ID and $PRAXIS_SESSION_ID unset)")
+					fmt.Fprintln(os.Stderr, "error: no task ref given and not running inside a harness session ($CLAUDE_CODE_SESSION_ID, $CODEX_THREAD_ID, $PRAXIS_SESSION_ID and $ANTIGRAVITY_CONVERSATION_ID unset)")
 				} else {
 					fmt.Fprintln(os.Stderr, "error: no task ref given and this Claude session is not bound to a task")
 				}

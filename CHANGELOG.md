@@ -7,11 +7,116 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.3] — 2026-12-01
+
+### Added
+
+- **Antigravity (`agy`) as a session harness.** `flow do|auto --harness
+  antigravity`, `flow do --here` inside an agy session
+  (`$ANTIGRAVITY_CONVERSATION_ID`), headless auto runs (`agy
+  --conversation <id> -p`), `--model`/`--effort`, `flow transcript`
+  (reads `~/.gemini/antigravity-cli/brain/<id>/…/transcript_full.jsonl`),
+  and `flow init` / `flow skill install|update|uninstall` (skill in
+  `~/.gemini/config/skills/flow/`, hooks as a flow-owned plugin in
+  `~/.gemini/config/plugins/flow/`). flow translates agy's hook protocol
+  (camelCase payloads, `injectSteps` output); its prompt hook runs on
+  PreInvocation once per turn (`invocationNum` 0), and agy sessions are
+  told to run `flow` with BypassSandbox, since agy's terminal sandbox
+  can't reach flow's state outside the workspace. No push wake and no
+  background (Agent View) launcher for agy.
+
+### Fixed
+
+- **`flow do <t> -- --bg` no longer silently opens a foreground tab.**
+  `flow do --bg` is now a real flag (same as `FLOW_TERM=bg`; not with
+  `--auto` or `--here`), and `flow do` / `flow run playbook` exit 2 on any
+  leftover arguments instead of dropping them.
+
+## [0.1.2] — 2026-12-01
+
+### Added
+
+- **`flow update task <t> --work-dir <new> --fresh`.** Moves a task that
+  already has a session: the session is detached (kept in session history,
+  reason `move`), the task moves and drops to backlog, and the next
+  `flow do` / `flow do --here` starts in the new folder. Refused for done
+  tasks and running auto runs.
+- **`flow update project <p> --work-dir <path> [--mkdir]`.** Sets the
+  folder for new tasks in the project; existing tasks keep theirs.
+- **`flow archive --delete <ref>`.** Permanently deletes a task (children
+  are detached) or a project with nothing left in it.
+
+### Fixed
+
+- **Moving a task with a session no longer dead-ends.** The refusal used to
+  say `flow done` releases the session, which it never did. It now offers
+  `--fresh`.
+- **`flow do --here <t> --force` from a session started in another folder**
+  now takes the task over: work_dir follows that session, and the replaced
+  session is kept in history (reason `replaced`).
+
+## [0.1.1] — 2026-12-01
+
+### Fixed
+
+- **flow.db with a foreign `schema_meta` table no longer fails every
+  command.** 0.1.0 failed with `record compat floor: ... table schema_meta
+  has no column named id` when flow.db already held a `schema_meta` that
+  flow did not create. Migration v4 renames such a table to
+  `schema_meta_preflow` (its rows are kept), drops a view by that name, and
+  creates flow's table.
+
+## [0.1.0] — 2026-11-30
+
+First release without the alpha suffix.
+
 ### Added
 
 - **`parent` in `flow list tasks --format json`.** Each child task carries
   its parent task slug (omitted when it has none), so tools can nest
   children under their driver without a `flow show` per task.
+- **Versioned flow.db migrations.** flow.db now records its schema version
+  (`PRAGMA user_version`). Opening a current DB is a single read that skips
+  the per-open schema checks and data fixes, so it no longer takes a write
+  lock and no longer queues behind another writer's open transaction
+  (SQLite can still make it wait briefly while another process commits).
+  An upgrade first backs the DB up to a `backups/` directory beside
+  `flow.db` (`~/.flow/backups/` by default, `$FLOW_ROOT/backups/` when
+  `FLOW_ROOT` is set; the newest 3 are kept; a brand-new empty DB is not
+  backed up) and migrates in one transaction, so concurrent first opens no
+  longer fail with "duplicate column". If the backup can't be written (full
+  disk, unwritable `backups/`), flow warns and migrates anyway. When a hook
+  ran the upgrade, that warning and any tasks the upgrade demoted to
+  backlog are shown at the next session start or `flow` command instead
+  of being lost. Concurrent first opens take one backup, of the
+  pre-migration DB. Foreign keys are now enforced on every connection. An older flow keeps working on a newer DB unless a
+  change is marked breaking, in which case a flow from this release on asks
+  you to run `flow upgrade`. Releases before this one don't check the
+  schema version, so they can't refuse a breaking change.
+
+### Changed
+
+- **Claude Code hooks ship as a flow plugin; flow no longer edits
+  `~/.claude/settings.json`.** `flow init` and `flow skill install|update`
+  write the hooks into the skill folder flow already owns
+  (`~/.claude/skills/flow/.claude-plugin/plugin.json` +
+  `hooks/hooks.json`), which Claude Code loads as `flow@skills-dir`; the
+  skill is still named `flow`. During the changeover a claim guard makes
+  each hook run once even while the old settings.json entries are still
+  registered. Those entries are removed automatically once the plugin is
+  proven to load and no other flow-visible Claude session is live (an
+  inbox FYI announces it); `flow skill update --strip-legacy` forces it.
+  Restart Claude sessions opened before the upgrade. Codex and prx are
+  unchanged (#194).
+- **Drivers delegate by default.** `references/driver.md` replaces "How to
+  split is your call; small work may stay inline" with a concrete test:
+  inline only for one coherent step you can finish in about 15 minutes, or
+  glue/verification. Anything with separable parts (API / UI / infra /
+  tests / research) or longer than that goes to `flow auto` children; the
+  driver keeps the decisions and verifies their output (#211).
+- **Drivers stay available.** `references/driver.md` now says the main
+  driver conversation must always stay free to receive the user's
+  messages: delegate the work instead of blocking it (#216).
 
 ## [0.1.0-alpha.41] — 2026-11-25
 
@@ -1291,7 +1396,8 @@ Initial public release.
   against `macos-latest` and `ubuntu-latest`.
 - **License.** MIT.
 
-[Unreleased]: https://github.com/Facets-cloud/flow/compare/v0.1.0-alpha.24...HEAD
+[Unreleased]: https://github.com/Facets-cloud/flow/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Facets-cloud/flow/releases/tag/v0.1.1
 [0.1.0-alpha.24]: https://github.com/Facets-cloud/flow/releases/tag/v0.1.0-alpha.24
 [0.1.0-alpha.20]: https://github.com/Facets-cloud/flow/releases/tag/v0.1.0-alpha.20
 [0.1.0-alpha.19]: https://github.com/Facets-cloud/flow/releases/tag/v0.1.0-alpha.19

@@ -36,7 +36,7 @@ func cmdRunPlaybook(args []string) int {
 	slug := args[0]
 	fs := flagSet("run playbook")
 	dangerSkip := fs.Bool("dangerously-skip-permissions", false, "skip per-tool approval prompts in the spawned harness (ignored when --here is set)")
-	here := fs.Bool("here", false, "bind THIS harness session to the new playbook run (no new tab); requires running inside a Claude Code, Codex or prx session")
+	here := fs.Bool("here", false, "bind THIS harness session to the new playbook run (no new tab); requires running inside a Claude Code, Codex, prx or Antigravity session")
 	auto := fs.Bool("auto", false, "run the playbook headlessly in the background (no tab, no human); the run self-completes via `flow done`")
 	withInstr := fs.String("with", "", "inject `<instruction>` as the run session's first user message (forwarded to flow do)")
 	withFile := fs.String("with-file", "", "inject 'read instructions at <path>' (forwarded to flow do)")
@@ -46,6 +46,9 @@ func cmdRunPlaybook(args []string) int {
 	}
 
 	// Reject misuse before we materialize the run-task row.
+	if rc := rejectLeftoverArgs("run playbook", fs.Args()); rc != 0 {
+		return rc
+	}
 	if _, rc := loadInjectionText(fs, *withInstr, *withFile); rc != 0 {
 		return rc
 	}

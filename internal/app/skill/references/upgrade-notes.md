@@ -11,6 +11,80 @@
 
 ## Unreleased
 
+## v0.1.3
+
+- **Antigravity (`agy`) is a flow harness** (`--harness antigravity`; an
+  agy shell is detected by `$ANTIGRAVITY_CONVERSATION_ID`). The skill
+  installs to `~/.gemini/config/skills/flow/` and the hooks ship as a
+  flow-owned agy plugin (`~/.gemini/config/plugins/flow/`); the user's own
+  `~/.gemini/config/hooks.json` is never edited. In an agy session the
+  per-prompt anchor and flow-bus notices arrive as system messages before
+  model calls (agy has no UserPromptSubmit event), and the session-start
+  reload arrives with the first turn after a `flow do` spawn or resume
+  (agy fires SessionStart for new conversations only). Like Codex and
+  prx: no inbox listener (`flow inbox pop --wait` is refused), pop in the
+  foreground when a notice says mail landed; an auto run's close-out
+  sweep is deferred to the supervisor. agy's terminal sandbox (on unless
+  launched with `--dangerously-skip-permissions`) can't reach flow's
+  state outside the workspace: run every `flow` command with
+  BypassSandbox set to true.
+- **`flow do <slug> --bg`** spawns or resumes the task as a terminal-free
+  background agent (`claude --bg`), the same as `FLOW_TERM=bg`; it can't
+  combine with `--auto` or `--here`. `flow do` and `flow run playbook` now
+  refuse leftover arguments, including anything after `--`: the old
+  `flow do <slug> -- --bg` silently dropped `--bg` and opened a foreground
+  tab. Use `--bg` itself; flow forwards nothing to the harness.
+
+## v0.1.2
+
+- **Moving a task that has a session:** `flow update task <slug>
+  --work-dir <new> --fresh` detaches the session (kept in history), moves
+  the task and drops it to backlog; the next `flow do` starts in the new
+  folder. `flow done` does not release a session — never suggest it for a
+  move. `flow do --here <slug> --force` from a session started elsewhere
+  now takes the task over and moves work_dir to that session's folder.
+- `flow update project <slug> --work-dir <path>` exists (new tasks only).
+- `flow archive --delete <ref>` permanently deletes a task or an empty
+  project; ask the user first.
+## v0.1.0
+
+- **Claude Code: flow's hooks now come from the flow plugin** inside the
+  skill folder (`~/.claude/skills/flow/`, `flow@skills-dir`), not from
+  `~/.claude/settings.json`; flow no longer writes that file. A session
+  started before the upgrade keeps its old hooks until it restarts
+  (`/reload-plugins` or a restart switches it over); nothing fires twice
+  meanwhile. flow removes its old `settings.json` entries by itself only
+  when the plugin's own SessionStart runs (proof the plugin loads) and no
+  other Claude session flow can see is live; that session needs no
+  restart. The strip leaves an FYI in the user's inbox. `flow skill update
+  --strip-legacy` forces it (and prints a stderr line). If the plugin never
+  loads (older Claude Code, a policy that blocks plugins, the plugin
+  disabled), the old entries stay and keep working. A plain `claude`
+  started outside flow before the strip is invisible to the live check and
+  may lose flow hooks until restarted. The skill is still named `flow`. If
+  the user disabled the plugin, the plugin's hooks stay off — leave that
+  choice to them; any old `settings.json` entries still run until the user
+  runs `flow skill update --strip-legacy` (or uninstalls the skill).
+- **Rolling flow back** to a version without the plugin re-adds the
+  `settings.json` entries while the plugin stays in the skill folder. The
+  newer binary's hooks re-read `settings.json` on every invocation and
+  claim again, so nothing doubles while a plugin-aware flow runs the hooks.
+  An older binary has no claim guard: until the user upgrades again, every
+  flow hook can fire twice per event (doubled SessionStart context or
+  nudges; harmless but noisy). To roll back cleanly, run `flow skill
+  uninstall --harness claude` with the newer binary first, then install
+  the older one.
+- **Database upgrade notices.** If a hook upgraded flow.db and the backup
+  failed or tasks were demoted to backlog, the next SessionStart context
+  carries that notice: tell the user at the start of your reply, as it says.
+- **Drivers stay available.** references/driver.md now says the main
+  driver conversation must always stay available to receive the user's
+  messages: don't block it doing the work yourself; delegate it.
+- **Delegate by default.** driver.md no longer says "small work may stay
+  inline". Keep work inline only if it is one coherent step of about 15
+  minutes, or glue/verification; anything with separable parts or longer
+  goes to `flow auto` children. Re-read references/driver.md.
+
 ## v0.1.0-alpha.41
 
 - **Re-pin a task to another harness with the CLI.** `flow do <slug>

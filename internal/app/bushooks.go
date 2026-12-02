@@ -113,6 +113,17 @@ const prxNoListenerRule = " flow-bus, prx session: do NOT arm an inbox listener 
 	"<task-or-project-slug>` (tasks you create from this session are watched automatically); their reports " +
 	"arrive the same way."
 
+// agyNoListenerRule replaces the Monitor discipline in an interactive
+// Antigravity session: agy has no streaming monitor tool and no push
+// channel flow can use, so mail arrives as flow-bus hook notices (before
+// each model call and at turn end).
+const agyNoListenerRule = " flow-bus, Antigravity session: do NOT arm an inbox listener (no background " +
+	"`flow inbox pop --wait`; flow refuses `pop --wait` here). Mail reaches you as flow-bus notices between " +
+	"your steps and when the user types. When a notice says mail landed or is pending, run `flow inbox pop` " +
+	"in the foreground (one-shot, never --wait): it shows you one message; repeat until empty and act on what " +
+	"it says. Still subscribe to what this task depends on: `flow watch <task-or-project-slug>` (tasks you " +
+	"create from this session are watched automatically); their reports arrive the same way."
+
 // sessionHarness names the harness the current session runs under: the
 // bound task's pin, else the ambient harness of this process (a tool
 // shell exports its session env var). Hooks see only the pin: Codex and
@@ -133,7 +144,7 @@ func sessionHarness(bound *flowdb.Task) harness.Name {
 // foreground on flow-bus notices.
 func foregroundInboxHarness(bound *flowdb.Task) bool {
 	switch sessionHarness(bound) {
-	case harness.NameCodex, harness.NamePrx:
+	case harness.NameCodex, harness.NamePrx, harness.NameAntigravity:
 		return true
 	}
 	return false
@@ -147,7 +158,7 @@ func isCodexSession(bound *flowdb.Task) bool {
 
 // noListenerSession reports whether the session must pop its inbox in
 // the foreground instead of relying on a listener: a headless auto run,
-// any Codex or prx session, or any session while harness wake is on.
+// any Codex, prx or Antigravity session, or any session while harness wake is on.
 func noListenerSession(bound *flowdb.Task) bool {
 	return isAutoRunSession(bound) || foregroundInboxHarness(bound) || wakeActive()
 }
@@ -177,6 +188,9 @@ func busSessionStartContext() string {
 			return b.String()
 		case harness.NamePrx:
 			b.WriteString(prxNoListenerRule)
+			return b.String()
+		case harness.NameAntigravity:
+			b.WriteString(agyNoListenerRule)
 			return b.String()
 		}
 		if wakeActive() {
@@ -414,12 +428,13 @@ func nudgeBackoffFor(attempts int) time.Duration {
 //     blocks, so a nudge there would loop.
 func cmdHookStop(args []string) int {
 	fs := flagSet("hook stop")
+	src := hookSrcFlag(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	// A missing or malformed payload: when in doubt, don't block.
 	p, ok := readHookPayload()
-	if !ok {
+	if !ok || hookLoses("stop", *src, p) {
 		return 0
 	}
 	db, err := openBusDB()
@@ -465,10 +480,16 @@ func cmdHookStop(args []string) int {
 }
 
 // emitStopBlock continues the turn with reason as the next prompt:
-// {"decision":"block","reason":...}. Both harnesses accept it; for Codex
+// {"decision":"block","reason":...} (agy: "continue"). Both Claude and
+// Codex accept it; for Codex
 // it is the only way Stop text reaches the agent (its Stop output schema
 // is closed and has no hookSpecificOutput).
 func emitStopBlock(reason string) int {
+	if hookIsAntigravity() {
+		// agy's word for "keep going" is continue; reason is injected.
+		return writeHookJSON(map[string]any{"decision": "continue", "reason": reason})
+	}
+	hookWrote = true
 	out := map[string]any{"decision": "block", "reason": reason}
 	if err := json.NewEncoder(os.Stdout).Encode(out); err != nil {
 		fmt.Fprintf(os.Stderr, "error: encode hook json: %v\n", err)

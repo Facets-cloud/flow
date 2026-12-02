@@ -24,6 +24,14 @@ finished work".
 Archive never deletes files on disk — brief.md and updates/ remain. Make
 sure the user knows this so they don't worry about losing notes.
 
+**Delete (permanent):** only when the user explicitly asks to *delete* a
+task or project (e.g. made by mistake) — confirm via AskUserQuestion
+("Delete?", "Yes, delete `<slug>` for good" / "No, archive instead"),
+then `flow archive --delete <ref>`. It removes the row and its
+tasks/<slug>/ or projects/<slug>/ directory (brief, updates); child tasks
+are detached, not deleted; harness transcripts stay. A project is refused
+while any task, playbook or owner (archived too) is still in it.
+
 **Playbooks:**
 - `flow archive <playbook-slug>` hides the playbook from
   `flow list playbooks` but does not affect past runs (they're independent

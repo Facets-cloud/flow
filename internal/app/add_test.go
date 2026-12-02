@@ -24,6 +24,8 @@ func setupFlowRoot(t *testing.T) string {
 	// Same for a prx shell, and prx's state dirs must resolve under the
 	// sandboxed $HOME, not a real override.
 	t.Setenv("PRAXIS_SESSION_ID", "")
+	// And an Antigravity shell's conversation id.
+	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
 	t.Setenv("PRAXIS_CODING_AGENT_DIR", "")
 	t.Setenv("PRAXIS_CODING_AGENT_SESSION_DIR", "")
 	// A headless `claude -p` shell's entrypoint would make every waiter

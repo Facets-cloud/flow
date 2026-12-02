@@ -5,21 +5,12 @@ import (
 	"fmt"
 )
 
-// taskSessionHistoryDDL records the sessions a task has LEFT: every time
-// `flow do --fresh` (optionally with --harness to re-pin) replaces a
-// task's session, the old (harness, session_id) lands here so its
+// task_session_history records the sessions a task has LEFT: every time
+// `flow do --fresh` (optionally with --harness to re-pin), `flow update task
+// --work-dir --fresh` or `flow do --here --force` replaces a
+// task's session, the old (harness, session_id) lands there so its
 // transcript stays findable. The live session stays on tasks.session_id.
-const taskSessionHistoryDDL = `
-CREATE TABLE IF NOT EXISTS task_session_history (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,
-    task_slug        TEXT NOT NULL,
-    harness          TEXT NOT NULL,
-    session_id       TEXT NOT NULL,
-    session_started  TEXT,
-    ended_at         TEXT NOT NULL,
-    reason           TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_task_session_history_task ON task_session_history(task_slug);`
+// The table is created by migration v3 (migrate.go).
 
 // PriorSession is one replaced session of a task.
 type PriorSession struct {
@@ -27,7 +18,7 @@ type PriorSession struct {
 	SessionID      string  `json:"session_id"`
 	SessionStarted *string `json:"session_started"` // null when unknown
 	EndedAt        string  `json:"ended_at"`
-	Reason         string  `json:"reason"` // "fresh" | "repin"
+	Reason         string  `json:"reason"` // "fresh" | "repin" | "move" (update --work-dir --fresh) | "replaced" (do --here --force)
 }
 
 // execer is satisfied by *sql.DB and *sql.Tx.
