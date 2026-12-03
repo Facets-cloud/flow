@@ -285,8 +285,8 @@ func TestShowTaskPrintsModel(t *testing.T) {
 	setupFlowRoot(t)
 	seedTask(t, "shown")
 	out := captureStdout(t, func() { cmdShow([]string{"task", "shown"}) })
-	if strings.Contains(out, "model:") || strings.Contains(out, "effort:") {
-		t.Errorf("unset model/effort must not print:\n%s", out)
+	if !strings.Contains(out, "model:                 unknown") || strings.Contains(out, "effort:") {
+		t.Errorf("unset model should be unknown and unset effort omitted:\n%s", out)
 	}
 	if _, err := openFlowDB(t).Exec(`UPDATE tasks SET model='haiku', effort='low' WHERE slug='shown'`); err != nil {
 		t.Fatal(err)

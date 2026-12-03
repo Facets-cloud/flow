@@ -199,6 +199,7 @@ func listTagsCmd(args []string) int {
 
 func listTasksCmd(args []string) int {
 	fs := flagSet("list tasks")
+	showHarness := fs.Bool("harness", false, "show the task harness")
 	status := fs.String("status", "", "backlog|in-progress|done")
 	project := fs.String("project", "", "project slug")
 	priority := fs.String("priority", "", "high|medium|low")
@@ -269,6 +270,10 @@ func listTasksCmd(args []string) int {
 		"age_days", "due_in_days", "due_label",
 		"stale", "stale_days", "waiting_on", "assignee", "live",
 		"auto_run", "auto_run_pid", "archived", "tags",
+	}
+	if *showHarness {
+		headers = append(headers, "HARNESS")
+		tsvHeaders = append(tsvHeaders, "harness")
 	}
 	if len(tasks) == 0 {
 		return emptyResult(fmtKind, "tasks", tsvHeaders)
@@ -369,6 +374,9 @@ func listTasksCmd(args []string) int {
 				}
 			}
 		}
+		if *showHarness {
+			r.Harness = taskHarnessLabel(t)
+		}
 		rows = append(rows, r)
 	}
 
@@ -396,6 +404,9 @@ func listTasksCmd(args []string) int {
 				boolStr(r.Archived),
 				strings.Join(r.Tags, ","),
 			}
+			if *showHarness {
+				tsvRows[i] = append(tsvRows[i], r.Harness)
+			}
 		}
 		_ = listfmt.RenderTSV(os.Stdout, tsvHeaders, tsvRows)
 		return 0
@@ -414,6 +425,9 @@ func listTasksCmd(args []string) int {
 			painter.Wrap(r.DueLabel, dueColor(r)),
 			autoCell(painter, r),
 			notesCell(painter, r, opts.waitMax()),
+		}
+		if *showHarness {
+			tableRows[i] = append(tableRows[i], r.Harness)
 		}
 	}
 	tab := &listfmt.Table{
@@ -487,6 +501,7 @@ type taskListRow struct {
 	Tags       []string `json:"tags,omitempty"`
 	Driver     bool     `json:"driver,omitempty"`
 	Parent     string   `json:"parent,omitempty"`
+	Harness    string   `json:"harness,omitempty"`
 }
 
 // autoCell builds the AUTO column in table output: the run status, with

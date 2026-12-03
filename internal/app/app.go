@@ -161,7 +161,7 @@ Read:
   flow show project    [<ref>]
   flow transcript      [<ref>] [--compact] [--json]  (readable transcript; --json: harness-neutral entries)
   flow stats           [--since all|<N>d] [--project <slug>] [--card] [--out <path>]
-  flow list tasks    [--status ...] [--project ...] [--priority ...] [--tag <t>] [--since ...] [--include-archived]
+  flow list tasks    [--status ...] [--project ...] [--priority ...] [--tag <t>] [--since ...] [--include-archived] [--harness]
   flow list projects [--status ...] [--include-archived]
   flow list tags                                            (every tag in use, with per-tag task counts)
 

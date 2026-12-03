@@ -420,3 +420,8 @@ May; the CLI surface still moves. If you try it and bounce, open an issue and
 say at which step. We read them.
 
 MIT.
+
+`flow show task <slug>` displays the task's harness and configured model.
+An unselected harness or model is shown as `unknown`; a bound legacy task
+with no stored harness uses the historical Claude default. Add `--harness`
+to `flow list tasks` to include the harness in table, JSON, or TSV output.
