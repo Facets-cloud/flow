@@ -302,6 +302,8 @@ func printTaskMetadata(db *sql.DB, t *flowdb.Task, root string) {
 		fmt.Printf("tags:          %s\n", strings.Join(parts, " "))
 	}
 
+	fmt.Printf("harness:               %s\n", taskHarnessLabel(t))
+
 	sid := "(not bootstrapped)"
 	if t.SessionID.Valid && t.SessionID.String != "" {
 		sid = t.SessionID.String
@@ -324,9 +326,13 @@ func printTaskMetadata(db *sql.DB, t *flowdb.Task, root string) {
 		slast = t.SessionLastResumed.String
 	}
 	fmt.Printf("session_last_resumed:  %s\n", slast)
-	if t.Model.Valid && t.Model.String != "" {
-		fmt.Printf("model:                 %s\n", t.Model.String)
+	model := "unknown"
+	if observed := lastObservedModel(t); observed != "" {
+		model = observed + " (last observed)"
+	} else if t.Model.Valid && t.Model.String != "" {
+		model = t.Model.String + " (configured)"
 	}
+	fmt.Printf("model:                 %s\n", model)
 	if t.Effort.Valid && t.Effort.String != "" {
 		fmt.Printf("effort:                %s\n", t.Effort.String)
 	}

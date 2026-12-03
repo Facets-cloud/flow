@@ -40,6 +40,7 @@ type taskJSON struct {
 	SessionStarted     *string               `json:"session_started"`
 	SessionLastResumed *string               `json:"session_last_resumed"`
 	Model              *string               `json:"model"`
+	ObservedModel      *string               `json:"observed_model"`
 	Effort             *string               `json:"effort"`
 	BG                 *bgJSON               `json:"bg"`
 	AutoRun            *autoRunJSON          `json:"auto_run"`
@@ -111,6 +112,9 @@ func printTaskJSON(db *sql.DB, t *flowdb.Task, root string) error {
 		Updates:            listUpdateFiles(filepath.Join(root, "tasks", t.Slug, "updates")),
 		CreatedAt:          t.CreatedAt,
 		UpdatedAt:          t.UpdatedAt,
+	}
+	if observed := lastObservedModel(t); observed != "" {
+		doc.ObservedModel = &observed
 	}
 	if tags, err := flowdb.GetTaskTags(db, t.Slug); err == nil && tags != nil {
 		doc.Tags = tags
