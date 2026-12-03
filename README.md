@@ -426,7 +426,8 @@ MIT.
 `flow show task <slug>` displays the pinned harness, observed model, and an
 estimated public API price for the currently bound session when local usage is
 available. `flow list tasks --cost` adds harness and estimated cost columns;
-`--format json` and `--format tsv` include the same optional fields. Run
+`--format json` and `--format tsv` expose numeric `estimated_cost_usd` and
+`cost_unknown_reason` fields (null or empty cost when unknown). Run
 `flow show task <slug>` for the reason an estimate is unknown.
 
 These estimates use the embedded, dated standard API rate snapshot, not an

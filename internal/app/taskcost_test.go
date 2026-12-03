@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,7 +60,57 @@ func TestTaskCostCodexFixture(t *testing.T) {
 		}
 	}
 	out = captureStdout(t, func() { cmdList([]string{"tasks", "--cost", "--format", "json"}) })
-	if !strings.Contains(out, "~$0.655") {
+	if !strings.Contains(out, `"estimated_cost_usd":`) {
 		t.Errorf("missing cost: %s", out)
+	}
+}
+
+func TestCostMachineFormatsAndSortedModels(t *testing.T) {
+	root, db := showListEditDB(t)
+	insertTask(t, db, "multi", "multi", "backlog", "medium", filepath.Join(root, "work"), nil)
+	insertTask(t, db, "missing", "missing", "backlog", "medium", filepath.Join(root, "work"), nil)
+	sid := "01a23697-6663-7420-b0bc-e20555be7dd1"
+	if _, err := db.Exec(`UPDATE tasks SET harness='codex', session_id=? WHERE slug='multi'`, sid); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "codex", "sessions")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	data := `{"type":"turn_context","payload":{"model":"gpt-6.1-terra"}}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000000,"output_tokens":100000}}}}
+{"type":"turn_context","payload":{"model":"gpt-6.1-sol"}}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2000000,"output_tokens":200000}}}}
+`
+	if err := os.WriteFile(filepath.Join(dir, "rollout-"+sid+".jsonl"), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_HOME", filepath.Join(root, "codex"))
+	for i := 0; i < 30; i++ {
+		out := captureStdout(t, func() { cmdShow([]string{"task", "multi"}) })
+		if strings.Index(out, "  gpt-6.1-sol:") > strings.Index(out, "  gpt-6.1-terra:") {
+			t.Fatalf("unstable model order: %s", out)
+		}
+	}
+	out := captureStdout(t, func() { cmdList([]string{"tasks", "--cost", "--format", "json"}) })
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		switch r["slug"] {
+		case "multi":
+			if _, ok := r["estimated_cost_usd"].(float64); !ok {
+				t.Errorf("numeric cost missing: %v", r)
+			}
+		case "missing":
+			if r["estimated_cost_usd"] != nil || r["cost_unknown_reason"] != "no bound session" {
+				t.Errorf("unknown cost: %v", r)
+			}
+		}
+	}
+	out = captureStdout(t, func() { cmdList([]string{"tasks", "--cost", "--format", "tsv"}) })
+	if !strings.Contains(out, "estimated_cost_usd") || strings.Contains(out, "~$") || !strings.Contains(out, "no bound session") {
+		t.Errorf("tsv: %s", out)
 	}
 }

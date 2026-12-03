@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -123,7 +124,13 @@ func printTaskCost(t *flowdb.Task) {
 	if len(r.Breakdown) > 0 {
 		fmt.Printf("usage:                 %d input (%d cached), %d output\n", r.Input, r.Cached, r.Output)
 		if r.Model == "multiple" {
-			for m, u := range r.Breakdown {
+			models := make([]string, 0, len(r.Breakdown))
+			for m := range r.Breakdown {
+				models = append(models, m)
+			}
+			sort.Strings(models)
+			for _, m := range models {
+				u := r.Breakdown[m]
 				fmt.Printf("  %s: %d input, %d cached, %d output\n", m, u.Input, u.Cached, u.Output)
 			}
 		}

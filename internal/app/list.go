@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -274,7 +275,7 @@ func listTasksCmd(args []string) int {
 	}
 	if *showCost {
 		headers = append(headers, "HARNESS", "EST. COST")
-		tsvHeaders = append(tsvHeaders, "harness", "estimated_cost")
+		tsvHeaders = append(tsvHeaders, "harness", "estimated_cost_usd", "cost_unknown_reason")
 	}
 	if len(tasks) == 0 {
 		return emptyResult(fmtKind, "tasks", tsvHeaders)
@@ -381,7 +382,14 @@ func listTasksCmd(args []string) int {
 		}
 		if *showCost {
 			r.Harness = costHarness(t)
-			r.EstimatedCost = costs[t.Slug].CostLabel()
+			c := costs[t.Slug]
+			r.EstimatedCost = c.CostLabel()
+			var value any
+			if c.Reason == "" {
+				value = c.Cost
+			}
+			r.EstimatedCostUSD = &value
+			r.CostUnknownReason = c.Reason
 		}
 		rows = append(rows, r)
 	}
@@ -411,7 +419,11 @@ func listTasksCmd(args []string) int {
 				strings.Join(r.Tags, ","),
 			}
 			if *showCost {
-				tsvRows[i] = append(tsvRows[i], r.Harness, r.EstimatedCost)
+				value := ""
+				if r.EstimatedCostUSD != nil && *r.EstimatedCostUSD != nil {
+					value = strconv.FormatFloat((*r.EstimatedCostUSD).(float64), 'f', -1, 64)
+				}
+				tsvRows[i] = append(tsvRows[i], r.Harness, value, r.CostUnknownReason)
 			}
 		}
 		_ = listfmt.RenderTSV(os.Stdout, tsvHeaders, tsvRows)
@@ -486,29 +498,31 @@ func boolStr(b bool) string {
 // taskListRow is the row shape that feeds table, JSON, and TSV rendering
 // for `flow list tasks`. Field order matters for JSON output stability.
 type taskListRow struct {
-	Harness       string   `json:"harness,omitempty"`
-	EstimatedCost string   `json:"estimated_cost,omitempty"`
-	Slug          string   `json:"slug"`
-	Name          string   `json:"name"`
-	Status        string   `json:"status"`
-	Priority      string   `json:"priority"`
-	Project       string   `json:"project,omitempty"`
-	AgeDays       int      `json:"age_days,omitempty"`
-	Due           string   `json:"due,omitempty"`
-	DueInDays     *int     `json:"due_in_days,omitempty"`
-	DueLabel      string   `json:"due_label,omitempty"`
-	Stale         bool     `json:"stale,omitempty"`
-	StaleDays     int      `json:"stale_days,omitempty"`
-	WaitingOn     string   `json:"waiting_on,omitempty"`
-	Assignee      string   `json:"assignee,omitempty"`
-	Live          bool     `json:"live,omitempty"`
-	AutoRun       string   `json:"auto_run,omitempty"`
-	AutoRunPID    int      `json:"auto_run_pid,omitempty"`
-	Archived      bool     `json:"archived,omitempty"`
-	Updated       string   `json:"updated,omitempty"`
-	Tags          []string `json:"tags,omitempty"`
-	Driver        bool     `json:"driver,omitempty"`
-	Parent        string   `json:"parent,omitempty"`
+	Slug              string   `json:"slug"`
+	Name              string   `json:"name"`
+	Status            string   `json:"status"`
+	Priority          string   `json:"priority"`
+	Project           string   `json:"project,omitempty"`
+	AgeDays           int      `json:"age_days,omitempty"`
+	Due               string   `json:"due,omitempty"`
+	DueInDays         *int     `json:"due_in_days,omitempty"`
+	DueLabel          string   `json:"due_label,omitempty"`
+	Stale             bool     `json:"stale,omitempty"`
+	StaleDays         int      `json:"stale_days,omitempty"`
+	WaitingOn         string   `json:"waiting_on,omitempty"`
+	Assignee          string   `json:"assignee,omitempty"`
+	Live              bool     `json:"live,omitempty"`
+	AutoRun           string   `json:"auto_run,omitempty"`
+	AutoRunPID        int      `json:"auto_run_pid,omitempty"`
+	Archived          bool     `json:"archived,omitempty"`
+	Updated           string   `json:"updated,omitempty"`
+	Tags              []string `json:"tags,omitempty"`
+	Driver            bool     `json:"driver,omitempty"`
+	Parent            string   `json:"parent,omitempty"`
+	Harness           string   `json:"harness,omitempty"`
+	EstimatedCost     string   `json:"-"`
+	EstimatedCostUSD  *any     `json:"estimated_cost_usd,omitempty"`
+	CostUnknownReason string   `json:"cost_unknown_reason,omitempty"`
 }
 
 // autoCell builds the AUTO column in table output: the run status, with
