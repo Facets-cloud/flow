@@ -150,6 +150,12 @@ func afterBusInsert(db *sql.DB, m *flowdb.BusMessage) {
 	if m.ToTaskSlug == "" {
 		return // human mail never wakes a session
 	}
+	if m.Kind == "broadcast" || m.FYI {
+		// FYIs remain unread for the next genuine wake; they must not start a
+		// turn on their own.
+		wakeResults[m.ID] = wakeResult{Slug: m.ToTaskSlug, Reason: "FYI stored for the next session activity"}
+		return
+	}
 	wakeResults[m.ID] = wakeTask(db, m.ToTaskSlug)
 }
 

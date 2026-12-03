@@ -241,8 +241,9 @@ func TestWakeIgnoresHumanMail(t *testing.T) {
 	}
 }
 
-// A watched broadcast wakes each idle watcher once and reports it.
-func TestWakeBroadcastWatchers(t *testing.T) {
+// A broadcast is delivered on the next real turn, but does not start an idle
+// watcher session by itself.
+func TestWakeBroadcastDoesNotWakeWatcher(t *testing.T) {
 	db := wakeSetup(t)
 	mkBusTask(t, db, "src", "sid-src")
 	f := &fakeWaker{live: true}
@@ -255,8 +256,15 @@ func TestWakeBroadcastWatchers(t *testing.T) {
 			t.Fatalf("broadcast rc=%d", rc)
 		}
 	})
+	if len(f.pushes) != 0 || !strings.Contains(out, "stored: FYI stored") {
+		t.Fatalf("broadcast woke idle watcher: pushes=%d out=%q", len(f.pushes), out)
+	}
+	if got, _ := flowdb.ClaimUnsurfaced(db, "w"); len(got) != 1 || got[0].Kind != "broadcast" {
+		t.Fatalf("broadcast not retained for next turn: %#v", got)
+	}
+	out = sendTo(t, "w", "please act on this")
 	if len(f.pushes) != 1 || !strings.Contains(out, "woke w") {
-		t.Fatalf("pushes=%d out=%q", len(f.pushes), out)
+		t.Fatalf("a genuine ask after FYI should wake once: pushes=%d out=%q", len(f.pushes), out)
 	}
 }
 
