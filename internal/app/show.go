@@ -327,7 +327,9 @@ func printTaskMetadata(db *sql.DB, t *flowdb.Task, root string) {
 	}
 	fmt.Printf("session_last_resumed:  %s\n", slast)
 	model := "unknown"
-	if t.Model.Valid && t.Model.String != "" {
+	if observed := lastObservedModel(t); observed != "" {
+		model = observed + " (last observed)"
+	} else if t.Model.Valid && t.Model.String != "" {
 		model = t.Model.String + " (configured)"
 	}
 	fmt.Printf("model:                 %s\n", model)

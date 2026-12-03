@@ -421,7 +421,9 @@ say at which step. We read them.
 
 MIT.
 
-`flow show task <slug>` displays the task's harness and configured model.
-An unselected harness or model is shown as `unknown`; a bound legacy task
+`flow show task <slug>` displays the task's harness and last observed model,
+reading at most 512 KiB from the bound Claude or Codex session tail. If no
+recent model is found, it shows the configured model or `unknown`. JSON keeps
+the configured `model` and adds `observed_model`. A bound legacy task
 with no stored harness uses the historical Claude default. Add `--harness`
 to `flow list tasks` to include the harness in table, JSON, or TSV output.
