@@ -1,13 +1,11 @@
 package app
 
 import (
+	"context"
+	"flow/internal/ccusage"
 	"flow/internal/flowdb"
-	"flow/internal/taskcost"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
-	"strings"
 )
 
 func costHarness(t *flowdb.Task) string {
@@ -17,103 +15,54 @@ func costHarness(t *flowdb.Task) string {
 	return "claude"
 }
 
-// Collect all requested sessions in one traversal per harness.
-func taskCosts(tasks []*flowdb.Task) map[string]taskcost.Result {
-	results := map[string]taskcost.Result{}
-	pending := map[string]map[string]*flowdb.Task{"claude": {}, "codex": {}}
+// taskCosts obtains at most one bulk report for each supported harness.
+func taskCosts(tasks []*flowdb.Task) map[string]ccusage.Result {
+	results := map[string]ccusage.Result{}
+	buckets := map[string][]*flowdb.Task{"claude": {}, "codex": {}}
 	for _, t := range tasks {
 		h := costHarness(t)
 		if !t.SessionID.Valid || t.SessionID.String == "" {
-			results[t.Slug] = taskcost.Result{Reason: "no bound session"}
+			results[t.Slug] = ccusage.Result{Reason: "no bound session"}
 			continue
 		}
-		if _, ok := pending[h]; !ok {
-			results[t.Slug] = taskcost.Result{Reason: "session usage unavailable for " + h}
+		if _, ok := buckets[h]; !ok {
+			results[t.Slug] = ccusage.Result{Reason: "session usage unavailable for " + h}
 			continue
 		}
-		pending[h][t.SessionID.String] = t
+		buckets[h] = append(buckets[h], t)
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		for _, set := range pending {
-			for _, t := range set {
-				results[t.Slug] = taskcost.Result{Reason: "home directory unavailable"}
-			}
-		}
-		return results
-	}
-	for h, set := range pending {
-		if len(set) == 0 {
+	c := ccusage.Client{}
+	for h, ts := range buckets {
+		if len(ts) == 0 {
 			continue
 		}
-		root := filepath.Join(home, ".claude", "projects")
-		if h == "codex" {
-			ch := os.Getenv("CODEX_HOME")
-			if ch == "" {
-				ch = filepath.Join(home, ".codex")
-			}
-			root = filepath.Join(ch, "sessions")
-		}
-		paths := map[string]string{}
-		ambiguous := map[string]bool{}
-		walkErr := filepath.WalkDir(root, func(path string, d os.DirEntry, e error) error {
-			if e != nil {
-				return e
-			}
-			if d.IsDir() {
-				return nil
-			}
-			name := strings.TrimSuffix(d.Name(), ".jsonl")
-			if !strings.HasSuffix(d.Name(), ".jsonl") {
-				return nil
-			}
-			id := name
-			if h == "codex" {
-				if len(name) < 37 || name[len(name)-37] != '-' {
-					return nil
-				}
-				id = name[len(name)-36:]
-			}
-			if _, ok := set[id]; ok {
-				if paths[id] != "" {
-					ambiguous[id] = true
-				}
-				paths[id] = path
-			}
-			return nil
-		})
-		for id, t := range set {
-			if walkErr != nil {
-				results[t.Slug] = taskcost.Result{Reason: "session directory unavailable"}
+		rows, err := c.Bulk(context.Background(), h)
+		for _, t := range ts {
+			if err != nil {
+				results[t.Slug] = ccusage.Result{Reason: err.Error()}
 				continue
 			}
-			if ambiguous[id] {
-				results[t.Slug] = taskcost.Result{Reason: "multiple session files; attribution ambiguous"}
-				continue
+			r, ok := rows[t.SessionID.String]
+			if !ok {
+				r = ccusage.Result{Reason: "session not found in ccusage report"}
 			}
-			if paths[id] == "" {
-				results[t.Slug] = taskcost.Result{Reason: "session file not found"}
-				continue
-			}
-			f, e := os.Open(paths[id])
-			if e != nil {
-				results[t.Slug] = taskcost.Result{Reason: "session file unreadable"}
-				continue
-			}
-			var r taskcost.Result
-			if h == "claude" {
-				r = taskcost.ParseClaude(f)
-			} else {
-				r = taskcost.ParseCodex(f)
-			}
-			f.Close()
 			results[t.Slug] = r
 		}
 	}
 	return results
 }
+func taskCost(t *flowdb.Task) ccusage.Result {
+	if !t.SessionID.Valid || t.SessionID.String == "" {
+		return ccusage.Result{Reason: "no bound session"}
+	}
+	h := costHarness(t)
+	if h != "claude" && h != "codex" {
+		return ccusage.Result{Reason: "session usage unavailable for " + h}
+	}
+	return (ccusage.Client{}).Detail(context.Background(), h, t.SessionID.String)
+}
 func printTaskCost(t *flowdb.Task) {
-	r := taskCosts([]*flowdb.Task{t})[t.Slug]
+	r := taskCost(t)
 	fmt.Printf("harness:               %s\nmodel:                 %s\n", costHarness(t), r.ModelLabel())
 	if t.Model.Valid && t.Model.String != "" {
 		fmt.Printf("configured_model:      %s\n", t.Model.String)
@@ -135,9 +84,12 @@ func printTaskCost(t *flowdb.Task) {
 			}
 		}
 	}
+	if r.LastActivity != "" {
+		fmt.Printf("usage_last_activity:   %s\n", r.LastActivity)
+	}
 	if r.Reason != "" {
 		fmt.Printf("cost:                  unknown (%s)\n", r.Reason)
 	} else {
-		fmt.Printf("cost:                  %s USD (API-price estimate; current session)\ncost_basis:            standard rates, snapshot %s; not actual billing\n", r.CostLabel(), taskcost.RateSnapshot)
+		fmt.Printf("cost:                  %s USD (API-price estimate; current session)\ncost_basis:            ccusage %s, offline prices; not actual billing\n", r.CostLabel(), ccusage.Version)
 	}
 }

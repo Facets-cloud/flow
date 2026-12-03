@@ -424,17 +424,16 @@ MIT.
 ### Task usage estimates
 
 `flow show task <slug>` displays the pinned harness, observed model, and an
-estimated public API price for the currently bound session when local usage is
-available. `flow list tasks --cost` adds harness and estimated cost columns;
-`--format json` and `--format tsv` expose numeric `estimated_cost_usd` and
-`cost_unknown_reason` fields (null or empty cost when unknown). Run
-`flow show task <slug>` for the reason an estimate is unknown.
+estimated API price when the optional `ccusage` 20.1.2 executable is installed.
+`flow list tasks --cost` adds harness and estimated cost columns; JSON and TSV
+expose numeric `estimated_cost_usd` and `cost_unknown_reason` fields. Missing,
+ambiguous, unsupported, or incomplete data is reported as unknown.
 
-These estimates use the embedded, dated standard API rate snapshot, not an
-invoice or a subscription charge. The snapshot is applied to observed usage;
-provider, pricing tier, discounts, region, and historical price changes may
-make actual cost different. A task includes its current bound session only;
-replaced sessions and separate child tasks are excluded. Local session files
-may be missing, incomplete, ambiguous, or use unsupported models and cache
-formats. In those cases Flow reports `unknown` instead of a partial total.
-Praxis and Antigravity usage currently report unknown.
+Flow invokes the separately installed ccusage executable with offline pricing
+and telemetry disabled. Install it explicitly with `npm install -g ccusage@20.1.2`.
+Set `FLOW_CCUSAGE_PATH` to its executable if it is not on PATH. Normal Flow
+commands never install it or fetch pricing. Estimates are based on
+local session logs and ccusage's embedded prices, not actual invoices or
+subscription costs. The current bound session is included; prior session
+bindings and separately bound child tasks are excluded. Praxis and Antigravity
+usage currently report unknown.

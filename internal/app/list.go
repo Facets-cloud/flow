@@ -3,9 +3,9 @@ package app
 import (
 	"database/sql"
 	"flag"
+	"flow/internal/ccusage"
 	"flow/internal/flowdb"
 	"flow/internal/listfmt"
-	"flow/internal/taskcost"
 	"fmt"
 	"io"
 	"os"
@@ -307,7 +307,7 @@ func listTasksCmd(args []string) int {
 	}
 	tagsByTask, _ := flowdb.GetTaskTagsBatch(db, slugs)
 
-	costs := map[string]taskcost.Result{}
+	costs := map[string]ccusage.Result{}
 	if *showCost {
 		costs = taskCosts(tasks)
 	}

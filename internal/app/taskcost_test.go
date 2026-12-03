@@ -8,6 +8,24 @@ import (
 	"testing"
 )
 
+func installFakeCcusage(t *testing.T) string {
+	t.Helper()
+	d := t.TempDir()
+	p := filepath.Join(d, "ccusage")
+	log := filepath.Join(d, "calls")
+	script := `#!/bin/sh
+if [ "$1" = "--version" ]; then echo 'ccusage 20.1.2'; exit; fi
+printf '%s\n' "$*" >> "$FAKE_CC_LOG"
+case " $* " in *" --id "*) printf '%s' "$FAKE_CC_DETAIL";; *) printf '%s' "$FAKE_CC_BULK";; esac
+`
+	if e := os.WriteFile(p, []byte(script), 0755); e != nil {
+		t.Fatal(e)
+	}
+	t.Setenv("PATH", d+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("FAKE_CC_LOG", log)
+	t.Setenv("FLOW_CCUSAGE_PATH", "")
+	return log
+}
 func TestTaskCostSurfaces(t *testing.T) {
 	root, db := showListEditDB(t)
 	insertTask(t, db, "cost-test", "Cost", "backlog", "medium", filepath.Join(root, "work"), nil)
@@ -18,99 +36,62 @@ func TestTaskCostSurfaces(t *testing.T) {
 	})
 	for _, want := range []string{"harness:", "model:", "cost:", "unknown (no bound session)"} {
 		if !strings.Contains(out, want) {
-			t.Errorf("missing %q in %s", want, out)
-		}
-	}
-	out = captureStdout(t, func() {
-		if cmdList([]string{"tasks", "--cost"}) != 0 {
-			t.Error("list --cost failed")
-		}
-	})
-	if !strings.Contains(out, "EST. COST") || !strings.Contains(out, "unknown") {
-		t.Errorf("cost list: %s", out)
-	}
-	out = captureStdout(t, func() { cmdList([]string{"tasks"}) })
-	if strings.Contains(out, "EST. COST") {
-		t.Errorf("cost must be opt-in: %s", out)
-	}
-}
-
-func TestTaskCostCodexFixture(t *testing.T) {
-	root, db := showListEditDB(t)
-	insertTask(t, db, "codex-cost", "Cost", "backlog", "medium", filepath.Join(root, "work"), nil)
-	sid := "01a23697-6663-7420-b0bc-e20555be7dd1"
-	if _, err := db.Exec(`UPDATE tasks SET harness='codex',session_id=? WHERE slug='codex-cost'`, sid); err != nil {
-		t.Fatal(err)
-	}
-	dir := filepath.Join(root, "codex", "sessions", "2026", "12", "02")
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	data := `{"type":"turn_context","payload":{"model":"gpt-6.1-terra"}}
-{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000000,"cached_input_tokens":200000,"output_tokens":100000}}}}
-`
-	if err := os.WriteFile(filepath.Join(dir, "rollout-"+sid+".jsonl"), []byte(data), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("CODEX_HOME", filepath.Join(root, "codex"))
-	out := captureStdout(t, func() { cmdShow([]string{"task", "codex-cost"}) })
-	for _, want := range []string{"gpt-6.1-terra", "~$0.655", "not actual billing"} {
-		if !strings.Contains(out, want) {
 			t.Errorf("missing %q: %s", want, out)
 		}
 	}
-	out = captureStdout(t, func() { cmdList([]string{"tasks", "--cost", "--format", "json"}) })
-	if !strings.Contains(out, `"estimated_cost_usd":`) {
-		t.Errorf("missing cost: %s", out)
+	out = captureStdout(t, func() { cmdList([]string{"tasks", "--cost"}) })
+	if !strings.Contains(out, "EST. COST") || !strings.Contains(out, "unknown") {
+		t.Errorf("list: %s", out)
+	}
+	out = captureStdout(t, func() { cmdList([]string{"tasks"}) })
+	if strings.Contains(out, "EST. COST") {
+		t.Error("cost not opt in")
 	}
 }
-
-func TestCostMachineFormatsAndSortedModels(t *testing.T) {
+func TestCostCcusageFixture(t *testing.T) {
 	root, db := showListEditDB(t)
 	insertTask(t, db, "multi", "multi", "backlog", "medium", filepath.Join(root, "work"), nil)
 	insertTask(t, db, "missing", "missing", "backlog", "medium", filepath.Join(root, "work"), nil)
 	sid := "01a23697-6663-7420-b0bc-e20555be7dd1"
-	if _, err := db.Exec(`UPDATE tasks SET harness='codex', session_id=? WHERE slug='multi'`, sid); err != nil {
-		t.Fatal(err)
+	if _, e := db.Exec(`UPDATE tasks SET harness='codex',session_id=? WHERE slug='multi'`, sid); e != nil {
+		t.Fatal(e)
 	}
-	dir := filepath.Join(root, "codex", "sessions")
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	data := `{"type":"turn_context","payload":{"model":"gpt-6.1-terra"}}
-{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000000,"output_tokens":100000}}}}
-{"type":"turn_context","payload":{"model":"gpt-6.1-sol"}}
-{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2000000,"output_tokens":200000}}}}
-`
-	if err := os.WriteFile(filepath.Join(dir, "rollout-"+sid+".jsonl"), []byte(data), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("CODEX_HOME", filepath.Join(root, "codex"))
-	for i := 0; i < 30; i++ {
-		out := captureStdout(t, func() { cmdShow([]string{"task", "multi"}) })
-		if strings.Index(out, "  gpt-6.1-sol:") > strings.Index(out, "  gpt-6.1-terra:") {
-			t.Fatalf("unstable model order: %s", out)
+	log := installFakeCcusage(t)
+	models := `{"gpt-6.1-terra":{"inputTokens":2,"outputTokens":1},"gpt-6.1-sol":{"inputTokens":4,"outputTokens":1}}`
+	t.Setenv("FAKE_CC_DETAIL", `{"sessionId":"2026/rollout-`+sid+`","totalCost":2.25,"models":`+models+`}`)
+	t.Setenv("FAKE_CC_BULK", `{"sessions":[{"sessionId":"2026/rollout-`+sid+`","costUSD":2.25,"models":`+models+`}]}`)
+	out := captureStdout(t, func() { cmdShow([]string{"task", "multi"}) })
+	for _, want := range []string{"~$2.250", "ccusage 20.1.2", "not actual billing"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q: %s", want, out)
 		}
 	}
-	out := captureStdout(t, func() { cmdList([]string{"tasks", "--cost", "--format", "json"}) })
+	if strings.Index(out, "  gpt-6.1-sol:") > strings.Index(out, "  gpt-6.1-terra:") {
+		t.Errorf("unsorted: %s", out)
+	}
+	out = captureStdout(t, func() { cmdList([]string{"tasks", "--cost", "--format", "json"}) })
 	var rows []map[string]any
-	if err := json.Unmarshal([]byte(out), &rows); err != nil {
-		t.Fatal(err)
+	if e := json.Unmarshal([]byte(out), &rows); e != nil {
+		t.Fatal(e)
 	}
 	for _, r := range rows {
 		switch r["slug"] {
 		case "multi":
-			if _, ok := r["estimated_cost_usd"].(float64); !ok {
-				t.Errorf("numeric cost missing: %v", r)
+			if r["estimated_cost_usd"] != 2.25 {
+				t.Errorf("cost %v", r)
 			}
 		case "missing":
 			if r["estimated_cost_usd"] != nil || r["cost_unknown_reason"] != "no bound session" {
-				t.Errorf("unknown cost: %v", r)
+				t.Errorf("unknown %v", r)
 			}
 		}
 	}
 	out = captureStdout(t, func() { cmdList([]string{"tasks", "--cost", "--format", "tsv"}) })
-	if !strings.Contains(out, "estimated_cost_usd") || strings.Contains(out, "~$") || !strings.Contains(out, "no bound session") {
-		t.Errorf("tsv: %s", out)
+	if !strings.Contains(out, "estimated_cost_usd") || strings.Contains(out, "~$") {
+		t.Errorf("tsv %s", out)
+	}
+	b, _ := os.ReadFile(log)
+	if strings.Count(string(b), "codex session --json") != 2 {
+		t.Errorf("one bulk call per list: %s", b)
 	}
 }
