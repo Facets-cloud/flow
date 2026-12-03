@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"flow/internal/harness/claude"
 	"os"
 	"path/filepath"
@@ -125,5 +126,39 @@ func TestModelTailFallsBackToLargerBoundedWindow(t *testing.T) {
 	}
 	if got := modelFromTail(p, "claude"); got != "claude-opus-5-5" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+type countingModelReader struct {
+	r    *bytes.Reader
+	read int
+}
+
+func (r *countingModelReader) ReadAt(p []byte, off int64) (int, error) {
+	n, e := r.r.ReadAt(p, off)
+	r.read += n
+	return n, e
+}
+func TestModelTailTotalReadBudget(t *testing.T) {
+	valid := `{"type":"assistant","message":{"model":"claude-opus-5-5"}}` + "\n"
+	data := strings.Repeat("x", modelTailLimit) + "\n" + valid + strings.Repeat("{\"type\":\"user\"}\n", 5000)
+	r := &countingModelReader{r: bytes.NewReader([]byte(data))}
+	if got := modelFromReader(r, int64(len(data)), "claude"); got != "claude-opus-5-5" {
+		t.Fatalf("model=%q", got)
+	}
+	if r.read > modelTailLimit {
+		t.Fatalf("read %d bytes exceeds limit %d", r.read, modelTailLimit)
+	}
+}
+
+func TestModelTailFastPathReadsAtMost64KiB(t *testing.T) {
+	valid := `{"type":"assistant","message":{"model":"claude-opus-5-5"}}` + "\n"
+	data := strings.Repeat("x", modelTailLimit) + "\n" + valid
+	r := &countingModelReader{r: bytes.NewReader([]byte(data))}
+	if got := modelFromReader(r, int64(len(data)), "claude"); got != "claude-opus-5-5" {
+		t.Fatalf("model=%q", got)
+	}
+	if r.read > 64*1024 {
+		t.Fatalf("fast path read %d bytes", r.read)
 	}
 }

@@ -69,12 +69,6 @@ func lastObservedModel(t *flowdb.Task) string {
 	return modelFromTail(files[0], h)
 }
 func modelFromTail(path, harness string) string {
-	if model := modelFromTailWindow(path, harness, 64*1024); model != "" {
-		return model
-	}
-	return modelFromTailWindow(path, harness, modelTailLimit)
-}
-func modelFromTailWindow(path, harness string, limit int64) string {
 	f, err := os.Open(path)
 	if err != nil {
 		return ""
@@ -84,18 +78,43 @@ func modelFromTailWindow(path, harness string, limit int64) string {
 	if err != nil || !st.Mode().IsRegular() {
 		return ""
 	}
-	start := st.Size() - limit
+	return modelFromReader(f, st.Size(), harness)
+}
+
+// modelFromReader reuses the recent bytes when extending the search window.
+func modelFromReader(r io.ReaderAt, size int64, harness string) string {
+	if size <= 0 {
+		return ""
+	}
+	start := size - 64*1024
 	if start < 0 {
 		start = 0
 	}
-	if _, err = f.Seek(start, io.SeekStart); err != nil {
+	recent := make([]byte, int(size-start))
+	if _, err := r.ReadAt(recent, start); err != nil {
 		return ""
 	}
-	buf, err := io.ReadAll(io.LimitReader(f, limit))
-	if err != nil {
+	if model := modelFromBytes(recent, start > 0, harness); model != "" {
+		return model
+	}
+	if start == 0 {
 		return ""
 	}
-	if start > 0 {
+	earliest := size - modelTailLimit
+	if earliest < 0 {
+		earliest = 0
+	}
+	if earliest >= start {
+		return ""
+	}
+	prefix := make([]byte, int(start-earliest))
+	if _, err := r.ReadAt(prefix, earliest); err != nil {
+		return ""
+	}
+	return modelFromBytes(append(prefix, recent...), earliest > 0, harness)
+}
+func modelFromBytes(buf []byte, partialStart bool, harness string) string {
+	if partialStart {
 		if i := bytes.IndexByte(buf, '\n'); i >= 0 {
 			buf = buf[i+1:]
 		} else {
