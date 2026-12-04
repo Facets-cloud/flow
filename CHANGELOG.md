@@ -7,6 +7,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- **A space in `work_dir` broke the transcript lookup.** `EncodeCwd` now also
+  encodes a space as `-`, the way Claude Code names the project directory, so
+  a `work_dir` under `~/Library/Application Support/Claude/...` (every Claude
+  desktop-app scratch workspace) no longer makes `flow do --here` refuse to
+  bind with "transcript not found" (#223).
+
 ### Added
 
 - **Driver prompt reminder.** Each user prompt in a driver task gets a short
