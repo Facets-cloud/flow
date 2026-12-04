@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.5] — 2026-12-04
+
 ### Added
 
 - **Driver prompt reminder.** Each user prompt in a driver task gets a short
