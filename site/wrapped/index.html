@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Flow Wrapped 2026 — get your recap</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+:root{
+  --color-shell:#0B0B0B; --color-shell-2:#1A1A1A; --color-shell-3:#242424; --color-on-shell:#F1F1F1; --color-muted:#A7A7A7;
+  --color-green:#1ED760; --color-coral:#FF4632; --color-ink:#121212; --color-lime:#CDF564;
+  --color-pink:#F573A0; --color-cobalt:#2D46B9; --color-red:#D8001F; --color-maroon:#8C1932; --color-blush:#FFC4D8;
+  --font-display-family:"Avenir Next","Helvetica Neue",Helvetica,sans-serif;
+  --font-body-family:"Avenir Next","Helvetica Neue",Helvetica,sans-serif;
+  --font-mono-family:"SF Mono",Menlo,monospace;
+  --rounded-card:20px; --rounded-pill:999px; --rounded-sm:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--color-shell);color:var(--color-on-shell);font-family:var(--font-body-family);-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--color-lime);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+header.top{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+header.top .logo{font-weight:900;font-size:18px;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.logo-wm{display:block;height:var(--h,20px);width:auto;flex:none}
+header.top .logo span{color:var(--color-green)}
+header.top .logo [data-logo]{color:var(--color-on-shell)}
+header.top nav{display:flex;gap:20px;font-size:14px;font-weight:600;color:var(--color-muted)}
+header.top nav a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+header.top nav a:hover{color:var(--color-on-shell)}
+
+/* hero: stacked tilted story cards, Wrapped-style */
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;padding:56px 0 88px}
+.hero h1{font-family:var(--font-display-family);font-weight:900;font-size:clamp(52px,8vw,112px);line-height:.9;letter-spacing:-.045em}
+.hero h1 em{font-style:normal;color:var(--color-green)}
+.hero p{font-size:19px;line-height:1.5;color:var(--color-muted);margin-top:22px;max-width:44ch}
+.cmd{margin-top:30px;display:flex;align-items:center;gap:12px;background:var(--color-shell-2);border:1px solid var(--color-shell-3);border-radius:14px;padding:8px 8px 8px 20px;max-width:440px}
+.cmd code{font-family:var(--font-mono-family);font-size:17px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmd code::before{content:"$ ";color:var(--color-muted)}
+.btn{min-height:48px;padding:0 22px;border-radius:var(--rounded-pill);font-weight:800;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:transform .15s}
+.btn:hover{transform:scale(1.03)}
+.btn.green{background:var(--color-green);color:var(--color-ink)}
+.btn.line{border:2px solid var(--color-shell-3)}
+.hero .alt{margin-top:14px;font-size:14px;color:var(--color-muted)}
+.stack{position:relative;height:500px}
+.stack .c{position:absolute;width:250px;aspect-ratio:9/16;border-radius:18px;padding:26px 22px;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.stack .c small{font-weight:700;font-size:13px}
+.stack .c b{font-weight:900;font-size:64px;letter-spacing:-.05em;line-height:.9;margin-top:10px}
+.stack .c span{font-weight:900;font-size:22px;line-height:1.05;letter-spacing:-.02em;margin-top:8px}
+.stack .c1{background:var(--color-coral);color:var(--color-ink);left:0;top:40px;transform:rotate(-8deg)}
+.stack .c2{background:var(--color-lime);color:var(--color-ink);left:22%;top:0;transform:rotate(3deg);z-index:2}
+.stack .c3{background:var(--color-cobalt);color:var(--color-on-shell);left:44%;top:70px;transform:rotate(10deg);z-index:1}
+
+section.band{padding:88px 0}
+section.band.alt{background:var(--color-shell-2)}
+.eyebrow{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--color-green)}
+h2.t{font-weight:900;font-size:clamp(34px,4.5vw,56px);letter-spacing:-.035em;line-height:1;margin-top:10px;max-width:18ch}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:44px;list-style:none}
+.steps li{border-radius:var(--rounded-card);padding:28px;min-height:240px;display:flex;flex-direction:column;color:var(--color-ink)}
+.steps li:nth-child(1){background:var(--color-green)}.steps li:nth-child(2){background:var(--color-pink)}.steps li:nth-child(3){background:var(--color-lime)}
+.steps .n{font-weight:900;font-size:72px;line-height:.8;letter-spacing:-.05em}
+.steps h3{font-weight:900;font-size:24px;letter-spacing:-.02em;margin-top:auto}
+.steps p{font-size:15px;line-height:1.45;margin-top:8px;font-weight:500}
+.steps code{font-family:var(--font-mono-family);font-size:14px;background:rgba(18,18,18,.12);padding:1px 6px;border-radius:6px}
+
+/* privacy diagram */
+.priv{display:grid;grid-template-columns:.85fr 1.15fr;gap:56px;align-items:start}
+.priv ul{list-style:none;margin-top:28px;display:grid;gap:18px}
+.priv li{display:grid;grid-template-columns:28px 1fr;gap:12px;font-size:16px;line-height:1.45;color:var(--color-muted)}
+.priv li strong{color:var(--color-on-shell);display:block}
+.priv li svg{margin-top:2px}
+.diagram{background:var(--color-shell);border:1px solid var(--color-shell-3);border-radius:var(--rounded-card);padding:28px}
+.node{border-radius:14px;padding:16px 18px;font-size:14px;line-height:1.4}
+.node b{display:block;font-size:16px;font-weight:800;margin-bottom:2px}
+.node.local{background:var(--color-green);color:var(--color-ink)}
+.node.browser{background:var(--color-cobalt)}
+.node.server{background:var(--color-shell-2);border:1px dashed #555}
+.arrow{display:flex;align-items:center;gap:10px;padding:10px 0 10px 22px;font-family:var(--font-mono-family);font-size:13px;color:var(--color-muted);overflow-wrap:anywhere}
+.arrow::before{content:"";width:2px;height:34px;background:var(--color-shell-3);flex:none}
+.url{font-family:var(--font-mono-family);font-size:13px;background:var(--color-shell-2);border-radius:10px;padding:12px 14px;margin-top:16px;overflow-wrap:anywhere;line-height:1.5}
+.url .frag{color:var(--color-lime)}
+.url .sent{color:var(--color-on-shell)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--color-muted);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+
+/* drop zone + states */
+.states{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;margin-top:40px}
+.drop{border:2px dashed #4A4A4A;border-radius:var(--rounded-card);padding:40px 28px;text-align:center;display:grid;gap:12px;justify-items:center;min-height:280px;align-content:center}
+.drop:hover,.drop.over{border-color:var(--color-green);background:rgba(30,215,96,.06)}
+.drop h3{font-size:22px;font-weight:900;letter-spacing:-.02em}
+.drop p{color:var(--color-muted);font-size:15px;max-width:36ch;line-height:1.45}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop label{cursor:pointer}
+.stack-states{display:grid;gap:14px}
+.state{border-radius:16px;padding:18px 20px;background:var(--color-shell-2);border:1px solid var(--color-shell-3);display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start}
+.state h4{font-size:16px;font-weight:800}
+.state p{font-size:14px;color:var(--color-muted);line-height:1.45;margin-top:4px}
+.state .tag{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--color-muted)}
+.state.err{border-color:#7A1A22}
+.state .acts{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.state .acts .btn{min-height:44px;font-size:14px;padding:0 16px}
+.skel{height:12px;border-radius:6px;background:linear-gradient(90deg,#2A2A2A 25%,#3A3A3A 50%,#2A2A2A 75%);background-size:200% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+footer{padding:40px 0 60px;color:var(--color-muted);font-size:14px;border-top:1px solid var(--color-shell-3)}
+footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+footer a{min-height:44px;display:inline-flex;align-items:center}
+
+@media (max-width:900px){
+  .hero,.priv,.states{grid-template-columns:1fr}
+  .stack{height:420px;max-width:440px}
+  .steps{grid-template-columns:1fr}
+  .steps li{min-height:190px}
+}
+@media (max-width:520px){
+  header.top nav a:not(:last-child){display:none}
+  .stack{height:360px}
+  .stack .c{width:180px;padding:20px 16px}
+  .stack .c b{font-size:46px}.stack .c span{font-size:18px}
+  .cmd{flex-direction:column;align-items:stretch;padding:14px}
+  .hero{padding:28px 0 64px}
+  section.band{padding:64px 0}
+}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}.btn{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="flowWave" gradientUnits="userSpaceOnUse" x1="9710" y1="0" x2="13250" y2="0"><stop offset="0%" stop-color="#0AEAA8"/><stop offset="55%" stop-color="#0ADCCE"/><stop offset="100%" stop-color="#198FFF"/></linearGradient></defs></svg>
+<div class="wrap">
+  <header class="top" data-pid="topbar">
+    <div class="logo" data-pid="logo"><span data-logo style="--h:26px"></span><span>wrapped</span></div>
+    <nav data-pid="topnav"><a href="#how">How it works</a><a href="#privacy">Privacy</a><a href="story.html?sample=1">See a sample</a></nav>
+  </header>
+
+  <section class="hero" data-pid="hero">
+    <div>
+      <h1 data-pid="hero-title">Your 2026 in&nbsp;<em>Flow.</em></h1>
+      <p data-pid="hero-sub">Every task you opened, every agent you ran, every late night in November, turned into a story you can tap through. Built on your laptop, played in your browser, never stored by us.</p>
+      <div class="cmd" data-pid="hero-cmd"><code>flow wrapped</code><button class="btn green" data-pid="btn-copy" id="copy">Copy command</button></div>
+      <p class="alt" data-pid="hero-alt">Already have a <code>wrapped.json</code>? <a href="#drop">Drop it below</a>.</p>
+    </div>
+    <div class="stack" aria-hidden="true" data-pid="hero-stack">
+      <div class="c c1"></div>
+      <div class="c c3"></div>
+      <div class="c c2"><small>This year you opened</small><b>2,008</b><span>tasks.</span><small style="margin-top:auto">Your #1 project</small><span>praxis-harness</span></div>
+    </div>
+  </section>
+</div>
+
+<section class="band alt" id="how" data-pid="how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2 class="t">Three steps. No sign-up. No upload.</h2>
+    <ol class="steps">
+      <li data-pid="step-1"><span class="n">1</span><h3>Run it locally</h3><p><code>flow wrapped</code> reads <code>~/.flow</code> on your machine and counts things up. Only totals leave the command, never brief text, notes or file paths.</p></li>
+      <li data-pid="step-2"><span class="n">2</span><h3>Your browser opens</h3><p>The totals ride in the link after the <code>#</code>. Your browser keeps that part to itself, so Skoop only serves the page.</p></li>
+      <li data-pid="step-3"><span class="n">3</span><h3>Tap through, post it</h3><p>Nine cards, a few secrets, then a share card for LinkedIn. Mask your project names first if you like. You post a picture, never your link.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="privacy" data-pid="privacy">
+  <div class="wrap priv">
+    <div>
+      <p class="eyebrow">Privacy, by design</p>
+      <h2 class="t">We couldn't keep your data if we tried.</h2>
+      <ul>
+        <li data-pid="priv-fragment"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1ED760" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>The data lives in the # fragment</strong>Browsers never send it to a server, so it never reaches Skoop's request logs.</div></li>
+        <li data-pid="priv-static"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1ED760" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Static files only</strong>No API, no database, no cookies, no analytics. A strict Content-Security-Policy blocks every third-party request.</div></li>
+        <li data-pid="priv-history"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1ED760" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Wiped from your address bar</strong>The page reads the fragment once, then clears it from the URL and your history.</div></li>
+        <li data-pid="priv-aggregate"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1ED760" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Totals, not content</strong>Counts, project names and a first name. Run <code>flow wrapped --print</code> to see every byte before it opens.</div></li>
+      </ul>
+    </div>
+    <div class="diagram" data-pid="privacy-diagram" aria-label="Data flow diagram">
+      <div class="node local"><b>Your laptop</b><code>flow wrapped</code> → totals JSON (about 1 KB)</div>
+      <div class="arrow">opens the link in your browser</div>
+      <div class="node browser"><b>Your browser</b>Splits the link: page path goes out, the <code>#d=…</code> part stays in.</div>
+      <div class="arrow">GET /story.html  ← nothing else</div>
+      <div class="node server"><b>Skoop (static hosting)</b>Returns HTML, CSS and JS. Sees no stats, no name, no projects.</div>
+      <div class="url" data-pid="privacy-url"><span class="sent" id="siteUrl">https://wrapped.skoop.run/story.html</span><span class="frag">#d=eyJ2IjoxLCJ5ZWFyIjoyMDI2LCJ0YXNrcyI6MjAwOH0</span></div>
+      <div class="legend"><span><i style="background:var(--color-on-shell)"></i>sent to the server</span><span><i style="background:var(--color-lime)"></i>stays in your browser</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="drop" data-pid="drop-section">
+  <div class="wrap">
+    <p class="eyebrow">Or bring the file</p>
+    <h2 class="t">Drop your wrapped.json.</h2>
+    <div class="states">
+      <label class="drop" id="dropzone" data-pid="dropzone" for="file">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1ED760" stroke-width="2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+        <h3>Drop it here, or choose a file</h3>
+        <p>Made with <code>flow wrapped --out wrapped.json</code>. It's read in this tab and never uploaded.</p>
+        <span class="btn line" data-pid="btn-choose">Choose file</span>
+        <input type="file" id="file" accept="application/json,.json">
+      </label>
+      <div class="stack-states" data-pid="states">
+        <div class="state" data-pid="state-loading" id="stateLoading" role="status" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A7A7A7" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><span class="tag">Loading</span><h4>Building your story…</h4><div style="display:grid;gap:8px;margin-top:10px"><div class="skel" style="width:90%"></div><div class="skel" style="width:60%"></div></div></div></div>
+        <div class="state err" data-pid="state-error" id="stateError" role="alert" tabindex="-1" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FF4632" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><div><span class="tag">Error</span><h4 id="errTitle">That link is incomplete</h4><p id="errBody">The part after <code>#d=</code> was cut off, often by a chat app that shortened it. Run <code>flow wrapped</code> again, or drop the JSON file instead.</p><div class="acts"><button class="btn line" data-pid="btn-retry-copy" data-copy="flow wrapped">Copy command</button></div></div></div>
+        <div class="state" data-pid="state-empty" id="stateEmpty" role="status" tabindex="-1" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#CDF564" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/></svg><div><span class="tag">Empty</span><h4>Not much to wrap yet</h4><p>We found <span id="emptyCount">0</span> tasks in <span id="emptyYear">2026</span>. A recap needs at least 10, so come back once you've used flow a little more.</p></div></div>
+        <div class="state" data-pid="state-version"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F573A0" stroke-width="2" aria-hidden="true"><path d="M12 3v12M6 9l6 6 6-6M5 21h14"/></svg><div><span class="tag">Old flow</span><h4>Your flow doesn't know this command</h4><p><code>flow wrapped</code> arrived in a newer release. Upgrade flow, then run it again.</p><div class="acts"><button class="btn line" data-pid="btn-upgrade" data-copy="flow upgrade">Copy: flow upgrade</button></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer data-pid="footer"><div class="wrap"><span style="display:inline-flex;align-items:center;gap:10px"><span data-logo style="--h:18px"></span>Wrapped 2026 · static page on Skoop · no cookies, no tracking</span><a href="story.html?sample=1">Play the sample story →</a></div></footer>
+
+<script src="assets/wrapped.js"></script>
+<script src="assets/index.js"></script>
+</body>
+</html>

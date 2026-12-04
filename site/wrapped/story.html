@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Your year in Flow — Flow Wrapped</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+:root{
+  --color-shell:#0B0B0B; --color-shell-2:#1A1A1A; --color-shell-3:#242424; --color-on-shell:#F1F1F1; --color-muted:#A7A7A7;
+  --color-green:#1ED760; --color-coral:#FF4632; --color-ink:#121212; --color-lime:#CDF564;
+  --color-pink:#F573A0; --color-cobalt:#2D46B9; --color-red:#D8001F; --color-maroon:#8C1932;
+  --color-blush:#FFC4D8; --color-paper:#F7F3EA; --color-night:#0E1430; --color-linkedin:#0A66C2;
+  --color-flow-1:#0AEAA8; --color-flow-2:#0ADCCE; --color-flow-3:#198FFF;
+  --font-display-family:"Avenir Next","Helvetica Neue",Helvetica,sans-serif;
+  --font-body-family:"Avenir Next","Helvetica Neue",Helvetica,sans-serif;
+  --font-mono-family:"SF Mono",Menlo,monospace;
+  --rounded-card:20px; --rounded-pill:999px; --rounded-sm:10px;
+  --spacing-card:28px;
+  --motion-duration-card:6000ms; --motion-duration-in:600ms; --motion-ease-out:cubic-bezier(.2,.8,.2,1);
+  --motion-distance:28px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--color-shell);color:var(--color-on-shell);font-family:var(--font-body-family);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--color-lime);outline-offset:3px}
+.logo-wm{display:block;height:var(--h,20px);width:auto;flex:none}
+
+/* ---------- stage: phone-shaped player on desktop, full screen on phone ---------- */
+.stage{min-height:100vh;min-height:100dvh;display:grid;place-items:center;position:relative;overflow:hidden;padding:24px}
+.stage-glow{position:absolute;inset:-20%;background:var(--glow,var(--color-green));opacity:.28;filter:blur(120px);transition:background .6s;pointer-events:none;z-index:0}
+.player{position:relative;z-index:1;width:min(420px,100%);aspect-ratio:9/16;max-height:calc(100dvh - 48px);border-radius:var(--rounded-card);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.55);user-select:none;-webkit-user-select:none;container-type:inline-size}
+.side-nav{position:absolute;z-index:2;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:var(--rounded-pill);background:var(--color-shell-2);display:grid;place-items:center}
+.side-nav:hover{background:#2A2A2A}
+.side-nav.prev{left:calc(50% - 210px - 72px)} .side-nav.next{right:calc(50% - 210px - 72px)}
+.brandbar{position:absolute;z-index:2;top:20px;left:24px;background:var(--color-shell);padding:10px 16px;border-radius:var(--rounded-pill);font-weight:800;letter-spacing:-.01em;font-size:15px;display:flex;gap:8px;align-items:center;color:var(--color-on-shell)}
+.brandbar small{font-weight:500;color:var(--color-muted)}
+
+.bars{position:absolute;z-index:5;top:12px;left:12px;right:12px;display:flex;gap:4px}
+.bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35);overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;transform-origin:left;transform:scaleX(0)}
+.player.on-light .bar{background:rgba(0,0,0,.22)} .player.on-light .bar i{background:var(--color-ink)}
+.chrome{position:absolute;z-index:6;top:24px;left:12px;right:8px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700}
+.chrome .who{display:flex;gap:6px;align-items:center}
+.chrome .avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.chrome .avatar span{width:30px;height:30px;border-radius:50%;background:var(--color-ink);display:grid;place-items:center}
+.chrome .ctl{display:flex}
+.chrome .ctl button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.player.on-light .chrome{color:var(--color-ink)}
+.tap{position:absolute;z-index:4;top:72px;bottom:0;width:35%}
+.tap.l{left:0} .tap.r{right:0;width:65%}
+
+/* ---------- cards ---------- */
+.card{position:absolute;inset:0;padding:84px var(--spacing-card) var(--spacing-card);display:flex;flex-direction:column;background:var(--bg);color:var(--ink);opacity:0;visibility:hidden;overflow:hidden}
+.card.on{opacity:1;visibility:visible}
+.card .kicker{font-size:15px;font-weight:700;letter-spacing:.01em;opacity:.85}
+.card .kicker.brand{display:flex;align-items:center;gap:8px;opacity:1}
+.card h2{font-family:var(--font-display-family);font-weight:900;font-size:clamp(30px,8.5cqi,40px);line-height:1.02;letter-spacing:-.025em;margin-top:10px}
+.card .huge{font-family:var(--font-display-family);font-weight:900;font-size:clamp(72px,25cqi,130px);line-height:.85;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.card p.sub{font-size:16px;font-weight:500;line-height:1.4;margin-top:14px;max-width:30ch}
+.card .foot{margin-top:auto;font-size:13px;font-weight:600;opacity:.8}
+.shape{position:absolute;pointer-events:none;z-index:0}
+.card > *:not(.shape){position:relative;z-index:1}
+
+/* entrance motion: only on the active card */
+.card.on .in{animation:rise var(--motion-duration-in) var(--motion-ease-out) both}
+.card.on .in:nth-child(2){animation-delay:.08s}.card.on .in:nth-child(3){animation-delay:.16s}
+.card.on .in:nth-child(4){animation-delay:.24s}.card.on .in:nth-child(5){animation-delay:.32s}
+.card.on .shape{animation:spin 18s linear infinite}
+@keyframes rise{from{opacity:0;transform:translateY(var(--motion-distance))}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* list (top projects) */
+.rank{list-style:none;margin-top:22px;display:grid;gap:12px}
+.rank li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:baseline;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.rank li b{font-size:26px;font-weight:900;color:var(--accent)}
+.rank li span{overflow-wrap:anywhere;line-height:1.1}
+.rank li em{font-style:normal;font-weight:600;font-size:14px;opacity:.75;font-variant-numeric:tabular-nums}
+.rank li:first-child{font-size:26px}.rank li:first-child b{font-size:40px}
+
+/* month chart (the peak bar is an easter egg button) */
+.months{margin-top:auto;display:grid;grid-template-columns:repeat(12,1fr);gap:5px;align-items:end;height:42%}
+.months > *{background:var(--ink);border-radius:4px 4px 0 0;opacity:.25;transform-origin:bottom;display:block;width:100%}
+.months .peak{opacity:1;cursor:pointer;position:relative;z-index:5}
+.months .peak:hover{filter:brightness(1.6)}
+.months .peak::after{content:"";position:absolute;inset:-8px -12px 0}
+.card .foot.pill{align-self:flex-start;background:var(--color-ink);color:var(--color-green);padding:7px 14px;border-radius:var(--rounded-pill);opacity:1}
+.card.on .months > *{animation:grow .9s var(--motion-ease-out) both}
+@keyframes grow{from{transform:scaleY(0)}}
+.mlabels{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;margin-top:6px;font-size:11px;font-weight:700;text-align:center}
+
+/* clock */
+.dial{position:relative;width:min(70cqi,250px);aspect-ratio:1;margin:18px auto 0}
+.dial svg{width:100%;height:100%}
+
+/* split bars */
+.split{margin-top:26px;display:grid;gap:14px}
+.split .row{display:grid;gap:6px}
+.split .row header{display:flex;justify-content:space-between;font-weight:800;font-size:17px}
+.split .track{height:16px;border-radius:var(--rounded-pill);background:rgba(18,18,18,.15);overflow:hidden}
+.split .track i{display:block;height:100%;background:var(--color-ink);border-radius:var(--rounded-pill);transform-origin:left}
+.card.on .split .track i{animation:fill 1s var(--motion-ease-out) both .2s}
+@keyframes fill{from{transform:scaleX(0)}}
+
+.stats2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+.stats2 div strong{display:block;font-size:44px;font-weight:900;letter-spacing:-.03em;line-height:1}
+.stats2 div span{font-size:14px;font-weight:600}
+
+/* secret card */
+.stars{position:absolute;inset:0;pointer-events:none;z-index:0}
+.stars i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.7}
+.secret-badge{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:6px 12px;border-radius:var(--rounded-pill);background:var(--color-lime);color:var(--color-ink)}
+
+/* share card */
+.share-sheet{margin-top:16px;background:var(--color-ink);color:var(--color-on-shell);border-radius:16px;padding:16px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}
+.share-sheet li{overflow-wrap:anywhere;line-height:1.2}
+.share-sheet .full{grid-column:1/-1}
+.share-sheet small{display:block;font-size:12px;font-weight:700;color:var(--color-muted);text-transform:uppercase;letter-spacing:.06em}
+.share-sheet strong{display:block;font-size:17px;font-weight:800;margin-top:3px;line-height:1.15}
+.share-sheet ol{list-style:none;font-weight:800;font-size:14px;margin-top:3px;display:grid;gap:2px}
+.share-sheet .big{font-size:clamp(22px,8cqi,34px);font-weight:900;letter-spacing:-.03em;color:var(--color-green)}
+.actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 20px;border-radius:var(--rounded-pill);font-weight:800;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s}
+.btn.primary{background:var(--color-ink);color:var(--color-on-shell)}
+.btn.ghost{border:2px solid var(--color-ink);color:var(--color-ink)}
+.btn.li{background:var(--color-linkedin);color:#fff}
+.btn.line{border:2px solid var(--color-shell-3);color:var(--color-on-shell)}
+.btn:hover{transform:scale(1.03)}
+.secrets{font-size:12px;font-weight:700;margin-top:10px;opacity:.8}
+
+/* toast + confetti (easter eggs) */
+.toast{position:absolute;z-index:20;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:var(--color-ink);color:var(--color-on-shell);font-weight:700;font-size:14px;padding:12px 18px;border-radius:var(--rounded-pill);box-shadow:0 10px 30px rgba(0,0,0,.4);transition:opacity .25s,transform .25s;pointer-events:none;max-width:calc(100% - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.confetti{position:absolute;inset:0;z-index:15;pointer-events:none;overflow:hidden}
+.confetti svg{position:absolute;top:-20px;width:34px;height:17px}
+
+/* ---------- LinkedIn share dialog ---------- */
+dialog.li-dialog{margin:auto;border:0;border-radius:var(--rounded-card);background:var(--color-shell-2);color:var(--color-on-shell);width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0}
+dialog.li-dialog::backdrop{background:rgba(0,0,0,.7)}
+.li-body{padding:22px;display:grid;gap:16px}
+.li-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.li-head h3{font-size:20px;font-weight:900;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.li-head button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.li-head button:hover{background:var(--color-shell-3)}
+.li-card{aspect-ratio:1200/627;border-radius:14px;background:var(--color-ink);color:var(--color-on-shell);padding:5% 5.5%;display:grid;grid-template-columns:1.1fr .9fr;gap:4%;position:relative;overflow:hidden;container-type:inline-size}
+.li-card .wave-bg{position:absolute;z-index:0;left:-6%;bottom:-32%;width:58%;opacity:.18;pointer-events:none}
+.li-card > div{z-index:1}
+.li-card .l{display:flex;flex-direction:column;position:relative}
+.li-card .l small{font-size:2.6cqi;font-weight:700;color:var(--color-muted)}
+.li-card .l h4{font-size:6.2cqi;font-weight:900;line-height:1;letter-spacing:-.03em;margin-top:1.5cqi}
+.li-card .l .n{display:flex;gap:5cqi;margin-top:auto}
+.li-card .l .n b{display:block;font-size:7cqi;font-weight:900;letter-spacing:-.04em;line-height:1;color:var(--color-green)}
+.li-card .l .n span{font-size:2.3cqi;font-weight:700;color:var(--color-muted)}
+.li-card .tops{background:var(--color-green);color:var(--color-ink);border-radius:2cqi;padding:4cqi;display:flex;flex-direction:column;position:relative}
+.li-card .tops small{font-size:2.3cqi;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.li-card .tops ol{list-style:none;margin-top:1.5cqi;display:grid;gap:.8cqi;font-size:3.3cqi;font-weight:900;line-height:1.1}
+.li-card .tops ol li{overflow-wrap:anywhere}
+.li-card .tops p{margin-top:auto;font-size:2.4cqi;font-weight:800}
+.li-card .tops p strong{display:block;font-size:4.2cqi;font-weight:900;letter-spacing:-.02em}
+fieldset.seg{border:0;display:grid;gap:8px}
+fieldset.seg legend{font-size:14px;font-weight:800;margin-bottom:8px}
+.seg .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--color-shell);padding:4px;border-radius:14px}
+.seg label{min-height:44px;border-radius:10px;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:700;color:var(--color-muted);cursor:pointer;padding:4px 6px;line-height:1.15}
+.seg label small{display:block;font-size:11px;font-weight:600;font-family:var(--font-mono-family)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked + label{background:var(--color-shell-3);color:var(--color-on-shell)}
+.seg input:focus-visible + label{outline:3px solid var(--color-lime);outline-offset:2px}
+.li-text label{font-size:14px;font-weight:800;display:block;margin-bottom:8px}
+.li-text textarea{width:100%;min-height:150px;resize:vertical;background:var(--color-shell);color:var(--color-on-shell);border:1px solid var(--color-shell-3);border-radius:12px;padding:12px 14px;font:500 14px/1.5 var(--font-body-family)}
+.li-text textarea:focus{outline:3px solid var(--color-lime);outline-offset:1px}
+.li-note{font-size:13px;color:var(--color-muted);line-height:1.45}
+.li-actions{display:flex;gap:10px;flex-wrap:wrap}
+.li-actions .btn{flex:1 1 200px}
+
+@media (max-width:760px){
+  .side-nav,.brandbar{display:none}
+  .stage{padding:0}
+  .player{width:100%;max-height:none;height:100dvh;aspect-ratio:auto;border-radius:0}
+}
+@media (max-width:520px){
+  .li-card{grid-template-columns:1fr;aspect-ratio:auto;gap:14px;padding:18px}
+  .li-card .l small,.li-card .tops small,.li-card .tops p{font-size:12px}
+  .li-card .l h4{font-size:24px}.li-card .l .n{margin-top:14px}.li-card .l .n b{font-size:30px}.li-card .l .n span{font-size:12px}
+  .li-card .tops{padding:16px;border-radius:12px}.li-card .tops ol{font-size:16px}.li-card .tops p strong{font-size:20px}.li-card .tops p{margin-top:12px}
+  .seg .opts{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .card.on .in,.card.on .shape,.card.on .months > *,.card.on .split .track i{animation:none}
+  .stage-glow,.toast,.btn{transition:none}
+}
+</style>
+</head>
+<body>
+<!-- Shared gradient for the flow logo wave (from Facets-cloud/flow site/assets/flow-wordmark.svg). Not display:none, so the gradient still paints. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="flowWave" gradientUnits="userSpaceOnUse" x1="9710" y1="0" x2="13250" y2="0"><stop offset="0%" stop-color="#0AEAA8"/><stop offset="55%" stop-color="#0ADCCE"/><stop offset="100%" stop-color="#198FFF"/></linearGradient></defs></svg>
+
+<main class="stage" data-pid="stage" aria-label="Your year in Flow story">
+  <div class="stage-glow" id="glow" aria-hidden="true"></div>
+  <div class="brandbar" data-pid="brandbar"><span data-logo="wordmark" style="--h:20px"></span><span>wrapped</span> <small>· hosted on skoop · nothing stored</small></div>
+  <button class="side-nav prev" data-pid="nav-prev" aria-label="Previous card" id="prevBtn">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <button class="side-nav next" data-pid="nav-next" aria-label="Next card" id="nextBtn">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+
+  <section class="player" id="player" data-pid="player" aria-roledescription="story" aria-live="polite">
+    <div id="cards"></div>
+    <div class="bars" id="bars" aria-hidden="true"></div>
+    <div class="chrome" data-pid="player-chrome">
+      <div class="who"><button class="avatar" id="logoBtn" aria-label="flow" data-pid="btn-logo"><span data-logo="wave" style="--h:12px"></span></button><span id="chromeTitle">Your year in Flow</span></div>
+      <div class="ctl">
+        <button id="pauseBtn" aria-label="Pause" data-pid="btn-pause"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
+        <button id="closeBtn" aria-label="Close recap" data-pid="btn-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+    </div>
+    <button class="tap l" id="tapL" aria-label="Previous card" data-pid="tap-prev"></button>
+    <button class="tap r" id="tapR" aria-label="Next card" data-pid="tap-next"></button>
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+    <div class="toast" id="toast" role="status" data-pid="toast"></div>
+  </section>
+</main>
+
+<dialog class="li-dialog" id="liDialog" aria-labelledby="liTitle" data-pid="li-dialog"></dialog>
+
+
+<script src="assets/wrapped.js"></script>
+<script src="assets/card-image.js"></script>
+<script src="assets/story.js"></script>
+</body>
+</html>
