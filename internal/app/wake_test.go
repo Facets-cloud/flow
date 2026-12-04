@@ -799,3 +799,36 @@ func TestWaiterNudgeRecordsHookSide(t *testing.T) {
 		})
 	}
 }
+
+// A Stop hook that blocks (continues the turn to deliver mail) records no
+// turn-end; one that lets the session stop does.
+func TestStopHookTurnEndOnlyWhenStopping(t *testing.T) {
+	db := wakeSetup(t)
+	f := &fakeWaker{live: true}
+	stubWaker(t, f)
+	kinds := func() []string {
+		var out []string
+		for _, ev := range readHarnessEvents("sid-w") {
+			out = append(out, ev.Kind)
+		}
+		return out
+	}
+	_ = flowdb.SetSessionState(db, "w", flowdb.SessionBusy, time.Now())
+	sendTo(t, "w", "late news")
+	out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`)
+	if !strings.Contains(out, `"decision":"block"`) {
+		t.Fatalf("stop did not block for unsurfaced mail: %q", out)
+	}
+	for _, k := range kinds() {
+		if k == evTurnEnd {
+			t.Fatalf("blocked stop recorded turn-end: %v", kinds())
+		}
+	}
+	out = stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":true}`)
+	if strings.Contains(out, `"decision":"block"`) {
+		t.Fatalf("second stop blocked again: %q", out)
+	}
+	if ks := kinds(); len(ks) == 0 || ks[len(ks)-1] != evTurnEnd {
+		t.Fatalf("stop that let the session end recorded %v, want trailing turn-end", ks)
+	}
+}

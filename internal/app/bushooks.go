@@ -437,7 +437,15 @@ func cmdHookStop(args []string) int {
 	if !ok || hookLoses("stop", *src, p) {
 		return 0
 	}
-	recordHarnessEvent(evTurnEnd, p)
+	// The turn ends only if this hook lets it: a block (stop block / agy
+	// continue) keeps the turn running, so turn-end is recorded on every
+	// other path and never on a block.
+	blocked := false
+	defer func() {
+		if !blocked {
+			recordHarnessEvent(evTurnEnd, p)
+		}
+	}()
 	db, err := openBusDB()
 	if err != nil {
 		return 0
@@ -457,6 +465,7 @@ func cmdHookStop(args []string) int {
 				if n < len(won) {
 					n = len(won)
 				}
+				blocked = true
 				return emitStopBlock(wakeNotice(n))
 			}
 		}
@@ -475,6 +484,7 @@ func cmdHookStop(args []string) int {
 		return 0
 	}
 	if t.Harness.Valid && t.Harness.String == string(harness.NameCodex) {
+		blocked = true
 		return emitStopBlock(strings.TrimSpace(nudge))
 	}
 	return emitHookContext("Stop", strings.TrimSpace(nudge))
