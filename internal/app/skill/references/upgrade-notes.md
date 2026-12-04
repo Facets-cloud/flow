@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+## v0.1.4
+
 - **Session STATE.** `flow status [<slug>]` (and a `state:` line in `flow
   show task`, a STATE column in `flow list tasks`) reports each task's
   session as Working / Waiting / Idle / Stuck / Down / Done / Backlog, from

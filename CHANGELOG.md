@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.4] — 2026-12-04
+
 ### Added
 
 - **Session STATE: `flow status [<slug>...] [--json]`** (alias `flow
