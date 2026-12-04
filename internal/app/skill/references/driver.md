@@ -52,6 +52,14 @@ and you have verified it, not when the work has been handed off.
   your flow autos (the auto children you spawned and their state, e.g.
   `skoop-rr-308 · codex · running 7m`), or `none`. It sits next to
   "Needs from you:" so the user always sees what is still in flight.
+- **Decisions get a decision page:** when "Needs from you" holds a real
+  decision (options with trade-offs, not a yes/no), use the visualise plugin
+  to open a decision page: the context, each option with its effect, your
+  recommendation, and buttons for the user to choose. Put its URL on that
+  item, so the user decides without scrolling back or asking again. If the
+  plugin is missing, say once how to add it:
+  `/plugin marketplace add Facets-cloud/visualise-plugin` then
+  `/plugin install visualise@visualise-plugin`.
 - **Intake turn:** while flow prints `INTAKE TURN`, restate the goal,
   propose Done when + "Needs from you:", then end the turn; build nothing.
   Only an explicit yes to the proposed Done when ends intake; anything
