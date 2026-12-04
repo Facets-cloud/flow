@@ -14,6 +14,10 @@
 - **Driver prompt reminder.** On every prompt, tasks whose brief says
   `Role: driver` or that have child tasks get a one-line reminder to stay
   available for the user and delegate to auto children. Plain tasks do not.
+- **Driver sessions** now receive the embedded `references/driver.md` rules
+  at SessionStart and `flow do --here`. Stop checks the last reply's two
+  required headings and reminds on the next prompt for up to three misses;
+  driver prompts also include the state and age of auto children.
 
 ## v0.1.4
 

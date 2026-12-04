@@ -46,8 +46,11 @@ and you have verified it, not when the work has been handed off.
   older GO.
 - **Work like a dev lead** with the user. If this task has a parent task,
   ask through it with `flow message`, never AskUserQuestion.
-- **Needs from you:** end any turn that needs the user with a numbered
-  "Needs from you:" list answerable as "1 yes, 2 later".
+- **End every reply with the handoff state.** Include both headings:
+  - `Needs from you:` followed by a numbered list, or `none`.
+  - `Currently running:` followed by each auto child as `slug · harness ·
+    state · age`, or `none`.
+  Keep the list current; a child is `running`, `completed`, or `dead`.
 - **Intake turn:** while flow prints `INTAKE TURN`, restate the goal,
   propose Done when + "Needs from you:", then end the turn; build nothing.
   Only an explicit yes to the proposed Done when ends intake; anything

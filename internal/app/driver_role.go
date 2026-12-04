@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"flow/internal/flowdb"
 )
@@ -144,10 +145,100 @@ func roleBlockFor(t *flowdb.Task, first bool) string {
 		}
 	}
 	blk := " You are the DRIVER for this task: follow references/driver.md (" + path + ")." + childHarnessesLine()
+	if isDriverSlug(t.Slug) {
+		if rules := driverRulesBody(); rules != "" {
+			blk += "\n\n" + rules
+		}
+	}
 	if first {
 		return blk + "\n" + intakeTurnLine
 	}
 	return blk + intakeTurnBlock(t.Slug)
+}
+
+// driverRulesBody loads the reference from the embedded skill so hooks and
+// `flow do --here` always inject the same version that ships with this binary.
+func driverRulesBody() string {
+	b, err := embeddedSkillFS.ReadFile("skill/references/driver.md")
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(string(b), "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(line), "> Loaded on demand.") {
+			end := i
+			for end < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[end]), ">") {
+				end++
+			}
+			for end < len(lines) && strings.TrimSpace(lines[end]) == "" {
+				end++
+			}
+			lines = append(lines[:i], lines[end:]...)
+			break
+		}
+	}
+	body := strings.TrimSpace(strings.Join(lines, "\n"))
+	const maxDriverRulesBytes = 4096
+	for len(body) > maxDriverRulesBytes {
+		_, size := utf8.DecodeLastRuneInString(body)
+		body = body[:len(body)-size]
+	}
+	return body
+}
+
+// driverPromptContext is the per-prompt format enforcement and compact
+// child status line. Hook failures degrade to no extra context.
+func driverPromptContext(t *flowdb.Task) string {
+	if t == nil || os.Getenv(autoRunEnvVar) != "" || isAutoRunSession(t) {
+		return ""
+	}
+	db, err := openBusDB()
+	if err != nil {
+		return ""
+	}
+	defer db.Close()
+	if !isDriverTask(db, t.Slug) {
+		return ""
+	}
+	var b strings.Builder
+	if count := driverFormatMisses(currentSessionID()); count > 0 && count <= 3 {
+		b.WriteString("\n\nflow driver reply format: end every reply with both headings `Needs from you:` and `Currently running:`; use `none` when empty.")
+	}
+	if children := driverAutoChildrenContext(db, t.Slug); children != "" {
+		b.WriteString("\n\n")
+		b.WriteString(children)
+	}
+	return b.String()
+}
+
+func driverAutoChildrenContext(db *sql.DB, parent string) string {
+	slugs, err := flowdb.ChildTasks(db, parent)
+	if err != nil || len(slugs) == 0 {
+		return ""
+	}
+	items := make([]string, 0, len(slugs))
+	now := time.Now()
+	for _, slug := range slugs {
+		child, err := flowdb.GetTask(db, slug)
+		if err != nil || child == nil || !child.AutoRunStatus.Valid || child.AutoRunStatus.String == "" {
+			continue
+		}
+		reconcileAutoRun(db, child)
+		state := child.AutoRunStatus.String
+		h := "claude"
+		if child.Harness.Valid && child.Harness.String != "" {
+			h = child.Harness.String
+		}
+		age := "?"
+		if child.AutoRunStarted.Valid && child.AutoRunStarted.String != "" {
+			age = busAge(child.AutoRunStarted.String, now)
+		}
+		items = append(items, fmt.Sprintf("%s · %s · %s · %s", child.Slug, h, state, age))
+	}
+	if len(items) == 0 {
+		return ""
+	}
+	return "Currently running: " + strings.Join(items, "; ")
 }
 
 // doneWhenPlaceholder is the driver brief's "Done when" body until the

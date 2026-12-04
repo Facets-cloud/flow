@@ -456,6 +456,16 @@ func cmdHookStop(args []string) int {
 		return 0
 	}
 	slug := t.Slug
+	// The driver format check is inform-only: remember the last reply's
+	// compliance for the next UserPromptSubmit, without changing Stop's
+	// existing wake or broadcast behavior.
+	if os.Getenv(autoRunEnvVar) == "" && !isAutoRunSession(t) && isDriverTask(db, slug) {
+		lastReply := p.LastAssistantMessage
+		if lastReply == "" && p.TranscriptPath != "" {
+			lastReply = lastAssistantTranscriptMessage(p.TranscriptPath)
+		}
+		recordDriverFormatStop(currentSessionID(), lastReply)
+	}
 	if !isAutoRunSession(t) {
 		_ = flowdb.SetSessionState(db, slug, flowdb.SessionIdle, time.Now())
 		if wakeActive() {
