@@ -104,6 +104,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdTranscript(rest)
 	case "stats":
 		return cmdStats(rest)
+	case "wrapped":
+		return cmdWrapped(rest)
 	case "hook":
 		return cmdHook(rest)
 	case "message", "msg":
@@ -161,6 +163,9 @@ Read:
   flow show project    [<ref>]
   flow transcript      [<ref>] [--compact] [--json]  (readable transcript; --json: harness-neutral entries)
   flow stats           [--since all|<N>d] [--project <slug>] [--card] [--out <path>]
+  flow wrapped         [--year N] [--name X] [--print] [--out FILE] [--no-open] [--url BASE]
+                       (your yearly recap, computed locally; opens the Flow Wrapped site with the
+                        data in the URL fragment, never sent to a server)
   flow list tasks    [--status ...] [--project ...] [--priority ...] [--tag <t>] [--since ...] [--include-archived] [--harness]
   flow list projects [--status ...] [--include-archived]
   flow list tags                                            (every tag in use, with per-tag task counts)

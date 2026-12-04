@@ -308,6 +308,17 @@ func OpenDBImmediate(path string) (*sql.DB, error) {
 	return openDB(path, openOptions{busyTimeoutMS: 30000, immediateTx: true})
 }
 
+// OpenReadOnly opens path with mode=ro and runs NO migrations: for
+// read-only reporting (flow wrapped) that must never write flow.db,
+// whatever schema version it is at. Callers probe optional columns.
+func OpenReadOnly(path string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", "file:"+dsnPath(path)+"?mode=ro&_pragma=busy_timeout(30000)")
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite %s: %w", path, err)
+	}
+	return db, nil
+}
+
 func openDB(path string, o openOptions) (*sql.DB, error) {
 	q := url.Values{}
 	q.Add("_pragma", "busy_timeout("+strconv.Itoa(o.busyTimeoutMS)+")")
