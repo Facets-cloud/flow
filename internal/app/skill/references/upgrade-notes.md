@@ -18,7 +18,11 @@
   this). A supervisor nudges on held states: if you end a turn on purpose,
   report the wait (an ask, `--waiting`, child tasks) so you read as Waiting,
   not Idle. `flow message <a>/<task> "..." --wake` resumes a recipient whose
-  session is Down so it reads its mail.
+  session is Down so it reads its mail. `flow status --json` adds turn
+  facts (turn start, origin, open tool + input) for supervisors.
+- **FYI and broadcast messages no longer wake an idle session**: they wait,
+  unread, for your next turn. Send a plain message when the recipient must
+  act now.
 
 ## v0.1.3
 

@@ -7,6 +7,36 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- **Session STATE: `flow status [<slug>...] [--json]`** (alias `flow
+  harness-status`). Each task's session reads as Working / Waiting / Idle /
+  Stuck / Down / Done / Backlog, folded from a per-session hook event log
+  (`$FLOW_ROOT/harness/events/<session>.jsonl`, written by every flow hook),
+  the task row, the bus and one pid check. `flow show task` gains a
+  `state:` line and `flow list tasks` a STATE column (`state` /
+  `state_detail` in JSON/TSV). `--json` adds turn facts for supervisors
+  (turn and last-turn start, turn origin, last user turn, open tool start +
+  input); `--record` appends state changes to
+  `$FLOW_ROOT/harness/transitions.jsonl`. Limits are tunable with
+  `FLOW_HARNESS_LIMITS="model=5m,tool=10m,mail=2m"`; recording is off with
+  `FLOW_NO_HARNESS_EVENTS=1`.
+- **`flow message <a>/<task> "..." --wake`** resumes the recipient in the
+  background (`flow do --bg`) when its session is Down, so it reads its
+  mail. A live session is left to the normal wake path.
+
+### Changed
+
+- **The PostToolUse hook is installed again** (Claude, Codex, prx) to
+  record tool ends; per-tool-call bus delivery stays retired. The Claude
+  Pre/PostToolUse matcher is now `*`, so MCP and question tools are seen
+  too.
+
+### Fixed
+
+- **FYI and broadcast messages no longer wake an idle session.** They stay
+  unread for the next real wake instead of starting a turn on their own.
+
 ## [0.1.3] — 2026-12-01
 
 ### Added
