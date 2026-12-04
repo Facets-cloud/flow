@@ -471,3 +471,38 @@ func TestHarnessEventsCompaction(t *testing.T) {
 		t.Errorf("unbounded read: %d events", len(evs))
 	}
 }
+
+// `flow list tasks --format tsv` carries state and state_detail columns.
+func TestListTasksTSVStateDetail(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	oldAlive := harnessAlive
+	harnessAlive = func(int) bool { return true }
+	t.Cleanup(func() { harnessAlive = oldAlive })
+	now := time.Now()
+	sid := "bbbbbbbb-0000-0000-0000-00000000000b"
+	mkBusTask(t, db, "tsv-state", sid)
+	writeEvents(t, sid, now, evAt(now, time.Minute, evTurnStart), toolAt(now, 30*time.Second, evToolStart, "Bash", "x"))
+	out := captureStdout(t, func() {
+		if rc := cmdList([]string{"tasks", "--format", "tsv"}); rc != 0 {
+			t.Fatalf("rc=%d", rc)
+		}
+	})
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	header := strings.Split(lines[0], "\t")
+	col := map[string]int{}
+	for i, h := range header {
+		col[h] = i
+	}
+	if _, ok := col["state_detail"]; !ok {
+		t.Fatalf("no state_detail column: %v", header)
+	}
+	row := strings.Split(lines[1], "\t")
+	if len(row) != len(header) {
+		t.Fatalf("row has %d cols, header %d", len(row), len(header))
+	}
+	if row[col["state"]] != StateWorking || !strings.HasPrefix(row[col["state_detail"]], "tool Bash") {
+		t.Errorf("state=%q detail=%q", row[col["state"]], row[col["state_detail"]])
+	}
+}

@@ -269,7 +269,7 @@ func listTasksCmd(args []string) int {
 		"slug", "status", "priority", "project",
 		"age_days", "due_in_days", "due_label",
 		"stale", "stale_days", "waiting_on", "assignee", "live",
-		"auto_run", "auto_run_pid", "archived", "tags", "state",
+		"auto_run", "auto_run_pid", "archived", "tags", "state", "state_detail",
 	}
 	if *showHarness {
 		headers = append(headers, "HARNESS")
@@ -408,6 +408,7 @@ func listTasksCmd(args []string) int {
 				boolStr(r.Archived),
 				strings.Join(r.Tags, ","),
 				r.State,
+				r.StateDetail,
 			}
 			if *showHarness {
 				tsvRows[i] = append(tsvRows[i], r.Harness)
