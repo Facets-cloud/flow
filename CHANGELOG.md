@@ -17,10 +17,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `state:` line and `flow list tasks` a STATE column (`state` /
   `state_detail` in JSON/TSV). `--json` adds turn facts for supervisors
   (turn and last-turn start, turn origin, last user turn, open tool start +
-  input); `--record` appends state changes to
+  a redacted summary: program and subcommand, a path or a host, never the
+  raw tool input); `--record` appends state changes to
   `$FLOW_ROOT/harness/transitions.jsonl`. Limits are tunable with
   `FLOW_HARNESS_LIMITS="model=5m,tool=10m,mail=2m"`; recording is off with
-  `FLOW_NO_HARNESS_EVENTS=1`.
+  `FLOW_NO_HARNESS_EVENTS=1`. Event logs are private (0600 files in a 0700
+  directory) and are compacted to a snapshot plus a tail once they pass
+  256 KB, so a replay stays bounded.
 - **`flow message <a>/<task> "..." --wake`** resumes the recipient in the
   background (`flow do --bg`) when its session is Down, so it reads its
   mail. A live session is left to the normal wake path.

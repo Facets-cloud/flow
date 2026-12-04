@@ -19,7 +19,8 @@
   report the wait (an ask, `--waiting`, child tasks) so you read as Waiting,
   not Idle. `flow message <a>/<task> "..." --wake` resumes a recipient whose
   session is Down so it reads its mail. `flow status --json` adds turn
-  facts (turn start, origin, open tool + input) for supervisors.
+  facts (turn start, origin, open tool + a redacted summary such as `git
+  push` — never the raw tool input) for supervisors.
 - **FYI and broadcast messages no longer wake an idle session**: they wait,
   unread, for your next turn. Send a plain message when the recipient must
   act now.

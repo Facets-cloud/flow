@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -257,7 +258,7 @@ func TestMessageWakeResumesOnlyDownSessions(t *testing.T) {
 }
 
 func TestToolInputSummaryAndTurnFacts(t *testing.T) {
-	if got := toolInputSummary(json.RawMessage(`{"command":"terraform  apply -auto-approve","timeout":5}`)); got != "terraform apply -auto-approve" {
+	if got := toolInputSummary(json.RawMessage(`{"command":"terraform  apply -auto-approve","timeout":5}`)); got != "terraform apply" {
 		t.Errorf("summary=%q", got)
 	}
 	if got := toolInputSummary(json.RawMessage(`{"cmd":["git","push"]}`)); got != "git push" {
@@ -275,11 +276,198 @@ func TestToolInputSummaryAndTurnFacts(t *testing.T) {
 	ts := evAt(now, 3*time.Minute, evTurnStart)
 	ts.Origin = "user"
 	tool := toolAt(now, time.Minute, evToolStart, "Bash", "x")
-	tool.Input = "git push"
+	tool.Summary = "git push"
 	writeEvents(t, sid, now, ts, tool)
 	tk, _ := flowdb.GetTask(db, "facts")
 	got := evalTaskHarnessState(db, tk, now)
 	if got.TurnStartedAt == "" || got.LastUserTurnAt == "" || got.ToolInput != "git push" || got.ToolStartedAt == "" || got.TurnOrigin != "user" {
 		t.Errorf("turn facts missing: %+v", got)
+	}
+}
+
+// A secret in a tool call never reaches the event log or `status --json`,
+// and the log is private (0600 in a 0700 dir).
+func TestHarnessEventsNeverPersistSecrets(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	oldPID, oldAlive := harnessPID, harnessAlive
+	harnessPID = func() int { return 777 }
+	harnessAlive = func(int) bool { return true }
+	t.Cleanup(func() { harnessPID, harnessAlive = oldPID, oldAlive })
+	sid := "77777777-0000-0000-0000-000000000007"
+	hookSessionID = sid
+	t.Cleanup(func() { hookSessionID = "" })
+	mkBusTask(t, db, "secrets", sid)
+
+	secrets := []string{"abc123SECRETbearer", "xoxp-1111-2222-abcdefSECRET", "ghp_ABCDEFGHIJKLMNOPQRSTUVwxyz",
+		"sk-proj-SECRETabcdefghijklmnop", "hunter2SECRET"}
+	cmds := []struct{ in, want string }{
+		{`{"command":"curl -s -H \"Authorization: Bearer abc123SECRETbearer\" https://api.example.com/x"}`, "curl"},
+		{`{"command":"SLACK_TOKEN=xoxp-1111-2222-abcdefSECRET python3 post.py"}`, "python3"},
+		{`{"command":"echo ghp_ABCDEFGHIJKLMNOPQRSTUVwxyz | gh auth login --with-token"}`, "echo · gh auth login"},
+		{`{"command":"export OPENAI_API_KEY=sk-proj-SECRETabcdefghijklmnop && git push origin main"}`, "export · git push origin"},
+		{`{"cmd":["bash","-lc","mysql -phunter2SECRET -e 'select 1'"]}`, "mysql"},
+		{`{"command":"terraform  apply -auto-approve"}`, "terraform apply"},
+		{`{"url":"https://hooks.slack.com/services/T0/B0/xoxbSECRET?token=hunter2SECRET"}`, "hooks.slack.com"},
+		{`{"file_path":"/Users/me/repo/main.go","content":"password=hunter2SECRET"}`, "/Users/me/repo/main.go"},
+	}
+	recordHarnessEvent(evTurnStart, hookPayload{})
+	for i, c := range cmds {
+		if got := toolInputSummary(json.RawMessage(c.in)); got != c.want {
+			t.Errorf("summary(%s) = %q, want %q", c.in, got, c.want)
+		}
+		id := "t" + string(rune('a'+i))
+		recordHarnessEvent(evToolStart, hookPayload{ToolName: "Bash", ToolUseID: id, ToolInput: json.RawMessage(c.in)})
+	}
+	path := harnessEventsPath(sid)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := captureStdout(t, func() {
+		if rc := cmdHarnessStatus([]string{"secrets", "--json"}); rc != 0 {
+			t.Fatalf("rc=%d", rc)
+		}
+	})
+	for _, s := range secrets {
+		if strings.Contains(string(raw), s) {
+			t.Errorf("event log holds secret %q:\n%s", s, raw)
+		}
+		if strings.Contains(out, s) {
+			t.Errorf("status --json prints secret %q:\n%s", s, out)
+		}
+	}
+	if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
+		t.Errorf("log mode %v, want 0600", fi.Mode().Perm())
+	}
+	if fi, _ := os.Stat(filepath.Dir(path)); fi.Mode().Perm() != 0o700 {
+		t.Errorf("events dir mode %v, want 0700", fi.Mode().Perm())
+	}
+}
+
+// A log written before redaction (raw "input", mode 0644) is scrubbed on
+// the first read: the input never surfaces and the file is rewritten 0600.
+func TestHarnessEventsLegacyInputScrubbed(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	oldAlive := harnessAlive
+	harnessAlive = func(int) bool { return true }
+	t.Cleanup(func() { harnessAlive = oldAlive })
+	now := time.Now()
+	sid := "88888888-0000-0000-0000-000000000008"
+	mkBusTask(t, db, "legacy", sid)
+	path := harnessEventsPath(sid)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"ts":"` + now.Add(-time.Minute).UTC().Format(time.RFC3339Nano) + `","kind":"turn-start","pid":4242}` + "\n" +
+		`{"ts":"` + now.Add(-10*time.Second).UTC().Format(time.RFC3339Nano) + `","kind":"tool-start","tool":"Bash","tool_id":"x","input":"curl -H Authorization: Bearer LEGACYSECRET"}` + "\n"
+	if err := os.WriteFile(path, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	other := harnessEventsPath("99999999-0000-0000-0000-000000000009") // never read directly
+	if err := os.WriteFile(other, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := captureStdout(t, func() {
+		if rc := cmdHarnessStatus([]string{"legacy", "--json"}); rc != 0 {
+			t.Fatalf("rc=%d", rc)
+		}
+	})
+	if strings.Contains(out, "LEGACYSECRET") {
+		t.Errorf("status --json surfaced legacy input:\n%s", out)
+	}
+	if !strings.Contains(out, `"open_tool": "Bash"`) {
+		t.Errorf("legacy events lost:\n%s", out)
+	}
+	for _, p := range []string{path, other} {
+		b, _ := os.ReadFile(p)
+		if strings.Contains(string(b), "LEGACYSECRET") || strings.Contains(string(b), `"input"`) {
+			t.Errorf("%s still holds legacy input:\n%s", p, b)
+		}
+		if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s mode %v, want 0600", p, fi.Mode().Perm())
+		}
+	}
+}
+
+// An oversize log is compacted to a snapshot + tail that replays to the
+// same state, and a replay never reads more than the cap.
+func TestHarnessEventsCompaction(t *testing.T) {
+	setupFlowRoot(t)
+	oldMax, oldKeep, oldPID := harnessEventsMaxBytes, harnessEventsKeepTail, harnessPID
+	harnessEventsMaxBytes, harnessEventsKeepTail = 4<<10, 10
+	harnessPID = func() int { return 555 }
+	t.Cleanup(func() { harnessEventsMaxBytes, harnessEventsKeepTail, harnessPID = oldMax, oldKeep, oldPID })
+	sid := "aaaaaaaa-0000-0000-0000-00000000000a"
+	hookSessionID = sid
+	t.Cleanup(func() { hookSessionID = "" })
+
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	step := 0
+	oldNow := harnessNow
+	harnessNow = func() time.Time { step++; return base.Add(time.Duration(step) * time.Second) }
+	t.Cleanup(func() { harnessNow = oldNow })
+
+	rec := func(kind string, p hookPayload, origin string) {
+		recordHarnessEventOrigin(kind, p, origin)
+	}
+	rec(evSessionStart, hookPayload{}, "")
+	rec(evTurnStart, hookPayload{}, "user")
+	// A long-open tool started early must survive compaction.
+	rec(evToolStart, hookPayload{ToolName: "Agent", ToolUseID: "long", ToolInput: json.RawMessage(`{"command":"git push"}`)}, "")
+	for i := 0; i < 200; i++ {
+		id := "t" + strconv.Itoa(i)
+		rec(evToolStart, hookPayload{ToolName: "Bash", ToolUseID: id}, "")
+		rec(evToolEnd, hookPayload{ToolName: "Bash", ToolUseID: id}, "")
+	}
+	path := harnessEventsPath(sid)
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Size() > harnessEventsMaxBytes {
+		t.Fatalf("log not compacted: %d bytes > %d", fi.Size(), harnessEventsMaxBytes)
+	}
+	evs := readHarnessEvents(sid)
+	if len(evs) == 0 || len(evs) > harnessEventsKeepTail+60 {
+		t.Fatalf("replay read %d events", len(evs))
+	}
+	hasSnap := false
+	for _, ev := range evs {
+		hasSnap = hasSnap || ev.Kind == evSnapshot
+	}
+	if !hasSnap {
+		t.Fatalf("no snapshot after compaction")
+	}
+	r := replayHarnessEvents(evs)
+	if !r.inTurn || r.pid != 555 || r.turnOrigin != "user" || r.lastUserTurnAt.IsZero() ||
+		len(r.open) != 1 || r.open[0].id != "long" || r.open[0].input != "git push" || r.last.Kind != evToolEnd {
+		t.Errorf("compacted replay lost state: %+v", r)
+	}
+	if !r.turnStartAt.Equal(base.Add(2 * time.Second)) {
+		t.Errorf("turnStartAt=%v", r.turnStartAt)
+	}
+
+	// A huge log that cannot be compacted (written behind the recorder's
+	// back) is still read from its tail only.
+	var b strings.Builder
+	for i := 0; i < 2000; i++ {
+		j, _ := json.Marshal(harnessEvent{TS: base.Add(time.Duration(i) * time.Second).Format(time.RFC3339Nano), Kind: evStep})
+		b.Write(j)
+		b.WriteByte('\n')
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Dir(path), 0o500); err != nil { // compaction's rewrite fails
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(path), 0o700) })
+	// (root ignores the dir mode and compacts; either way the read is bounded)
+	if evs := readHarnessEvents(sid); len(evs) == 0 || len(evs) >= 2000 {
+		t.Errorf("unbounded read: %d events", len(evs))
 	}
 }

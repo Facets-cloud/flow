@@ -1,11 +1,12 @@
 package app
 
 import (
-	"bufio"
 	"encoding/json"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -51,12 +52,23 @@ type harnessEvent struct {
 	// "wake" (a flow bus notice), "keepup" (a supervisor line) or "auto"
 	// (an auto run). Idle after a user-typed turn waits on that user.
 	Origin string `json:"origin,omitempty"`
-	// Input (tool-start only): the tool's command / path, ≤ 200 chars —
-	// lets a supervisor spare side-effecting calls.
-	Input string `json:"input,omitempty"`
+	// Summary (tool-start only): a redacted, allowlisted gist of the call
+	// (toolInputSummary) — never the raw tool input. It lets a supervisor
+	// spare side-effecting calls. Logs written before this field existed
+	// carried the raw input as "input"; that key is no longer decoded and
+	// is dropped when the log is rewritten (scrubLegacyHarnessEvents).
+	Summary string `json:"summary,omitempty"`
+	// Snap (snapshot only): the replayed state of the events a compaction
+	// folded away (compactHarnessEvents).
+	Snap *eventSnapshot `json:"snap,omitempty"`
 }
 
-// toolInputSummary is a tool call's command or path, ≤ 200 chars.
+// toolInputSummary is a short, safe gist of a tool call: for a shell
+// command the program and up to two subcommand words per pipeline
+// segment ("git push", "terraform apply"); for a file tool its path; for
+// a URL its host. Flags, arguments, quoted strings and anything shaped
+// like a secret are dropped, so a token in a command line never reaches
+// the event log. ≤ 120 chars.
 func toolInputSummary(raw json.RawMessage) string {
 	if len(raw) == 0 {
 		return ""
@@ -65,29 +77,136 @@ func toolInputSummary(raw json.RawMessage) string {
 	if json.Unmarshal(raw, &m) != nil {
 		return ""
 	}
-	for _, k := range []string{"command", "cmd", "file_path", "path", "url", "pattern", "description", "prompt"} {
-		if v, ok := m[k]; ok {
-			s := ""
-			switch x := v.(type) {
-			case string:
-				s = x
-			case []any:
-				for _, e := range x {
-					if es, ok := e.(string); ok {
-						s += es + " "
-					}
+	s := ""
+	for _, k := range []string{"command", "cmd"} {
+		switch x := m[k].(type) {
+		case string:
+			s = commandSummary(x)
+		case []any:
+			var argv []string
+			for _, e := range x {
+				if es, ok := e.(string); ok {
+					argv = append(argv, es)
 				}
 			}
-			s = strings.Join(strings.Fields(s), " ")
-			if len([]rune(s)) > 200 {
-				s = string([]rune(s)[:200])
-			}
-			if s != "" {
-				return s
+			s = argvSummary(argv)
+		}
+		if s != "" {
+			break
+		}
+	}
+	if s == "" {
+		for _, k := range []string{"file_path", "notebook_path", "path"} {
+			if v, ok := m[k].(string); ok && v != "" {
+				s = strings.Join(strings.Fields(v), " ")
+				break
 			}
 		}
 	}
-	return ""
+	if s == "" {
+		if v, ok := m["url"].(string); ok {
+			if u, err := url.Parse(v); err == nil {
+				s = u.Hostname()
+			}
+		}
+	}
+	s = scrubSecrets(s)
+	if r := []rune(s); len(r) > 120 {
+		s = string(r[:120])
+	}
+	return s
+}
+
+var (
+	// shellSeparators splits a command line into pipeline / list segments.
+	shellSeparators = regexp.MustCompile(`\s*(?:&&|\|\||;|\||\n)\s*`)
+	// programWord is an allowlisted program name (basename).
+	programWord = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$`)
+	// subcommandWord is an allowlisted subcommand ("push", "auth", "apply").
+	subcommandWord = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}$`)
+	// secretPatterns are token shapes scrubbed from whatever survives the
+	// allowlist (file paths, mostly) as a second line of defence.
+	secretPatterns = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)bearer\s+\S+`),
+		regexp.MustCompile(`(?i)(authorization|token|passw(or)?d|secret|api[_-]?key)\s*[=:]\s*\S+`),
+		regexp.MustCompile(`xox[abposr]-[A-Za-z0-9-]+`),
+		regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{8,}`),
+		regexp.MustCompile(`github_pat_[A-Za-z0-9_]+`),
+		regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{8,}`),
+		regexp.MustCompile(`\bA[KS]IA[0-9A-Z]{16}\b`),
+		regexp.MustCompile(`eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9._-]+`),
+		regexp.MustCompile(`[A-Za-z0-9+_=-]{32,}`),
+	}
+)
+
+// scrubSecrets replaces anything token-shaped in s with [redacted].
+func scrubSecrets(s string) string {
+	for _, re := range secretPatterns {
+		s = re.ReplaceAllString(s, "[redacted]")
+	}
+	return s
+}
+
+func looksSecret(w string) bool { return scrubSecrets(w) != w }
+
+// commandSummary summarizes a shell command line segment by segment.
+func commandSummary(cmd string) string {
+	var parts []string
+	for _, seg := range shellSeparators.Split(cmd, -1) {
+		var words []string
+		for _, w := range strings.Fields(seg) {
+			words = append(words, strings.Trim(w, `"'()`+"`"))
+		}
+		if p := argvSummary(words); p != "" {
+			parts = append(parts, p)
+		}
+		if len(parts) == 4 {
+			break
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+// argvSummary is the program (basename) plus up to two leading
+// subcommand words of argv; env assignments and wrappers are skipped and
+// `sh -c "<script>"` recurses into the script.
+func argvSummary(argv []string) string {
+	i := 0
+	for i < len(argv) {
+		w := argv[i]
+		if strings.Contains(w, "=") && !strings.HasPrefix(w, "-") {
+			i++ // FOO=bar prefix
+			continue
+		}
+		switch w {
+		case "sudo", "env", "time", "nohup", "exec", "command", "":
+			i++
+			continue
+		}
+		break
+	}
+	if i >= len(argv) {
+		return ""
+	}
+	prog := filepath.Base(argv[i])
+	if !programWord.MatchString(prog) || looksSecret(prog) {
+		return ""
+	}
+	rest := argv[i+1:]
+	switch prog {
+	case "sh", "bash", "zsh", "dash":
+		if len(rest) >= 2 && strings.HasPrefix(rest[0], "-") && strings.Contains(rest[0], "c") {
+			return commandSummary(strings.Join(rest[1:], " "))
+		}
+	}
+	out := []string{prog}
+	for _, w := range rest {
+		if len(out) == 3 || !subcommandWord.MatchString(w) || looksSecret(w) {
+			break
+		}
+		out = append(out, w)
+	}
+	return strings.Join(out, " ")
 }
 
 // harnessEventsOff disables recording (tests of unrelated hooks, or a user
@@ -149,24 +268,12 @@ func recordHarnessEventOrigin(kind string, p hookPayload, origin string) {
 	ev := harnessEvent{TS: harnessNow().UTC().Format(time.RFC3339Nano), Kind: kind,
 		Harness: hookHarnessName(p), Tool: p.ToolName, ToolID: p.ToolUseID, Origin: origin}
 	if kind == evToolStart {
-		ev.Input = toolInputSummary(p.ToolInput)
+		ev.Summary = toolInputSummary(p.ToolInput)
 	}
 	if kind == evSessionStart || kind == evTurnStart {
 		ev.PID = harnessPID()
 	}
-	b, err := json.Marshal(ev)
-	if err != nil {
-		return
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	_, _ = f.Write(append(b, '\n'))
+	appendHarnessEvent(path, ev)
 }
 
 // hookHarnessName names the harness that ran the hook when the payload
@@ -204,27 +311,4 @@ func findHarnessAncestor() int {
 		return pid
 	}
 	return 0
-}
-
-// readHarnessEvents loads session sid's event log (nil when none).
-func readHarnessEvents(sid string) []harnessEvent {
-	path := harnessEventsPath(sid)
-	if path == "" {
-		return nil
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil
-	}
-	defer f.Close()
-	var out []harnessEvent
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 1024*1024)
-	for sc.Scan() {
-		var ev harnessEvent
-		if json.Unmarshal(sc.Bytes(), &ev) == nil && ev.Kind != "" {
-			out = append(out, ev)
-		}
-	}
-	return out
 }

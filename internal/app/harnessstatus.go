@@ -120,7 +120,9 @@ type taskHarnessState struct {
 	TurnOrigin        string `json:"turn_origin,omitempty"`
 	LastUserTurnAt    string `json:"last_user_turn_at,omitempty"`
 	ToolStartedAt     string `json:"tool_started_at,omitempty"`
-	ToolInput         string `json:"tool_input,omitempty"`
+	// ToolInput is the open tool's redacted summary (toolInputSummary:
+	// program + subcommand, a path or a host) — never its raw input.
+	ToolInput string `json:"tool_input,omitempty"`
 }
 
 // harnessTransition is one line of transitions.jsonl.
@@ -154,6 +156,12 @@ type replay struct {
 func replayHarnessEvents(evs []harnessEvent) replay {
 	var r replay
 	for _, ev := range evs {
+		if ev.Kind == evSnapshot {
+			if ev.Snap != nil {
+				r = replayFromSnapshot(ev.Snap)
+			}
+			continue
+		}
 		at, err := time.Parse(time.RFC3339Nano, ev.TS)
 		if err != nil {
 			continue
@@ -175,7 +183,7 @@ func replayHarnessEvents(evs []harnessEvent) replay {
 			}
 		case evToolStart:
 			r.inTurn, r.everTurn = true, true
-			r.open = append(r.open, openTool{ev.ToolID, ev.Tool, ev.Input, at})
+			r.open = append(r.open, openTool{ev.ToolID, ev.Tool, ev.Summary, at})
 		case evToolEnd:
 			r.inTurn, r.everTurn = true, true
 			r.open = closeTool(r.open, ev)
