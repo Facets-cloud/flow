@@ -44,6 +44,52 @@ func isDriverSlug(slug string) bool {
 	return isDriverTask(db, slug)
 }
 
+// isDriverSession reports whether the task has an explicit driver brief or
+// owns child tasks. The reserved driver tag remains a supported signal for
+// tasks created before driver roles moved into briefs.
+func isDriverSession(t *flowdb.Task) bool {
+	if t == nil {
+		return false
+	}
+	path, err := flowDBPath()
+	if err != nil {
+		return false
+	}
+	db, err := flowdb.OpenDB(path)
+	if err != nil {
+		return false
+	}
+	defer db.Close()
+	if isDriverTask(db, t.Slug) || hasDriverBriefRole(t.Slug) {
+		return true
+	}
+	kids, err := flowdb.ChildTasks(db, t.Slug)
+	return err == nil && len(kids) > 0
+}
+
+func hasDriverBriefRole(slug string) bool {
+	root, err := flowRoot()
+	if err != nil {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(root, "tasks", slug, "brief.md"))
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(strings.ToLower(line), "role:") {
+			continue
+		}
+		role := strings.TrimSpace(line[len("role:"):])
+		fields := strings.Fields(role)
+		return len(fields) > 0 && strings.EqualFold(strings.Trim(fields[0], "*,`"), "driver")
+	}
+	return false
+}
+
+const driverPromptReminder = "You are the DRIVER for %s. Stay available for user input; delegate work to auto children unless it is very trivial (a quick read/lookup)."
+
 // driverRoleBlock is the context a DRIVER task's session gets, at
 // SessionStart, from `flow do --here`, and when the bound task is tagged
 // driver mid-session. Full recipe: skill references/delegation.md.

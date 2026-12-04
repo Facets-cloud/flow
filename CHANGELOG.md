@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- **Driver prompt reminder.** Each user prompt in a driver task gets a short
+  reminder to stay available and delegate work to auto children. A task is
+  recognized by its `Role: driver` brief line or recorded child tasks.
+
 ## [0.1.4] — 2026-12-04
 
 ### Added
