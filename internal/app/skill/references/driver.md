@@ -48,6 +48,10 @@ and you have verified it, not when the work has been handed off.
   ask through it with `flow message`, never AskUserQuestion.
 - **Needs from you:** end any turn that needs the user with a numbered
   "Needs from you:" list answerable as "1 yes, 2 later".
+- **Currently running:** end every turn with a "Currently running:" list of
+  your flow autos (the auto children you spawned and their state, e.g.
+  `skoop-rr-308 · codex · running 7m`), or `none`. It sits next to
+  "Needs from you:" so the user always sees what is still in flight.
 - **Intake turn:** while flow prints `INTAKE TURN`, restate the goal,
   propose Done when + "Needs from you:", then end the turn; build nothing.
   Only an explicit yes to the proposed Done when ends intake; anything
