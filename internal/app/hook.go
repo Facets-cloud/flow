@@ -484,6 +484,9 @@ func cmdHookUserPromptSubmit(args []string) int {
 			"offer to close it out. Else proceed silently.",
 		t.Name, t.Slug, role,
 	)
+	if isDriverSession(t) {
+		pageCtx += "\n" + fmt.Sprintf(driverPromptReminder, t.Slug)
+	}
 	return emitHookContext("UserPromptSubmit", restart+anchor+pageCtx)
 }
 
