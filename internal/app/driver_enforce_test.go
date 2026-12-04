@@ -102,10 +102,17 @@ func TestDriverPromptShowsAutoChildren(t *testing.T) {
 	if _, err := db.Exec(`UPDATE tasks SET parent_slug='driver-parent', harness='codex', auto_run_status='running', auto_run_pid=?, auto_run_started=? WHERE slug='live-child'`, os.Getpid(), started); err != nil {
 		t.Fatal(err)
 	}
+	seedTask(t, "completed-child")
+	if _, err := db.Exec(`UPDATE tasks SET parent_slug='driver-parent', harness='claude', auto_run_status='completed', auto_run_started=? WHERE slug='completed-child'`, started); err != nil {
+		t.Fatal(err)
+	}
 	ctx := hookRun(t, upsPayload("sid-parent", "status"), cmdHookUserPromptSubmit)
 	for _, want := range []string{"Currently running:", "live-child", "codex", "running"} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("driver prompt context missing %q, got:\n%s", want, ctx)
 		}
+	}
+	if strings.Contains(ctx, "completed-child") {
+		t.Errorf("completed children should not stay in the running-status line:\n%s", ctx)
 	}
 }

@@ -225,6 +225,9 @@ func driverAutoChildrenContext(db *sql.DB, parent string) string {
 		}
 		reconcileAutoRun(db, child)
 		state := child.AutoRunStatus.String
+		if state == "completed" {
+			continue
+		}
 		h := "claude"
 		if child.Harness.Valid && child.Harness.String != "" {
 			h = child.Harness.String
