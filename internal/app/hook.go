@@ -58,10 +58,9 @@ func dispatchHook(sub string, rest []string) int {
 	case "pre-tool-use":
 		return cmdHookPreToolUse(rest)
 	case "post-tool-use":
-		// Retired: per-tool-call delivery was removed in favor of the
-		// `flow inbox pop --wait` listener discipline. Kept as a silent
-		// no-op so stale settings.json / hooks.json entries never error.
-		return 0
+		// Records tool-end for the harness event log only (per-tool-call
+		// bus delivery stays retired in favor of the listener discipline).
+		return cmdHookPostToolUse(rest)
 	case "stop":
 		return cmdHookStop(rest)
 	default:
@@ -85,13 +84,15 @@ var (
 // hookPayload is the subset of the JSON that Claude Code and Codex write to
 // a hook's stdin that flow reads.
 type hookPayload struct {
-	SessionID      string `json:"session_id"`
-	Source         string `json:"source"`
-	StopHookActive bool   `json:"stop_hook_active"`
-	Prompt         string `json:"prompt"`
-	HookEventName  string `json:"hook_event_name"`
-	PromptID       string `json:"prompt_id"`
-	ToolUseID      string `json:"tool_use_id"`
+	SessionID      string          `json:"session_id"`
+	Source         string          `json:"source"`
+	StopHookActive bool            `json:"stop_hook_active"`
+	Prompt         string          `json:"prompt"`
+	HookEventName  string          `json:"hook_event_name"`
+	PromptID       string          `json:"prompt_id"`
+	ToolUseID      string          `json:"tool_use_id"`
+	ToolName       string          `json:"tool_name"`
+	ToolInput      json.RawMessage `json:"tool_input"`
 }
 
 // hookRawPayload is the hook's raw stdin bytes (nil outside a hook). The
@@ -158,6 +159,9 @@ func cmdHookSessionStart(args []string) int {
 	maybeAutoStripLegacy(hookSrc, currentSessionID())
 	if loses {
 		return 0
+	}
+	if payload.Source != "compact" { // compaction can run mid-turn: not a new session
+		recordHarnessEvent(evSessionStart, payload)
 	}
 	if hookIsAntigravity() {
 		agyRecordProcess(currentSessionID())
@@ -457,6 +461,7 @@ func cmdHookUserPromptSubmit(args []string) int {
 		}
 	}
 	t := lookupBoundTask()
+	recordHarnessEventOrigin(evTurnStart, p, turnOrigin(p.Prompt, isAutoRunSession(t)))
 	if t != nil && !isAutoRunSession(t) {
 		markSessionState(t.Slug, flowdb.SessionBusy)
 	}
@@ -506,6 +511,15 @@ func cmdHookPreToolUse(args []string) int {
 	if hookLoses("pre-tool-use", *src, p) {
 		return 0
 	}
+	switch {
+	case !hookIsAntigravity():
+		recordHarnessEvent(evToolStart, p)
+	case agyPayload.InvocationNum == nil || *agyPayload.InvocationNum > 0:
+		// agy runs this on PreInvocation: a later model call means the
+		// previous step ended (invocation 0 is the turn start, recorded by
+		// the prompt handler).
+		recordHarnessEvent(evStep, p)
+	}
 	ctx := busPreToolUseContext() + upgradeNoticeContext(nil)
 	if ctx == "" {
 		return 0
@@ -522,4 +536,20 @@ func markSessionState(slug, state string) {
 	}
 	defer db.Close()
 	_ = flowdb.SetSessionState(db, slug, state, time.Now())
+}
+
+// cmdHookPostToolUse implements `flow hook post-tool-use`: it records the
+// tool-end harness event and says nothing to the harness.
+func cmdHookPostToolUse(args []string) int {
+	fs := flagSet("hook post-tool-use")
+	src := hookSrcFlag(fs)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	p, ok := readHookPayload()
+	if !ok || hookLoses("post-tool-use", *src, p) {
+		return 0
+	}
+	recordHarnessEvent(evToolEnd, p)
+	return 0
 }

@@ -150,6 +150,12 @@ func afterBusInsert(db *sql.DB, m *flowdb.BusMessage) {
 	if m.ToTaskSlug == "" {
 		return // human mail never wakes a session
 	}
+	if m.Kind == "broadcast" || m.FYI {
+		// FYIs remain unread for the next genuine wake; they must not start a
+		// turn on their own.
+		wakeResults[m.ID] = wakeResult{Slug: m.ToTaskSlug, Reason: "FYI stored for the next session activity"}
+		return
+	}
 	wakeResults[m.ID] = wakeTask(db, m.ToTaskSlug)
 }
 
@@ -463,4 +469,67 @@ func rewakeWait(timeout time.Duration, src string) int {
 		time.Sleep(rewakePoll)
 	}
 	return 0
+}
+
+// doBackgroundResume resumes slug's session as a background agent with
+// inject as its first input (`flow do <slug> --bg --with <inject>`).
+// Tests replace it.
+var doBackgroundResume = func(slug, inject string) int {
+	return cmdDo([]string{slug, "--bg", "--with", inject})
+}
+
+// wakeResume is `flow message --wake`: when the recipient task's session
+// is not running (STATE Down, see harnessstatus.go), resume it in the
+// background so it reads its mail. A live session is left to the normal
+// wake path; a task that is not in progress is never resumed.
+func wakeResume(db *sql.DB, slug string) string {
+	t, err := flowdb.GetTask(db, slug)
+	if err != nil || t == nil {
+		return "wake: no such task"
+	}
+	if t.Status != "in-progress" || t.ArchivedAt.Valid {
+		return "wake: not resumed (task " + t.Status + ")"
+	}
+	// One resume per task: concurrent wakes all see Down until the resumed
+	// session's first hook records a pid, so the first to claim resumes and
+	// the rest stand down while the claim is fresh.
+	claim, msg := claimWakeResume(db, t)
+	if claim == "" {
+		return msg
+	}
+	n, _ := flowdb.PendingCountForTask(db, slug)
+	if rc := doBackgroundResume(slug, wakeNotice(n)); rc != 0 {
+		_ = os.Remove(claim) // let the next wake retry
+		return fmt.Sprintf("wake: resume failed (flow do %s --bg exited %d)", slug, rc)
+	}
+	return "wake: resumed " + slug + " in the background to read its mail"
+}
+
+// wakeResumeClaimTTL is how long a --wake resume claim holds off other
+// resumes of the same task (long enough for the resumed session's first
+// hook to record a live pid; a stale claim from a crashed waker expires).
+var wakeResumeClaimTTL = 2 * time.Minute
+
+// claimWakeResume decides, under a flock, whether this caller resumes t:
+// the session must be Down and no other wake may hold a fresh claim
+// ($FLOW_ROOT/harness/wake-claims/<slug>). It returns the claim path, or
+// "" and the reason not to resume.
+func claimWakeResume(db *sql.DB, t *flowdb.Task) (string, string) {
+	dir := filepath.Join(harnessStateDir(), "wake-claims")
+	unlock := flockPath(filepath.Join(dir, ".lock"))
+	defer unlock()
+	claim := filepath.Join(dir, t.Slug)
+	if fi, err := os.Stat(claim); err == nil && time.Since(fi.ModTime()) < wakeResumeClaimTTL {
+		return "", "wake: not resumed (another wake is already resuming " + t.Slug + ")"
+	}
+	st := evalTaskHarnessState(db, t, time.Now())
+	if st.State != StateDown {
+		return "", "wake: not resumed (session is " + st.State + "; the normal wake path delivers)"
+	}
+	if err := os.WriteFile(claim, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600); err != nil {
+		return "", "wake: not resumed (claim: " + err.Error() + ")"
+	}
+	now := time.Now()
+	_ = os.Chtimes(claim, now, now)
+	return claim, ""
 }

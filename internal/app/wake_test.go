@@ -241,8 +241,9 @@ func TestWakeIgnoresHumanMail(t *testing.T) {
 	}
 }
 
-// A watched broadcast wakes each idle watcher once and reports it.
-func TestWakeBroadcastWatchers(t *testing.T) {
+// A broadcast is delivered on the next real turn, but does not start an idle
+// watcher session by itself.
+func TestWakeBroadcastDoesNotWakeWatcher(t *testing.T) {
 	db := wakeSetup(t)
 	mkBusTask(t, db, "src", "sid-src")
 	f := &fakeWaker{live: true}
@@ -255,8 +256,15 @@ func TestWakeBroadcastWatchers(t *testing.T) {
 			t.Fatalf("broadcast rc=%d", rc)
 		}
 	})
+	if len(f.pushes) != 0 || !strings.Contains(out, "stored: FYI stored") {
+		t.Fatalf("broadcast woke idle watcher: pushes=%d out=%q", len(f.pushes), out)
+	}
+	if got, _ := flowdb.ClaimUnsurfaced(db, "w"); len(got) != 1 || got[0].Kind != "broadcast" {
+		t.Fatalf("broadcast not retained for next turn: %#v", got)
+	}
+	out = sendTo(t, "w", "please act on this")
 	if len(f.pushes) != 1 || !strings.Contains(out, "woke w") {
-		t.Fatalf("pushes=%d out=%q", len(f.pushes), out)
+		t.Fatalf("a genuine ask after FYI should wake once: pushes=%d out=%q", len(f.pushes), out)
 	}
 }
 
@@ -789,5 +797,38 @@ func TestWaiterNudgeRecordsHookSide(t *testing.T) {
 				t.Errorf("Stop blocked after the waiter nudge: %s", out)
 			}
 		})
+	}
+}
+
+// A Stop hook that blocks (continues the turn to deliver mail) records no
+// turn-end; one that lets the session stop does.
+func TestStopHookTurnEndOnlyWhenStopping(t *testing.T) {
+	db := wakeSetup(t)
+	f := &fakeWaker{live: true}
+	stubWaker(t, f)
+	kinds := func() []string {
+		var out []string
+		for _, ev := range readHarnessEvents("sid-w") {
+			out = append(out, ev.Kind)
+		}
+		return out
+	}
+	_ = flowdb.SetSessionState(db, "w", flowdb.SessionBusy, time.Now())
+	sendTo(t, "w", "late news")
+	out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`)
+	if !strings.Contains(out, `"decision":"block"`) {
+		t.Fatalf("stop did not block for unsurfaced mail: %q", out)
+	}
+	for _, k := range kinds() {
+		if k == evTurnEnd {
+			t.Fatalf("blocked stop recorded turn-end: %v", kinds())
+		}
+	}
+	out = stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":true}`)
+	if strings.Contains(out, `"decision":"block"`) {
+		t.Fatalf("second stop blocked again: %q", out)
+	}
+	if ks := kinds(); len(ks) == 0 || ks[len(ks)-1] != evTurnEnd {
+		t.Fatalf("stop that let the session end recorded %v, want trailing turn-end", ks)
 	}
 }

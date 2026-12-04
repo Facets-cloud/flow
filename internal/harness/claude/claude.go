@@ -53,7 +53,10 @@ const (
 
 	// toolMatcher is the Pre/PostToolUse matcher: the tools after which a
 	// just-arrived message should surface.
-	toolMatcher = "Bash|Edit|Write|Read|Glob|Grep|Agent|WebFetch|WebSearch"
+	// Every tool: the harness event log (app/harnessevents.go) must see
+	// each tool's start and end, MCP and question tools included, or a
+	// long call reads as a stalled model step.
+	toolMatcher = "*"
 )
 
 // New returns a fresh claude harness. The struct is stateless; we
