@@ -62,9 +62,16 @@ var (
 	harnessToolLimits = map[string]time.Duration{"Agent": 30 * time.Minute, "Task": 30 * time.Minute}
 )
 
-// applyHarnessLimitEnv reads FLOW_HARNESS_LIMITS="model=5m,tool=10m,mail=2m"
-// (any subset) — for trials and tuning.
-func applyHarnessLimitEnv() {
+// harnessLimits are the Stuck thresholds in force for one evaluation.
+type harnessLimits struct{ model, tool, mail time.Duration }
+
+// currentHarnessLimits is the defaults overridden by
+// FLOW_HARNESS_LIMITS="model=5m,tool=10m,mail=2m" (any subset; for trials
+// and tuning). evalTaskHarnessState reads it on every call, so `flow
+// status`, `flow list tasks`, `flow show task` and the wake path always
+// agree.
+func currentHarnessLimits() harnessLimits {
+	l := harnessLimits{model: harnessModelLimit, tool: harnessToolLimit, mail: harnessMailLimit}
 	for _, kv := range strings.Split(os.Getenv("FLOW_HARNESS_LIMITS"), ",") {
 		k, v, ok := strings.Cut(strings.TrimSpace(kv), "=")
 		d, err := time.ParseDuration(v)
@@ -73,13 +80,14 @@ func applyHarnessLimitEnv() {
 		}
 		switch k {
 		case "model":
-			harnessModelLimit = d
+			l.model = d
 		case "tool":
-			harnessToolLimit = d
+			l.tool = d
 		case "mail":
-			harnessMailLimit = d
+			l.mail = d
 		}
 	}
+	return l
 }
 
 // harnessAlive reports whether pid is a live process (tests pin it).
@@ -206,11 +214,11 @@ func closeTool(open []openTool, ev harnessEvent) []openTool {
 	return open
 }
 
-func toolLimit(name string) time.Duration {
+func (l harnessLimits) toolLimit(name string) time.Duration {
 	if d, ok := harnessToolLimits[name]; ok {
 		return d
 	}
-	return harnessToolLimit
+	return l.tool
 }
 
 func ago(now, t time.Time) string {
@@ -332,28 +340,29 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		}
 	}
 	quiet := now.Sub(r.lastAt)
+	lim := currentHarnessLimits()
 	if r.inTurn {
 		if len(r.open) > 0 {
 			o := r.open[len(r.open)-1]
 			if harnessQuestionTools[o.name] {
 				return set(StateWaiting, "question open: "+o.name+doneNote, o.at)
 			}
-			if quiet >= toolLimit(o.name) {
+			if quiet >= lim.toolLimit(o.name) {
 				return set(StateStuck, fmt.Sprintf("tool %s open %s, no hook event since%s", o.name, ago(now, o.at), doneNote), o.at)
 			}
 			return set(StateWorking, fmt.Sprintf("tool %s %s%s", o.name, ago(now, o.at), doneNote)+mailNote(s, now), o.at)
 		}
-		limit := harnessModelLimit
+		limit := lim.model
 		what := "model step"
 		if r.last.Kind == evStep { // agy: model and tool time are not separable
-			limit, what = harnessToolLimit, "step"
+			limit, what = lim.tool, "step"
 		}
 		if quiet >= limit {
 			return set(StateStuck, fmt.Sprintf("%s %s, no hook event since %s%s", what, ago(now, r.lastAt), r.last.Kind, doneNote), r.lastAt)
 		}
 		return set(StateWorking, fmt.Sprintf("%s %s%s", what, ago(now, r.lastAt), doneNote)+mailNote(s, now), r.lastAt)
 	}
-	if s.MailUnread > 0 && now.Sub(parseTS(s.MailOldest)) >= harnessMailLimit {
+	if s.MailUnread > 0 && now.Sub(parseTS(s.MailOldest)) >= lim.mail {
 		return set(StateStuck, fmt.Sprintf("%d msg(s) unread %s while idle (not consumed)", s.MailUnread, ago(now, parseTS(s.MailOldest))), parseTS(s.MailOldest))
 	}
 	var waits []string
@@ -508,7 +517,6 @@ func cmdHarnessStatus(args []string) int {
 		return 2
 	}
 	refs = append(refs, fs.Args()...)
-	applyHarnessLimitEnv()
 	db, err := openBusDB()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)

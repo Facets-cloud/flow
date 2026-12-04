@@ -506,3 +506,26 @@ func TestListTasksTSVStateDetail(t *testing.T) {
 		t.Errorf("state=%q detail=%q", row[col["state"]], row[col["state_detail"]])
 	}
 }
+
+// FLOW_HARNESS_LIMITS applies to every surface: status, list and show agree.
+func TestHarnessLimitsEnvSharedByStatusListShow(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	oldAlive := harnessAlive
+	harnessAlive = func(int) bool { return true }
+	t.Cleanup(func() { harnessAlive = oldAlive })
+	t.Setenv("FLOW_HARNESS_LIMITS", "model=10s")
+	now := time.Now()
+	sid := "cccccccc-0000-0000-0000-00000000000c"
+	mkBusTask(t, db, "limits", sid)
+	writeEvents(t, sid, now, evAt(now, 30*time.Second, evTurnStart)) // past 10s, well within the 5m default
+	status := captureStdout(t, func() { _ = cmdHarnessStatus([]string{"limits", "--json"}) })
+	list := captureStdout(t, func() { _ = cmdList([]string{"tasks", "--format", "json"}) })
+	show := captureStdout(t, func() { _ = cmdShow([]string{"task", "limits"}) })
+	for name, out := range map[string]string{"status": status, "list": list, "show": show} {
+		if !strings.Contains(out, StateStuck) {
+			t.Errorf("%s ignores FLOW_HARNESS_LIMITS (want %s):\n%s", name, StateStuck, out)
+		}
+	}
+}
