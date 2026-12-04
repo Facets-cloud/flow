@@ -615,3 +615,52 @@ func TestHarnessStatusRecordSerialized(t *testing.T) {
 		t.Fatalf("want 1 transition from 8 concurrent records, got %d:\n%s", n, b)
 	}
 }
+
+// Concurrent --wake calls on a Down session resume it once; a stale claim
+// (a waker that died) expires and a failed resume releases its claim.
+func TestWakeResumeClaimsOncePerTask(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	oldAlive, oldFind, oldResume, oldTTL := harnessAlive, harnessFindPID, doBackgroundResume, wakeResumeClaimTTL
+	harnessAlive = func(int) bool { return false }
+	harnessFindPID = func(string) int { return 0 }
+	var mu sync.Mutex
+	resumed, rc := 0, 0
+	doBackgroundResume = func(slug, inject string) int {
+		time.Sleep(20 * time.Millisecond)
+		mu.Lock()
+		defer mu.Unlock()
+		resumed++
+		return rc
+	}
+	t.Cleanup(func() {
+		harnessAlive, harnessFindPID, doBackgroundResume, wakeResumeClaimTTL = oldAlive, oldFind, oldResume, oldTTL
+	})
+	now := time.Now()
+	sid := "ffffffff-0000-0000-0000-00000000000f"
+	mkBusTask(t, db, "wake-race", sid)
+	writeEvents(t, sid, now, evAt(now, time.Hour, evTurnEnd))
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); _ = wakeResume(db, "wake-race") }()
+	}
+	wg.Wait()
+	if resumed != 1 {
+		t.Fatalf("8 concurrent wakes resumed %d times, want 1", resumed)
+	}
+	if msg := wakeResume(db, "wake-race"); !strings.Contains(msg, "already resuming") || resumed != 1 {
+		t.Fatalf("fresh claim not honoured: %q (resumed=%d)", msg, resumed)
+	}
+	wakeResumeClaimTTL = 0 // the claim is now stale
+	rc = 1
+	if msg := wakeResume(db, "wake-race"); !strings.Contains(msg, "resume failed") || resumed != 2 {
+		t.Fatalf("stale claim blocked a resume: %q (resumed=%d)", msg, resumed)
+	}
+	wakeResumeClaimTTL, rc = time.Hour, 0
+	if msg := wakeResume(db, "wake-race"); !strings.Contains(msg, "resumed wake-race") || resumed != 3 {
+		t.Fatalf("a failed resume kept its claim: %q (resumed=%d)", msg, resumed)
+	}
+}
