@@ -186,29 +186,27 @@ func driverRulesBody() string {
 	return body
 }
 
-// driverPromptContext is the per-prompt format enforcement and compact
-// child status line. Hook failures degrade to no extra context.
-func driverPromptContext(t *flowdb.Task) string {
-	if t == nil || os.Getenv(autoRunEnvVar) != "" || isAutoRunSession(t) {
-		return ""
+// driverPromptLine is the ONE per-prompt line a driver session gets: the
+// stay-available reminder, then (while the last 1–3 replies missed the
+// handoff headings) the format reminder, then its live auto children.
+// Callers gate it on isDriverSession; hook failures drop only the extras.
+func driverPromptLine(t *flowdb.Task) string {
+	line := fmt.Sprintf(driverPromptReminder, t.Slug)
+	if os.Getenv(autoRunEnvVar) != "" || isAutoRunSession(t) {
+		return line
+	}
+	if count := driverFormatMisses(currentSessionID()); count > 0 && count <= 3 {
+		line += " End every reply with both headings `Needs from you:` and `Currently running:` (use `none` when empty)."
 	}
 	db, err := openBusDB()
 	if err != nil {
-		return ""
+		return line
 	}
 	defer db.Close()
-	if !isDriverTask(db, t.Slug) {
-		return ""
-	}
-	var b strings.Builder
-	if count := driverFormatMisses(currentSessionID()); count > 0 && count <= 3 {
-		b.WriteString("\n\nflow driver reply format: end every reply with both headings `Needs from you:` and `Currently running:`; use `none` when empty.")
-	}
 	if children := driverAutoChildrenContext(db, t.Slug); children != "" {
-		b.WriteString("\n\n")
-		b.WriteString(children)
+		line += " " + children + "."
 	}
-	return b.String()
+	return line
 }
 
 func driverAutoChildrenContext(db *sql.DB, parent string) string {

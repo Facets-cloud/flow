@@ -479,7 +479,6 @@ func cmdHookUserPromptSubmit(args []string) int {
 	role := ""
 	if isDriverSlug(t.Slug) {
 		role = " [driver]"
-		pageCtx += driverPromptContext(t)
 	}
 	anchor := fmt.Sprintf(
 		"flow session → task %q (%s)%s. Per §4.11/§4.7: if this prompt is "+
@@ -488,7 +487,7 @@ func cmdHookUserPromptSubmit(args []string) int {
 		t.Name, t.Slug, role,
 	)
 	if isDriverSession(t) {
-		pageCtx += "\n" + fmt.Sprintf(driverPromptReminder, t.Slug)
+		pageCtx += "\n" + driverPromptLine(t)
 	}
 	return emitHookContext("UserPromptSubmit", restart+anchor+pageCtx)
 }

@@ -459,7 +459,7 @@ func cmdHookStop(args []string) int {
 	// The driver format check is inform-only: remember the last reply's
 	// compliance for the next UserPromptSubmit, without changing Stop's
 	// existing wake or broadcast behavior.
-	if os.Getenv(autoRunEnvVar) == "" && !isAutoRunSession(t) && isDriverTask(db, slug) {
+	if os.Getenv(autoRunEnvVar) == "" && !isAutoRunSession(t) && isDriverSession(t) {
 		lastReply := p.LastAssistantMessage
 		if lastReply == "" && p.TranscriptPath != "" {
 			lastReply = lastAssistantTranscriptMessage(p.TranscriptPath)

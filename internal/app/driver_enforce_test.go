@@ -49,6 +49,22 @@ func TestDriverRulesInjectedForTaggedSessionStartAndDoHere(t *testing.T) {
 	}
 }
 
+// driverLine returns the one prompt-context line that addresses the driver;
+// it fails when the driver is addressed more than once (duplicate reminders).
+func driverLine(t *testing.T, ctx, slug string) string {
+	t.Helper()
+	marker := "You are the DRIVER for " + slug + "."
+	if n := strings.Count(ctx, marker); n != 1 {
+		t.Fatalf("want exactly one driver line, got %d:\n%s", n, ctx)
+	}
+	for _, line := range strings.Split(ctx, "\n") {
+		if strings.Contains(line, marker) {
+			return line
+		}
+	}
+	return ""
+}
+
 func TestDriverFormatReminderEscalatesResetsAndReadsTranscript(t *testing.T) {
 	setupFlowRoot(t)
 	t.Setenv("FLOW_AUTO_RUN", "")
@@ -73,7 +89,7 @@ func TestDriverFormatReminderEscalatesResetsAndReadsTranscript(t *testing.T) {
 		payload, _ := json.Marshal(map[string]string{"session_id": "sid-format", "transcript_path": transcript})
 		stop(string(payload))
 		ctx := hookRun(t, upsPayload("sid-format", "continue"), cmdHookUserPromptSubmit)
-		if i <= 3 && !strings.Contains(ctx, "Needs from you:") {
+		if i <= 3 && !strings.Contains(driverLine(t, ctx, "format-driver"), "Needs from you:") {
 			t.Fatalf("miss %d should remind on next prompt, got:\n%s", i, ctx)
 		}
 		if i > 3 && strings.Contains(ctx, "end every reply") {
@@ -107,8 +123,12 @@ func TestDriverPromptShowsAutoChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := hookRun(t, upsPayload("sid-parent", "status"), cmdHookUserPromptSubmit)
-	for _, want := range []string{"Currently running:", "live-child", "codex", "running"} {
-		if !strings.Contains(ctx, want) {
+	line := driverLine(t, ctx, "driver-parent")
+	if strings.Count(ctx, "Currently running:") != 1 {
+		t.Errorf("children must be listed once, on the driver line:\n%s", ctx)
+	}
+	for _, want := range []string{"Stay available", "Currently running:", "live-child", "codex", "running"} {
+		if !strings.Contains(line, want) {
 			t.Errorf("driver prompt context missing %q, got:\n%s", want, ctx)
 		}
 	}
