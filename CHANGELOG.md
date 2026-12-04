@@ -7,6 +7,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- **A space in `work_dir` broke the transcript lookup.** `EncodeCwd` now also
+  encodes a space as `-`, the way Claude Code names the project directory, so
+  a `work_dir` under `~/Library/Application Support/Claude/...` (every Claude
+  desktop-app scratch workspace) no longer makes `flow do --here` refuse to
+  bind with "transcript not found" (#223).
+
 ## [0.1.6] — 2026-12-05
 
 ### Fixed
@@ -28,6 +36,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   session. Claude registry entries are checked against their `procStart`.
 
 ## [0.1.5] — 2026-12-04
+
 
 ### Added
 
