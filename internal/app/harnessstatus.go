@@ -117,9 +117,11 @@ type taskHarnessState struct {
 	LastAt     string `json:"last_event_at,omitempty"`
 	MailUnread int    `json:"mail_unread"`
 	MailOldest string `json:"mail_oldest_at,omitempty"`
-	Ask        string `json:"open_ask,omitempty"`
-	Children   int    `json:"children_running"`
-	WaitingOn  string `json:"waiting_on,omitempty"`
+	// MailFYI counts unread FYIs and broadcasts (excluded from MailUnread).
+	MailFYI   int    `json:"mail_fyi_unread"`
+	Ask       string `json:"open_ask,omitempty"`
+	Children  int    `json:"children_running"`
+	WaitingOn string `json:"waiting_on,omitempty"`
 	// Turn facts for a supervisor (keepup) that decides from hooks alone.
 	TurnStartedAt string `json:"turn_started_at,omitempty"`
 	// LastTurnStartedAt is set even after the turn ended: an ask sent
@@ -291,15 +293,20 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		alive := false
 		s.Alive = &alive
 	}
-	if msgs, err := flowdb.PendingForTask(db, t.Slug); err == nil && len(msgs) > 0 {
-		s.MailUnread = len(msgs)
-		oldest := msgs[0].CreatedAt
+	// Only actionable mail counts toward Stuck: FYIs and broadcasts wait,
+	// unread by design, for the session's next real turn (they never wake
+	// it), so an idle session holding only those is not stuck.
+	if msgs, err := flowdb.PendingForTask(db, t.Slug); err == nil {
 		for _, m := range msgs {
-			if m.CreatedAt < oldest {
-				oldest = m.CreatedAt
+			if m.Kind == "broadcast" || m.FYI {
+				s.MailFYI++
+				continue
+			}
+			s.MailUnread++
+			if s.MailOldest == "" || m.CreatedAt < s.MailOldest {
+				s.MailOldest = m.CreatedAt
 			}
 		}
-		s.MailOldest = oldest
 	}
 	var askAt, askBody string
 	_ = db.QueryRow(`SELECT created_at, body FROM bus_messages

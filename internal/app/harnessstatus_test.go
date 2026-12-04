@@ -529,3 +529,51 @@ func TestHarnessLimitsEnvSharedByStatusListShow(t *testing.T) {
 		}
 	}
 }
+
+// Deferred FYIs and broadcasts never make an idle session Stuck; an
+// actionable message does.
+func TestHarnessStuckIgnoresDeferredFYI(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	t.Setenv(wakeOffEnv, "1")
+	oldAlive := harnessAlive
+	harnessAlive = func(int) bool { return true }
+	t.Cleanup(func() { harnessAlive = oldAlive })
+	now := time.Now()
+	sid := "dddddddd-0000-0000-0000-00000000000d"
+	mkBusTask(t, db, "fyi-idle", sid)
+	writeEvents(t, sid, now, evAt(now, time.Hour, evTurnStart), evAt(now, 50*time.Minute, evTurnEnd))
+	for _, body := range []string{"fyi one", "fyi two"} {
+		if rc := cmdMessage([]string{"user/fyi-idle", body}); rc != 0 {
+			t.Fatalf("message rc=%d", rc)
+		}
+	}
+	// Shape them as a watched broadcast and an FYI row (task mail is FYI
+	// only as a broadcast today); both well past the mail limit.
+	if _, err := db.Exec(`UPDATE bus_messages SET kind='broadcast' WHERE body='fyi two'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE bus_messages SET fyi=1 WHERE body='fyi one'`); err != nil {
+		t.Fatal(err)
+	}
+	old := now.Add(-30 * time.Minute).UTC().Format(time.RFC3339)
+	if _, err := db.Exec(`UPDATE bus_messages SET created_at=?`, old); err != nil {
+		t.Fatal(err)
+	}
+	tk, _ := flowdb.GetTask(db, "fyi-idle")
+	got := evalTaskHarnessState(db, tk, now)
+	if got.State == StateStuck || got.MailUnread != 0 || got.MailFYI != 2 {
+		t.Fatalf("FYI-only inbox: state=%s unread=%d fyi=%d (%s)", got.State, got.MailUnread, got.MailFYI, got.Detail)
+	}
+	if rc := cmdMessage([]string{"user/fyi-idle", "please act"}); rc != 0 {
+		t.Fatal("message rc")
+	}
+	if _, err := db.Exec(`UPDATE bus_messages SET created_at=? WHERE body='please act'`, old); err != nil {
+		t.Fatal(err)
+	}
+	got = evalTaskHarnessState(db, tk, now)
+	if got.State != StateStuck || got.MailUnread != 1 {
+		t.Fatalf("actionable mail: state=%s unread=%d (%s)", got.State, got.MailUnread, got.Detail)
+	}
+}

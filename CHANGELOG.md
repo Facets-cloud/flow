@@ -21,7 +21,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   raw tool input); `--record` appends state changes to
   `$FLOW_ROOT/harness/transitions.jsonl`. Limits are tunable with
   `FLOW_HARNESS_LIMITS="model=5m,tool=10m,mail=2m"`; recording is off with
-  `FLOW_NO_HARNESS_EVENTS=1`. Event logs are private (0600 files in a 0700
+  `FLOW_NO_HARNESS_EVENTS=1`. Only actionable mail counts toward Stuck:
+  unread broadcasts and FYIs (which wait for the next real turn) are
+  reported separately as `mail_fyi_unread`. Event logs are private (0600 files in a 0700
   directory) and are compacted to a snapshot plus a tail once they pass
   256 KB, so a replay stays bounded.
 - **`flow message <a>/<task> "..." --wake`** resumes the recipient in the
