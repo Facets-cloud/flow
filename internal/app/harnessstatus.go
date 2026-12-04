@@ -512,6 +512,10 @@ func harnessStatusTasks(db *sql.DB, refs []string, now time.Time) ([]*flowdb.Tas
 	return out, nil
 }
 
+// harnessRecordWindow runs between --record's read and its save (tests
+// widen it to prove the flock serializes concurrent records).
+var harnessRecordWindow = func() {}
+
 func cmdHarnessStatus(args []string) int {
 	var refs []string
 	for len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -543,7 +547,12 @@ func cmdHarnessStatus(args []string) int {
 	sort.Slice(states, func(i, j int) bool { return states[i].Slug < states[j].Slug })
 
 	if *record {
+		// Concurrent supervisors: the read-compare-append-save below runs
+		// under one flock so a transition is never lost or doubled.
+		unlock := flockPath(filepath.Join(harnessStateDir(), "states.lock"))
+		defer unlock()
 		stored := loadStoredStates()
+		harnessRecordWindow()
 		var trans []harnessTransition
 		for i, s := range states {
 			prev, seen := stored[s.Slug]

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -575,5 +576,42 @@ func TestHarnessStuckIgnoresDeferredFYI(t *testing.T) {
 	got = evalTaskHarnessState(db, tk, now)
 	if got.State != StateStuck || got.MailUnread != 1 {
 		t.Fatalf("actionable mail: state=%s unread=%d (%s)", got.State, got.MailUnread, got.Detail)
+	}
+}
+
+// Concurrent `status --record` runs record each transition exactly once.
+func TestHarnessStatusRecordSerialized(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	oldAlive := harnessAlive
+	harnessAlive = func(int) bool { return true }
+	t.Cleanup(func() { harnessAlive = oldAlive })
+	now := time.Now()
+	sid := "eeeeeeee-0000-0000-0000-00000000000e"
+	mkBusTask(t, db, "rec-race", sid)
+	writeEvents(t, sid, now, evAt(now, 10*time.Second, evTurnStart))
+	oldWin := harnessRecordWindow
+	harnessRecordWindow = func() { time.Sleep(20 * time.Millisecond) }
+	t.Cleanup(func() { harnessRecordWindow = oldWin })
+	var wg sync.WaitGroup
+	_ = captureStdout(t, func() {
+		for i := 0; i < 8; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if rc := cmdHarnessStatus([]string{"rec-race", "--record"}); rc != 0 {
+					t.Errorf("rc=%d", rc)
+				}
+			}()
+		}
+		wg.Wait()
+	})
+	b, err := os.ReadFile(filepath.Join(harnessStateDir(), "transitions.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(strings.Split(strings.TrimSpace(string(b)), "\n")); n != 1 {
+		t.Fatalf("want 1 transition from 8 concurrent records, got %d:\n%s", n, b)
 	}
 }
