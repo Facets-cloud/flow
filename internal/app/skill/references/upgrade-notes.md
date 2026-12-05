@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+## v0.1.5
+
 - **Driver prompt reminder.** On every prompt, tasks whose brief says
   `Role: driver` or that have child tasks get a one-line reminder to stay
   available for the user and delegate to auto children. Plain tasks do not.
