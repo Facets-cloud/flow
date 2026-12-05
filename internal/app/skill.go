@@ -65,6 +65,11 @@ const preToolUseHookCommand = "flow hook pre-tool-use"
 // (harnessevents.go). Per-tool-call bus delivery stays retired. Stable.
 const postToolUseHookCommand = "flow hook post-tool-use"
 
+// stopFailureHookCommand records a turn an API error ended (Claude's
+// StopFailure). Claude-only, plugin-only: no harness or settings.json
+// ever carried it, so it has no legacy copy to strip. Stable.
+const stopFailureHookCommand = "flow hook stop-failure"
+
 // readSkillVersion returns the version string recorded in h's
 // skill-version sidecar, or "" if missing/unreadable. Each harness has
 // its own sidecar (SkillVersionPath), so versions are tracked per harness.
@@ -149,7 +154,7 @@ func flowHooks() []flowHook {
 func pluginCommand(cmd string) string { return hookSrcEnv + "=" + hookSrcPlugin + " " + cmd }
 
 // pluginHooks is the hook set the Claude plugin's hooks.json carries:
-// every flowHooks entry plus the asyncRewake waiter on SessionStart and
+// every flowHooks entry, the StopFailure recorder, plus the asyncRewake waiter on SessionStart and
 // Stop, each through pluginCommand. Generated from flowHooks so the plugin
 // and the legacy settings install can't drift apart.
 func pluginHooks() []harness.PluginHook {
@@ -157,6 +162,7 @@ func pluginHooks() []harness.PluginHook {
 	for _, fh := range flowHooks() {
 		out = append(out, harness.PluginHook{Event: fh.event, Command: pluginCommand(fh.command)})
 	}
+	out = append(out, harness.PluginHook{Event: "StopFailure", Command: pluginCommand(stopFailureHookCommand)})
 	for _, ev := range []string{"SessionStart", "Stop"} {
 		out = append(out, harness.PluginHook{Event: ev, Command: pluginCommand(rewakeHookCommand),
 			Rewake: true, RewakeMessage: rewakeMessage})
@@ -189,7 +195,7 @@ func installHooksOpts(h harness.Harness, quiet, stripLegacy bool) {
 			return
 		case quiet:
 		case changed:
-			fmt.Printf("%s: installed flow plugin hooks (SessionStart, UserPromptSubmit, Stop, PreToolUse, wake) — no settings.json changes\n", name)
+			fmt.Printf("%s: installed flow plugin hooks (SessionStart, UserPromptSubmit, Stop, StopFailure, PreToolUse, PostToolUse, wake) — no settings.json changes\n", name)
 		default:
 			fmt.Printf("%s: flow plugin hooks already installed — leaving as is\n", name)
 		}

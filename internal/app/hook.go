@@ -35,7 +35,7 @@ func cmdHook(args []string) int {
 	flowdb.Warnings = io.Discard
 	flowdb.DeferNotices = true
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "error: hook requires a subcommand (session-start|user-prompt-submit|pre-tool-use|stop)")
+		fmt.Fprintln(os.Stderr, "error: hook requires a subcommand (session-start|user-prompt-submit|pre-tool-use|post-tool-use|stop|stop-failure)")
 		return 2
 	}
 	sub, rest := args[0], args[1:]
@@ -63,6 +63,8 @@ func dispatchHook(sub string, rest []string) int {
 		return cmdHookPostToolUse(rest)
 	case "stop":
 		return cmdHookStop(rest)
+	case "stop-failure":
+		return cmdHookStopFailure(rest)
 	default:
 		fmt.Fprintf(os.Stderr, "error: unknown hook subcommand %q\n", sub)
 		return 2
@@ -93,6 +95,10 @@ type hookPayload struct {
 	ToolUseID      string          `json:"tool_use_id"`
 	ToolName       string          `json:"tool_name"`
 	ToolInput      json.RawMessage `json:"tool_input"`
+	// Error and LastAssistantMessage come with Claude's StopFailure (a
+	// turn ended by an API error instead of Stop).
+	Error                string `json:"error"`
+	LastAssistantMessage string `json:"last_assistant_message"`
 }
 
 // hookRawPayload is the hook's raw stdin bytes (nil outside a hook). The
@@ -543,6 +549,26 @@ func markSessionState(slug, state string) {
 
 // cmdHookPostToolUse implements `flow hook post-tool-use`: it records the
 // tool-end harness event and says nothing to the harness.
+// cmdHookStopFailure records the end of a turn an API error killed
+// (Claude's StopFailure fires instead of Stop: rate or usage limit,
+// overload, auth, server error). Without it the turn never ends in the
+// event log and the session reads Working, then Stuck on a "model step",
+// for as long as the error lasts — each retry restarting the clock.
+// Claude ignores this hook's output and exit code.
+func cmdHookStopFailure(args []string) int {
+	fs := flagSet("hook stop-failure")
+	src := hookSrcFlag(fs)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	p, ok := readHookPayload()
+	if !ok || hookLoses("stop-failure", *src, p) {
+		return 0
+	}
+	recordHarnessEventOrigin(evTurnEnd, p, turnFailed)
+	return 0
+}
+
 func cmdHookPostToolUse(args []string) int {
 	fs := flagSet("hook post-tool-use")
 	src := hookSrcFlag(fs)

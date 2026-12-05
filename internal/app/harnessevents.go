@@ -27,7 +27,7 @@ import (
 //	tool-start     PreToolUse (claude, codex)
 //	tool-end       PostToolUse (claude, codex)
 //	step           agy PreInvocation after the first: the previous step (model or tool) ended
-//	turn-end       Stop (all three)
+//	turn-end       Stop (all three); Claude StopFailure, with error set
 //
 // Recording never fails a hook: every error is swallowed.
 
@@ -58,6 +58,12 @@ type harnessEvent struct {
 	// carried the raw input as "input"; that key is no longer decoded and
 	// is dropped when the log is rewritten (scrubLegacyHarnessEvents).
 	Summary string `json:"summary,omitempty"`
+	// Error (turn-end only): the API error that ended the turn (Claude's
+	// StopFailure: "rate_limit", "overloaded", "server_error", ...);
+	// ErrorMsg is its one-line message ("You've hit your weekly limit ·
+	// resets ..."). Empty for a turn that ended normally.
+	Error    string `json:"error,omitempty"`
+	ErrorMsg string `json:"error_msg,omitempty"`
 	// Snap (snapshot only): the replayed state of the events a compaction
 	// folded away (compactHarnessEvents).
 	Snap *eventSnapshot `json:"snap,omitempty"`
@@ -257,6 +263,10 @@ func turnOrigin(prompt string, auto bool) string {
 	return "user"
 }
 
+// turnFailed is recordHarnessEventOrigin's origin for a turn-end that an
+// API error caused (stop-failure only): the payload's error is recorded.
+const turnFailed = "failed"
+
 func recordHarnessEventOrigin(kind string, p hookPayload, origin string) {
 	if os.Getenv(harnessEventsOffEnv) != "" {
 		return
@@ -266,9 +276,18 @@ func recordHarnessEventOrigin(kind string, p hookPayload, origin string) {
 		return
 	}
 	ev := harnessEvent{TS: harnessNow().UTC().Format(time.RFC3339Nano), Kind: kind,
-		Harness: hookHarnessName(p), Tool: p.ToolName, ToolID: p.ToolUseID, Origin: origin}
+		Harness: hookHarnessName(p), Tool: p.ToolName, ToolID: p.ToolUseID}
+	if kind == evTurnStart {
+		ev.Origin = origin
+	}
 	if kind == evToolStart {
 		ev.Summary = toolInputSummary(p.ToolInput)
+	}
+	if kind == evTurnEnd && origin == turnFailed {
+		ev.Error, ev.ErrorMsg = hsOneLine(p.Error, 40), hsOneLine(p.LastAssistantMessage, 160)
+		if ev.Error == "" {
+			ev.Error = "unknown"
+		}
 	}
 	if kind == evSessionStart || kind == evTurnStart {
 		ev.PID = harnessPID()

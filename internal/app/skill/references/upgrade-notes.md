@@ -11,6 +11,13 @@
 
 ## Unreleased
 
+- **Failed turns read Stuck.** When an API error ends a turn (e.g. a usage
+  limit), `flow status` shows `Stuck · turn failed <ago>: <error> (<message>)`
+  instead of Working. It stays that way until a new turn starts. A
+  supervisor that sees this should wait for the limit to reset before it
+  retries, not nudge right away. A session whose recorded pid was reused
+  reads Down.
+
 ## v0.1.5
 
 - **Driver prompt reminder.** On every prompt, tasks whose brief says

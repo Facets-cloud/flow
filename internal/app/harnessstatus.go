@@ -26,8 +26,15 @@ import (
 //	Backlog  not done, never had a session
 //	Down     the harness process is gone, task not done
 //	Stuck    alive but not moving: no hook event for modelLimit after a
-//	         turn-start / tool-end, a tool open past its limit, or unread
-//	         mail older than mailLimit outside a turn
+//	         turn-start / tool-end, a tool open past its limit, the last
+//	         turn ended on an API error (StopFailure: usage or rate limit,
+//	         overload, ...), or unread mail older than mailLimit outside a
+//	         turn
+//
+// Alive means the process is the one the hooks saw: a pid that now runs a
+// process started after it was recorded was reused (the harness died),
+// and a session found only by scanning argv must be a harness executable,
+// not e.g. a `python3 watch.py <session-id>` it left running.
 //	Working  in a turn, within limits
 //	Waiting  not in a turn and a wait is reported: a fresh ask to the
 //	         user, waiting_on, child tasks in progress; or a question
@@ -118,10 +125,15 @@ type taskHarnessState struct {
 	MailUnread int    `json:"mail_unread"`
 	MailOldest string `json:"mail_oldest_at,omitempty"`
 	// MailFYI counts unread FYIs and broadcasts (excluded from MailUnread).
-	MailFYI   int    `json:"mail_fyi_unread"`
-	Ask       string `json:"open_ask,omitempty"`
-	Children  int    `json:"children_running"`
-	WaitingOn string `json:"waiting_on,omitempty"`
+	MailFYI int `json:"mail_fyi_unread"`
+	// TurnError is the API error that ended the last turn (Claude
+	// StopFailure: "rate_limit", "overloaded", ...), TurnErrorMsg its
+	// message; both clear when the next turn starts.
+	TurnError    string `json:"turn_error,omitempty"`
+	TurnErrorMsg string `json:"turn_error_msg,omitempty"`
+	Ask          string `json:"open_ask,omitempty"`
+	Children     int    `json:"children_running"`
+	WaitingOn    string `json:"waiting_on,omitempty"`
 	// Turn facts for a supervisor (keepup) that decides from hooks alone.
 	TurnStartedAt string `json:"turn_started_at,omitempty"`
 	// LastTurnStartedAt is set even after the turn ended: an ask sent
@@ -160,7 +172,10 @@ type replay struct {
 	turnOrigin       string
 	lastUserTurnAt   time.Time
 	pid              int
+	pidAt            time.Time // when the event that recorded pid fired
 	harness          string
+	// turnErr/turnErrMsg: the last turn ended on an API error.
+	turnErr, turnErrMsg string
 }
 
 func replayHarnessEvents(evs []harnessEvent) replay {
@@ -178,7 +193,10 @@ func replayHarnessEvents(evs []harnessEvent) replay {
 		}
 		r.last, r.lastAt = ev, at
 		if ev.PID > 0 {
-			r.pid = ev.PID
+			r.pid, r.pidAt = ev.PID, at
+		}
+		if ev.Kind != evTurnEnd {
+			r.turnErr, r.turnErrMsg = "", ""
 		}
 		if ev.Harness != "" {
 			r.harness = ev.Harness
@@ -201,6 +219,7 @@ func replayHarnessEvents(evs []harnessEvent) replay {
 			r.inTurn, r.everTurn, r.open = true, true, nil
 		case evTurnEnd:
 			r.inTurn, r.open = false, nil
+			r.turnErr, r.turnErrMsg = ev.Error, ev.ErrorMsg
 		}
 	}
 	return r
@@ -272,9 +291,9 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 	}
 	// Liveness: the pid the hooks recorded; an auto run's supervisor when
 	// there is none yet. Unknown (no pid at all) never reads as Down.
-	pid := r.pid
+	pid, pidAt := r.pid, r.pidAt
 	if pid == 0 && t.AutoRunStatus.String == "running" && t.AutoRunPID.Valid {
-		pid = int(t.AutoRunPID.Int64)
+		pid, pidAt = int(t.AutoRunPID.Int64), parseTS(t.AutoRunStarted.String)
 	}
 	noEvents := r.last.Kind == ""
 	if pid == 0 && s.SessionID != "" {
@@ -285,9 +304,18 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 			pid = -1 // looked, nothing runs it
 		}
 	}
+	reusedBy := ""
 	if pid > 0 {
 		s.PID = pid
 		alive := harnessAlive(pid)
+		if alive && !pidAt.IsZero() {
+			// The pid is only proof of life while it still names the
+			// process the hooks saw: one started after the recording is a
+			// reuse, and the harness that held it is gone.
+			if p, ok := harnessProcInfo(pid); ok && !p.start.IsZero() && p.start.After(pidAt.Add(harnessPIDStartSlack)) {
+				alive, reusedBy = false, p.program()
+			}
+		}
 		s.Alive = &alive
 	} else if pid < 0 {
 		alive := false
@@ -337,6 +365,9 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		if pid < 0 {
 			return set(StateDown, "no process runs this session", since)
 		}
+		if reusedBy != "" {
+			return set(StateDown, fmt.Sprintf("process %d gone (pid reused by %s)", pid, reusedBy), since)
+		}
 		return set(StateDown, fmt.Sprintf("process %d gone", pid), since)
 	}
 	doneNote := ""
@@ -368,6 +399,17 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 			return set(StateStuck, fmt.Sprintf("%s %s, no hook event since %s%s", what, ago(now, r.lastAt), r.last.Kind, doneNote), r.lastAt)
 		}
 		return set(StateWorking, fmt.Sprintf("%s %s%s", what, ago(now, r.lastAt), doneNote)+mailNote(s, now), r.lastAt)
+	}
+	if r.turnErr != "" {
+		// The turn died on an API error and nothing has started since: the
+		// session is alive but cannot move until someone retries it (a usage
+		// limit until its reset). Not Working, and not a reported wait.
+		s.TurnError, s.TurnErrorMsg = r.turnErr, r.turnErrMsg
+		d := fmt.Sprintf("turn failed %s ago: %s", ago(now, r.lastAt), r.turnErr)
+		if r.turnErrMsg != "" {
+			d += " (" + hsOneLine(r.turnErrMsg, 80) + ")"
+		}
+		return set(StateStuck, d+doneNote+mailNote(s, now), r.lastAt)
 	}
 	if s.MailUnread > 0 && now.Sub(parseTS(s.MailOldest)) >= lim.mail {
 		return set(StateStuck, fmt.Sprintf("%d msg(s) unread %s while idle (not consumed)", s.MailUnread, ago(now, parseTS(s.MailOldest))), parseTS(s.MailOldest))
@@ -619,9 +661,13 @@ func printJSON(v any) int {
 }
 
 // harnessFindPID finds a live process for session sid when no hook has
-// recorded one: Claude's own registry (~/.claude/sessions/<pid>.json),
-// then any process whose argv names the id (claude --resume <id>,
-// codex resume <id>, agy --conversation <id>). Cached per run.
+// recorded one: Claude's own registry (~/.claude/sessions/<pid>.json,
+// trusted only while that pid still runs the process it registered),
+// then a harness process whose argv names the id (claude --resume <id>,
+// codex resume <id>, agy --conversation <id>). Anything else that carries
+// the id — a `python3 watch.py <id>` the session left running, a `tail`
+// on its log — is not the session and never makes it read alive.
+// Cached per run.
 var harnessFindPID = func(sid string) int {
 	harnessPIDIndexOnce()
 	return harnessPIDIndex[strings.ToLower(sid)]
@@ -634,38 +680,148 @@ func harnessPIDIndexOnce() {
 		return
 	}
 	harnessPIDIndex = map[string]int{}
+	procs := harnessProcTable()
 	if home, err := os.UserHomeDir(); err == nil {
 		files, _ := filepath.Glob(filepath.Join(home, ".claude", "sessions", "*.json"))
 		for _, f := range files {
 			var reg struct {
 				PID       int    `json:"pid"`
 				SessionID string `json:"sessionId"`
+				ProcStart string `json:"procStart"`
 			}
-			if b, err := os.ReadFile(f); err == nil && json.Unmarshal(b, &reg) == nil && reg.SessionID != "" && harnessAlive(reg.PID) {
-				harnessPIDIndex[strings.ToLower(reg.SessionID)] = reg.PID
+			if b, err := os.ReadFile(f); err != nil || json.Unmarshal(b, &reg) != nil || reg.SessionID == "" || !harnessAlive(reg.PID) {
+				continue
+			}
+			if p, ok := procs[reg.PID]; ok && reg.ProcStart != "" && !p.start.IsZero() && !sameProcStart(reg.ProcStart, p.start) {
+				continue // a stale registry file whose pid was reused
+			}
+			harnessPIDIndex[strings.ToLower(reg.SessionID)] = reg.PID
+		}
+	}
+	indexArgvSessions(harnessPIDIndex, procs)
+}
+
+// indexArgvSessions adds to index every session id (a uuid-shaped argv
+// word) a harness process in procs names, keeping existing entries.
+func indexArgvSessions(index map[string]int, procs map[int]procInfo) {
+	for pid, p := range procs {
+		if !isHarnessCommand(p.args) {
+			continue
+		}
+		for _, a := range p.args[1:] {
+			if len(a) >= 32 && strings.Count(a, "-") == 4 {
+				k := strings.ToLower(a)
+				if _, ok := index[k]; !ok {
+					index[k] = pid
+				}
 			}
 		}
 	}
-	out, err := exec.Command("ps", "-axo", "pid=,command=").Output()
+}
+
+// harnessPIDStartSlack absorbs ps's whole-second start times and small
+// clock skew when comparing a process start with the event that recorded
+// its pid.
+const harnessPIDStartSlack = 2 * time.Second
+
+// procInfo is one process-table row.
+type procInfo struct {
+	start time.Time
+	args  []string
+}
+
+// program is the process's executable name, for a Down detail.
+func (p procInfo) program() string {
+	if len(p.args) == 0 {
+		return "another process"
+	}
+	return filepath.Base(p.args[0])
+}
+
+// harnessProcInfo looks pid up in the process table (tests pin it).
+// ok=false when unknown, and liveness then rests on harnessAlive alone.
+var harnessProcInfo = func(pid int) (procInfo, bool) {
+	p, ok := harnessProcTable()[pid]
+	return p, ok
+}
+
+var (
+	harnessProcs   map[int]procInfo
+	harnessProcsAt time.Time
+)
+
+// harnessProcTable is `ps -axo pid=,lstart=,command=` parsed, cached for a
+// couple of seconds so evaluating many tasks costs one ps.
+func harnessProcTable() map[int]procInfo {
+	if harnessProcs != nil && time.Since(harnessProcsAt) < 2*time.Second {
+		return harnessProcs
+	}
+	harnessProcs, harnessProcsAt = map[int]procInfo{}, time.Now()
+	out, err := exec.Command("ps", "-axo", "pid=,lstart=,command=").Output()
 	if err != nil {
-		return
+		return harnessProcs
 	}
 	for _, line := range strings.Split(string(out), "\n") {
 		f := strings.Fields(line)
-		if len(f) < 2 {
+		if len(f) < 7 { // pid, 5 lstart fields, argv0
 			continue
 		}
 		pid, err := strconv.Atoi(f[0])
 		if err != nil {
 			continue
 		}
-		for _, a := range f[1:] {
-			if len(a) >= 32 && strings.Count(a, "-") == 4 {
-				k := strings.ToLower(a)
-				if _, ok := harnessPIDIndex[k]; !ok {
-					harnessPIDIndex[k] = pid
-				}
+		st, _ := parsePSStart(strings.Join(f[1:6], " "))
+		harnessProcs[pid] = procInfo{start: st, args: f[6:]}
+	}
+	return harnessProcs
+}
+
+// parsePSStart parses ps's lstart ("Sat Dec  5 13:38:03 2026", local
+// time), the same shape Claude records as procStart.
+func parsePSStart(s string) (time.Time, error) {
+	return time.ParseInLocation("Mon Jan _2 15:04:05 2006", strings.Join(strings.Fields(s), " "), time.Local)
+}
+
+// sameProcStart reports whether Claude's registry procStart (ps lstart
+// text; Claude writes it in UTC) names a process started at start. An
+// unparseable value never disqualifies the entry.
+func sameProcStart(procStart string, start time.Time) bool {
+	st, err := parsePSStart(procStart)
+	if err != nil {
+		return true
+	}
+	utc := time.Date(st.Year(), st.Month(), st.Day(), st.Hour(), st.Minute(), st.Second(), 0, time.UTC)
+	return st.Equal(start) || utc.Equal(start)
+}
+
+// harnessExecNames are the executables a flow-bound session runs as.
+var harnessExecNames = []string{"claude", "codex", "agy", "antigravity", "prx", "praxis"}
+
+// isHarnessCommand reports whether argv is a harness process: its
+// executable is named for a harness ("claude", "codex", "agy", ...; bg
+// Claude sessions retitle themselves "claude bg-..."), is Claude's native
+// build (.../claude/versions/<v>), or is a JS runtime running a harness
+// script (npm-installed codex). A python or shell process never is, even
+// when its argv carries the session id.
+func isHarnessCommand(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	named := func(path string) bool {
+		base := strings.ToLower(filepath.Base(path))
+		for _, n := range harnessExecNames {
+			if base == n || strings.HasPrefix(base, n+"-") || strings.HasPrefix(base, n+".") {
+				return true
 			}
 		}
+		return false
 	}
+	if named(args[0]) || strings.Contains(args[0], "/claude/versions/") {
+		return true
+	}
+	switch filepath.Base(args[0]) {
+	case "node", "bun", "deno":
+		return len(args) > 1 && named(args[1])
+	}
+	return false
 }

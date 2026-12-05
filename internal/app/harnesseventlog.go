@@ -47,7 +47,10 @@ type eventSnapshot struct {
 	TurnOrigin     string         `json:"turn_origin,omitempty"`
 	LastUserTurnAt string         `json:"last_user_turn_at,omitempty"`
 	PID            int            `json:"pid,omitempty"`
+	PIDAt          string         `json:"pid_at,omitempty"`
 	Harness        string         `json:"harness,omitempty"`
+	TurnError      string         `json:"turn_error,omitempty"`
+	TurnErrorMsg   string         `json:"turn_error_msg,omitempty"`
 }
 
 type snapOpenTool struct {
@@ -73,7 +76,8 @@ func snapTime(s string) time.Time {
 func snapshotOf(r replay) harnessEvent {
 	sn := &eventSnapshot{InTurn: r.inTurn, EverTurn: r.everTurn, LastKind: r.last.Kind,
 		LastAt: fmtSnapTime(r.lastAt), TurnStartAt: fmtSnapTime(r.turnStartAt), TurnOrigin: r.turnOrigin,
-		LastUserTurnAt: fmtSnapTime(r.lastUserTurnAt), PID: r.pid, Harness: r.harness}
+		LastUserTurnAt: fmtSnapTime(r.lastUserTurnAt), PID: r.pid, PIDAt: fmtSnapTime(r.pidAt), Harness: r.harness,
+		TurnError: r.turnErr, TurnErrorMsg: r.turnErrMsg}
 	for _, o := range r.open {
 		sn.Open = append(sn.Open, snapOpenTool{ID: o.id, Name: o.name, Summary: o.input, At: fmtSnapTime(o.at)})
 	}
@@ -84,7 +88,8 @@ func snapshotOf(r replay) harnessEvent {
 func replayFromSnapshot(sn *eventSnapshot) replay {
 	r := replay{inTurn: sn.InTurn, everTurn: sn.EverTurn, last: harnessEvent{Kind: sn.LastKind, TS: sn.LastAt},
 		lastAt: snapTime(sn.LastAt), turnStartAt: snapTime(sn.TurnStartAt), turnOrigin: sn.TurnOrigin,
-		lastUserTurnAt: snapTime(sn.LastUserTurnAt), pid: sn.PID, harness: sn.Harness}
+		lastUserTurnAt: snapTime(sn.LastUserTurnAt), pid: sn.PID, pidAt: snapTime(sn.PIDAt), harness: sn.Harness,
+		turnErr: sn.TurnError, turnErrMsg: sn.TurnErrorMsg}
 	for _, o := range sn.Open {
 		r.open = append(r.open, openTool{id: o.ID, name: o.Name, input: o.Summary, at: snapTime(o.At)})
 	}

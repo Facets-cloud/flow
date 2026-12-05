@@ -18,6 +18,11 @@ func setupFlowRoot(t *testing.T) string {
 	// Tests can run inside a flow auto run; its marker must not leak in
 	// and flip every bound session into auto-run behavior.
 	t.Setenv(autoRunEnvVar, "")
+	// Liveness never checks a fixture pid against the real process table:
+	// a host process that happens to hold it would read as a pid reuse.
+	oldProcInfo := harnessProcInfo
+	harnessProcInfo = func(int) (procInfo, bool) { return procInfo{}, false }
+	t.Cleanup(func() { harnessProcInfo = oldProcInfo })
 	// Likewise a Codex shell's thread id would turn every session into a
 	// Codex one (no listener, pop --wait refused).
 	t.Setenv("CODEX_THREAD_ID", "")
