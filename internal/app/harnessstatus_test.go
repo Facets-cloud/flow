@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -662,5 +663,284 @@ func TestWakeResumeClaimsOncePerTask(t *testing.T) {
 	wakeResumeClaimTTL, rc = time.Hour, 0
 	if msg := wakeResume(db, "wake-race"); !strings.Contains(msg, "resumed wake-race") || resumed != 3 {
 		t.Fatalf("a failed resume kept its claim: %q (resumed=%d)", msg, resumed)
+	}
+}
+
+// failedAt is a turn-end an API error caused (Claude StopFailure).
+func failedAt(now time.Time, ago time.Duration, errKind, msg string) harnessEvent {
+	e := evAt(now, ago, evTurnEnd)
+	e.PID, e.Error, e.ErrorMsg = 0, errKind, msg
+	return e
+}
+
+// A turn killed by a usage limit fires StopFailure, not Stop. Before the
+// recorder existed the turn never ended in the log and the session read
+// Working for 5 minutes after every retry (each wake re-opened a turn that
+// died at once), then Stuck on a "model step" — never the truth.
+func TestHarnessStateFailedTurn(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	now := time.Now()
+	pinLiveness(t, true, nil)
+	limitMsg := "You've hit your weekly limit · resets Dec 7 at 11:30am (Asia/Calcutta)"
+	cases := []struct {
+		name, want, detail string
+		evs                []harnessEvent
+		setup              func(slug string)
+	}{
+		{name: "usage limit ends the turn as Stuck", want: StateStuck, detail: "turn failed 1m ago: rate_limit (You've hit your weekly limit",
+			evs: []harnessEvent{evAt(now, 2*time.Minute, evTurnStart), failedAt(now, time.Minute, "rate_limit", limitMsg)}},
+		{name: "a retry that fails again stays Stuck", want: StateStuck, detail: "turn failed 10s ago: rate_limit",
+			evs: []harnessEvent{evAt(now, 30*time.Minute, evTurnStart), failedAt(now, 30*time.Minute, "rate_limit", limitMsg),
+				evAt(now, 11*time.Second, evTurnStart), failedAt(now, 10*time.Second, "rate_limit", limitMsg)}},
+		{name: "failure outranks waiting_on", want: StateStuck, detail: "turn failed",
+			evs: []harnessEvent{evAt(now, 2*time.Minute, evTurnStart), failedAt(now, time.Minute, "overloaded", "")},
+			setup: func(slug string) {
+				if _, err := db.Exec(`UPDATE tasks SET waiting_on='Rohit' WHERE slug=?`, slug); err != nil {
+					t.Fatal(err)
+				}
+			}},
+		{name: "next turn clears the failure", want: StateWorking, detail: "model step",
+			evs: []harnessEvent{evAt(now, 20*time.Minute, evTurnStart), failedAt(now, 19*time.Minute, "rate_limit", limitMsg),
+				evAt(now, 10*time.Second, evTurnStart)}},
+		{name: "a clean turn end after recovery is Idle", want: StateIdle, detail: "idle",
+			evs: []harnessEvent{evAt(now, 20*time.Minute, evTurnStart), failedAt(now, 19*time.Minute, "rate_limit", limitMsg),
+				evAt(now, 3*time.Minute, evTurnStart), evAt(now, 2*time.Minute, evTurnEnd)}},
+		{name: "done task with a failed turn is Done", want: StateDone,
+			evs: []harnessEvent{evAt(now, 2*time.Minute, evTurnStart), failedAt(now, time.Minute, "rate_limit", limitMsg)},
+			setup: func(slug string) {
+				if _, err := db.Exec(`UPDATE tasks SET status='done', status_changed_at=? WHERE slug=?`, now.Format(time.RFC3339), slug); err != nil {
+					t.Fatal(err)
+				}
+			}},
+	}
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			slug := "hf-" + strconv.Itoa(i)
+			sid := "00000000-0000-0000-0000-0000000f00" + strconv.Itoa(10+i)
+			mkBusTask(t, db, slug, sid)
+			writeEvents(t, sid, now, c.evs...)
+			if c.setup != nil {
+				c.setup(slug)
+			}
+			tk, err := flowdb.GetTask(db, slug)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := evalTaskHarnessState(db, tk, now)
+			if got.State != c.want || !strings.Contains(got.Detail, c.detail) {
+				t.Errorf("state=%s detail=%q, want %s containing %q", got.State, got.Detail, c.want, c.detail)
+			}
+			if c.want == StateStuck && got.TurnError == "" {
+				t.Errorf("turn_error not reported: %+v", got)
+			}
+		})
+	}
+}
+
+// The failure survives log compaction (snapshot round trip).
+func TestFailedTurnSurvivesSnapshot(t *testing.T) {
+	now := time.Now()
+	r := replayHarnessEvents([]harnessEvent{evAt(now, 2*time.Minute, evTurnStart), failedAt(now, time.Minute, "rate_limit", "limit")})
+	back := replayHarnessEvents([]harnessEvent{snapshotOf(r)})
+	if back.turnErr != "rate_limit" || back.turnErrMsg != "limit" || back.inTurn || back.pid != 4242 || !back.pidAt.Equal(r.pidAt) {
+		t.Errorf("snapshot lost state: %+v", back)
+	}
+}
+
+// `flow hook stop-failure` records a turn-end carrying the error; a plain
+// Stop payload with an "error" key never does.
+func TestHookStopFailureRecordsError(t *testing.T) {
+	setupFlowRoot(t)
+	t.Setenv(harnessEventsOffEnv, "")
+	sid := "33333333-0000-0000-0000-000000000003"
+	payload := `{"session_id":"` + sid + `","hook_event_name":"StopFailure","error":"rate_limit",` +
+		`"last_assistant_message":"You've hit your weekly limit\n· resets Dec 7"}`
+	if rc := runHookWithStdin(t, payload, "stop-failure"); rc != 0 {
+		t.Fatalf("rc=%d", rc)
+	}
+	evs := readHarnessEvents(sid)
+	if len(evs) != 1 || evs[0].Kind != evTurnEnd || evs[0].Error != "rate_limit" ||
+		evs[0].ErrorMsg != "You've hit your weekly limit · resets Dec 7" || evs[0].Origin != "" {
+		t.Fatalf("events = %+v", evs)
+	}
+	// No error field: still a failure ("unknown").
+	sid2 := "33333333-0000-0000-0000-000000000004"
+	if rc := runHookWithStdin(t, `{"session_id":"`+sid2+`","hook_event_name":"StopFailure"}`, "stop-failure"); rc != 0 {
+		t.Fatalf("rc=%d", rc)
+	}
+	if evs := readHarnessEvents(sid2); len(evs) != 1 || evs[0].Error != "unknown" {
+		t.Fatalf("events = %+v", evs)
+	}
+	hookSessionID = "33333333-0000-0000-0000-000000000005"
+	t.Cleanup(func() { hookSessionID = "" })
+	recordHarnessEvent(evTurnEnd, hookPayload{Error: "something"})
+	if evs := readHarnessEvents(hookSessionID); len(evs) != 1 || evs[0].Error != "" {
+		t.Fatalf("a plain turn-end recorded an error: %+v", evs)
+	}
+}
+
+// pinLiveness pins harnessAlive / harnessFindPID / harnessProcInfo.
+func pinLiveness(t *testing.T, alive bool, info func(int) (procInfo, bool)) {
+	t.Helper()
+	oldAlive, oldFind, oldInfo := harnessAlive, harnessFindPID, harnessProcInfo
+	harnessAlive = func(int) bool { return alive }
+	harnessFindPID = func(string) int { return 0 }
+	if info == nil {
+		info = func(int) (procInfo, bool) { return procInfo{}, false }
+	}
+	harnessProcInfo = info
+	t.Cleanup(func() { harnessAlive, harnessFindPID, harnessProcInfo = oldAlive, oldFind, oldInfo })
+}
+
+// A recorded pid is proof of life only while it runs the process the hook
+// saw: after the harness dies the kernel may hand its pid to anything (a
+// background `python3 watch.py`, say), and kill(pid, 0) alone then reads
+// the dead session as Working or Waiting forever.
+func TestHarnessStatePIDReuseReadsDown(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	now := time.Now()
+	turnAt := now.Add(-time.Hour)
+	cases := []struct {
+		name   string
+		start  time.Time
+		known  bool
+		want   string
+		detail string
+	}{
+		{name: "same process", start: turnAt.Add(-2 * time.Hour), known: true, want: StateIdle},
+		{name: "started within the slack", start: turnAt.Add(time.Second), known: true, want: StateIdle},
+		{name: "pid reused after the recording", start: turnAt.Add(30 * time.Minute), known: true,
+			want: StateDown, detail: "process 4242 gone (pid reused by Python)"},
+		{name: "process table unknown", known: false, want: StateIdle},
+	}
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			pinLiveness(t, true, func(pid int) (procInfo, bool) {
+				if pid != 4242 {
+					t.Errorf("looked up pid %d", pid)
+				}
+				return procInfo{start: c.start, args: []string{"/opt/homebrew/Python.app/Contents/MacOS/Python", "-I", "watch.py"}}, c.known
+			})
+			slug := "hr-" + strconv.Itoa(i)
+			sid := "00000000-0000-0000-0000-0000000e00" + strconv.Itoa(10+i)
+			mkBusTask(t, db, slug, sid)
+			writeEvents(t, sid, now, evAt(now, time.Hour, evTurnStart), evAt(now, 50*time.Minute, evTurnEnd))
+			tk, err := flowdb.GetTask(db, slug)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := evalTaskHarnessState(db, tk, now)
+			if got.State != c.want || !strings.Contains(got.Detail, c.detail) {
+				t.Errorf("state=%s detail=%q, want %s containing %q", got.State, got.Detail, c.want, c.detail)
+			}
+		})
+	}
+}
+
+// A stale tool-start (a background shell whose tool-end never came) does
+// not keep a session Working past the tool limit.
+func TestHarnessStateStaleOpenToolGoesStuck(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	now := time.Now()
+	pinLiveness(t, true, nil)
+	mkBusTask(t, db, "hst-open", "00000000-0000-0000-0000-0000000d0001")
+	writeEvents(t, "00000000-0000-0000-0000-0000000d0001", now, evAt(now, 2*time.Hour, evTurnStart),
+		toolAt(now, 2*time.Hour, evToolStart, "Bash", "bg"))
+	tk, _ := flowdb.GetTask(db, "hst-open")
+	if got := evalTaskHarnessState(db, tk, now); got.State != StateStuck || !strings.Contains(got.Detail, "tool Bash open 2h00m") {
+		t.Errorf("state=%s detail=%q, want Stuck on the open tool", got.State, got.Detail)
+	}
+}
+
+func TestIsHarnessCommand(t *testing.T) {
+	for _, c := range []struct {
+		argv string
+		want bool
+	}{
+		{"claude --resume 44482efa-6a45-47f0-b7c8-6464ebd33ade", true},
+		{"claude bg-spare --bg-spare /tmp/x.sock", true},
+		{"/Users/r/.local/share/claude/versions/2.1.337 --resume x", true},
+		{"/opt/homebrew/bin/codex resume x", true},
+		{"node /usr/local/lib/node_modules/@openai/codex/bin/codex.js resume x", true},
+		{"agy --conversation x", true},
+		{"/Applications/Antigravity.app/Contents/MacOS/Antigravity", true},
+		{"prx --session x", true},
+		{"python3 -I watch.py 44482efa-6a45-47f0-b7c8-6464ebd33ade", false},
+		{"/Users/r/.claude/venv/bin/python watch.py x", false},
+		{"/bin/zsh -c claude --resume x", false},
+		{"tail -f /Users/r/.flow/harness/events/x.jsonl", false},
+		{"node server.js", false},
+		{"claudette x", false},
+	} {
+		if got := isHarnessCommand(strings.Fields(c.argv)); got != c.want {
+			t.Errorf("isHarnessCommand(%q) = %v, want %v", c.argv, got, c.want)
+		}
+	}
+}
+
+// The argv fallback (no hook recorded a pid) ignores a non-harness
+// process that carries the session id.
+func TestIndexArgvSessionsSkipsNonHarness(t *testing.T) {
+	sid := "44482efa-6a45-47f0-b7c8-6464ebd33ade"
+	idx := map[string]int{}
+	indexArgvSessions(idx, map[int]procInfo{
+		100: {args: []string{"python3", "-I", "watch.py", sid}},
+		200: {args: []string{"tail", "-f", sid}},
+	})
+	if pid, ok := idx[sid]; ok {
+		t.Fatalf("watch.py/tail matched the session (pid %d)", pid)
+	}
+	indexArgvSessions(idx, map[int]procInfo{300: {args: []string{"claude", "--resume", strings.ToUpper(sid)}}})
+	if idx[sid] != 300 {
+		t.Fatalf("claude --resume not indexed: %v", idx)
+	}
+}
+
+func TestParsePSStart(t *testing.T) {
+	got, err := parsePSStart("Sat Dec  5 13:38:03 2026")
+	if err != nil || got.Year() != 2026 || got.Day() != 5 || got.Hour() != 13 || got.Second() != 3 {
+		t.Fatalf("parsePSStart = %v, %v", got, err)
+	}
+}
+
+// The real process table parses: this test process is in it, started
+// before now.
+func TestHarnessProcTableFindsSelf(t *testing.T) {
+	if _, err := exec.LookPath("ps"); err != nil {
+		t.Skip("no ps")
+	}
+	harnessProcs = nil
+	p, ok := harnessProcTable()[os.Getpid()]
+	if !ok {
+		t.Fatal("own pid not in the process table")
+	}
+	if p.start.IsZero() || p.start.After(time.Now().Add(harnessPIDStartSlack)) || len(p.args) == 0 {
+		t.Errorf("own row = %+v", p)
+	}
+}
+
+// Claude's registry records procStart in UTC while ps prints local time:
+// either reading of the same instant matches; another start does not.
+func TestSameProcStart(t *testing.T) {
+	start := time.Date(2026, 12, 5, 8, 6, 30, 0, time.UTC)
+	local := start.In(time.Local).Format("Mon Jan _2 15:04:05 2006")
+	for _, c := range []struct {
+		reg  string
+		want bool
+	}{
+		{"Sat Dec  5 08:06:30 2026", true}, // UTC, as Claude writes it
+		{local, true},                      // local, as ps prints it
+		{"Sat Dec  5 08:16:30 2026", false},
+		{"garbage", true},
+	} {
+		if got := sameProcStart(c.reg, start); got != c.want {
+			t.Errorf("sameProcStart(%q) = %v, want %v", c.reg, got, c.want)
+		}
 	}
 }

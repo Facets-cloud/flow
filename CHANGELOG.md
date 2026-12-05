@@ -7,6 +7,24 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- **`flow status` during an API outage or usage limit.** A turn that an API
+  error ends (rate or usage limit, overload, auth, server error) fires
+  Claude's `StopFailure` hook, not `Stop`. Flow did not listen for it, so
+  the turn never ended in the event log. The session read Working for 5
+  minutes after every retry, then Stuck on a "model step". A new
+  `StopFailure` plugin hook (`flow hook stop-failure`) records the failure.
+  The session now reads **Stuck · turn failed: rate_limit (…)** until the
+  next turn starts, and `--json` adds `turn_error` / `turn_error_msg`.
+- **Dead sessions no longer read alive.** A recorded harness pid only counts
+  while it still runs the process the hooks saw. If the process holding it
+  started after the pid was recorded, the pid was reused and the session
+  reads Down ("pid reused by …"). The argv fallback (no pid recorded) now
+  only accepts harness executables (claude / codex / agy / prx), so a
+  `python3 watch.py <session-id>` left running never counts as the
+  session. Claude registry entries are checked against their `procStart`.
+
 ## [0.1.5] — 2026-12-04
 
 ### Added
