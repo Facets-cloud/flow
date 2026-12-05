@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+## v0.1.6
+
 - **Failed turns read Stuck.** When an API error ends a turn (e.g. a usage
   limit), `flow status` shows `Stuck · turn failed <ago>: <error> (<message>)`
   instead of Working. It stays that way until a new turn starts. A

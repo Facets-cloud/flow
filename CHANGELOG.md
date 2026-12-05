@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.6] — 2026-12-05
+
 ### Fixed
 
 - **`flow status` during an API outage or usage limit.** A turn that an API
