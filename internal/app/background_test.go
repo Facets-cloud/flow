@@ -702,3 +702,37 @@ func TestCmdDoBackgroundFreshSpawnKeepsConcurrentDone(t *testing.T) {
 	}
 	assertConcurrentDoneKept(t, "bgt", newSID)
 }
+
+// TestBGModeYieldsToAuto: an ambient $FLOW_TERM=bg must not break --auto
+// (flow do --auto and flow auto): --auto takes its own headless path and
+// never touches the bg launcher. Without --auto, bg mode still spawns a
+// bg agent (TestCmdDoBackgroundFreshSpawn).
+func TestBGModeYieldsToAuto(t *testing.T) {
+	setupFlowRoot(t)
+	t.Setenv("FLOW_AUTO_RUN", "")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
+	stubBGMode(t)
+	stubITerm(t)
+	reg := bgAgentsJSON(bgFullSID)
+	c := stubBGCommand(t, &reg)
+	calls, gotSlug, _, _, _ := stubAutoLauncher(t, 77)
+
+	seedTask(t, "bga")
+	if rc := cmdDo([]string{"bga", "--auto"}); rc != 0 {
+		t.Fatalf("FLOW_TERM=bg flow do --auto rc=%d, want 0", rc)
+	}
+	bp := writeBrief(t, "do it\n")
+	if rc := cmdAuto([]string{"Bg Auto", "--slug", "bg-auto", "--brief", bp}); rc != 0 {
+		t.Fatalf("FLOW_TERM=bg flow auto rc=%d, want 0", rc)
+	}
+	if *calls != 2 || *gotSlug != "bg-auto" {
+		t.Errorf("autoLauncher calls=%d last=%q, want 2 / bg-auto", *calls, *gotSlug)
+	}
+	if c.spawn+c.resume != 0 {
+		t.Errorf("bg launcher used (spawn=%d resume=%d), want 0 under --auto", c.spawn, c.resume)
+	}
+	// An explicit --bg still conflicts with --auto.
+	if rc := cmdDo([]string{"bga", "--bg", "--auto"}); rc != 2 {
+		t.Errorf("--bg --auto rc=%d, want 2", rc)
+	}
+}

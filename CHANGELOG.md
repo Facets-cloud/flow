@@ -7,6 +7,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- **`--auto` now wins over an ambient `FLOW_TERM=bg`.** `flow do --auto`
+  and `flow auto` used to exit 2 when `$FLOW_TERM=bg` was set; they now
+  take the normal headless `--auto` path. Without `--auto`, `FLOW_TERM=bg`
+  is unchanged, and an explicit `--bg --auto` is still refused.
+
 ## [0.1.6] — 2026-12-05
 
 ### Fixed

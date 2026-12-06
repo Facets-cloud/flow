@@ -216,13 +216,11 @@ func cmdDo(args []string) int {
 	// Background-agent mode (--bg or $FLOW_TERM=bg): spawn a terminal-free
 	// background session via the harness's BackgroundLauncher instead of
 	// opening a tab. Checked BEFORE the spawn machinery (parallel to the
-	// --auto branch). bg can't combine with --auto (different spawn
-	// shapes) or --here (binds the current session, no spawn).
-	if *bgFlag || spawner.IsBackground() {
-		if *auto {
-			fmt.Fprintln(os.Stderr, "error: $FLOW_TERM=bg cannot be combined with --auto (both spawn their own session; pick one)")
-			return 2
-		}
+	// --auto branch). An explicit --bg is refused with --auto/--here
+	// above; the ambient $FLOW_TERM=bg yields to --auto, which is already
+	// headless and spawns its own session (so a host that exports
+	// FLOW_TERM=bg for its sessions does not break `flow auto`).
+	if *bgFlag || (spawner.IsBackground() && !*auto) {
 		return cmdDoBackground(db, task, h, bgLaunch{
 			fresh: *fresh, repin: repin, explicitHarness: *harnessName != "", skipPerms: *dangerSkip, inject: injectionText,
 			model: *model, effort: *effort,
