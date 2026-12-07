@@ -62,9 +62,10 @@ and you have verified it, not when the work has been handed off.
   marketplace add Facets-cloud/visualise-plugin` then `claude plugin install
   visualise@visualise-plugin`; Codex runs `codex plugin marketplace add
   Facets-cloud/visualise-plugin` then `codex plugin add
-  visualise@visualise-plugin`. It loads in a new session; Claude Code may
-  also use `/reload-plugins`. On no, don't ask again this session; fall back
-  to text. Never install without that yes.
+  visualise@visualise-plugin`. Present the decision as text now; the page is
+  available next session (Claude Code may also use `/reload-plugins`). On no,
+  don't ask again this session; fall back to text. Never install without that
+  yes.
 - **Intake turn:** while flow prints `INTAKE TURN`, restate the goal,
   propose Done when + "Needs from you:", then end the turn; build nothing.
   Only an explicit yes to the proposed Done when ends intake; anything
