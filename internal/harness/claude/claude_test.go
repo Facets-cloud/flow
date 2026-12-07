@@ -64,9 +64,9 @@ func TestValidateSessionID(t *testing.T) {
 
 // TestEncodeCwd pins the empirical rule derived from
 // ~/.claude/projects/* vs. the original cwd recorded in each dir's
-// *.jsonl. `/`, `.`, and `_` each map to `-`; everything else is
-// unchanged. If a new sample surfaces that needs a different rule,
-// add the observed pair here before touching EncodeCwd.
+// *.jsonl. `/`, `.`, `_`, and ` ` each map to `-`; everything else
+// is unchanged. If a new sample surfaces that needs a different
+// rule, add the observed pair here before touching EncodeCwd.
 func TestEncodeCwd(t *testing.T) {
 	cases := []struct {
 		cwd, want string
@@ -88,6 +88,17 @@ func TestEncodeCwd(t *testing.T) {
 		// Hyphens, digits, and mixed case pass through unchanged.
 		{"/Users/alice/Downloads/my-charts-45dae5e1171f",
 			"-Users-alice-Downloads-my-charts-45dae5e1171f"},
+		// A space in a segment maps to `-` too — Claude Code squashes
+		// it when naming the project directory. Observed on the
+		// desktop app's scratch workspaces under
+		// `~/Library/Application Support/Claude/...` (#223): without
+		// this the transcript is looked up in a directory that does
+		// not exist and `flow do --here` refuses to bind.
+		{"/Users/bob/Library/Application Support/Claude/forks",
+			"-Users-bob-Library-Application-Support-Claude-forks"},
+		// Multiple spaces in one segment, same rule.
+		{"/Users/bob/My Files/Q3 reports",
+			"-Users-bob-My-Files-Q3-reports"},
 	}
 	for _, tc := range cases {
 		if got := EncodeCwd(tc.cwd); got != tc.want {

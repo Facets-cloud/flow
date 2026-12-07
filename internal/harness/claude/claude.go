@@ -310,14 +310,23 @@ func runPS() ([]byte, error) {
 
 // EncodeCwd encodes an absolute cwd path for Claude Code's
 // ~/.claude/projects/<dir> directory naming. Empirically: the
-// characters `/`, `.`, and `_` are each replaced by `-`. Other
-// characters pass through unchanged.
+// characters `/`, `.`, `_`, and ` ` (space) are each replaced by `-`.
+// Other characters pass through unchanged.
 //
 // Samples:
 //
 //	/Users/alice/code/myapp                      → -Users-alice-code-myapp
 //	/Users/alice/.flow/tasks/foo/workspace       → -Users-alice--flow-tasks-foo-workspace
 //	/Users/alice/.cache/work/_default            → -Users-alice--cache-work--default
+//	/Users/bob/Library/Application Support/Claude/forks
+//	                                            → -Users-bob-Library-Application-Support-Claude-forks
+//
+// A space maps to `-` too: Claude Code names the project directory
+// from the cwd with spaces squashed, so a work_dir containing one
+// (every Claude desktop-app scratch workspace lives under
+// `~/Library/Application Support/Claude/...`) must encode the same
+// way or the transcript is looked up in a directory that does not
+// exist (#223).
 //
 // If CC introduces a new substitution in a future version, add the
 // char here and add a sample case to claude_test.go.
@@ -326,7 +335,7 @@ func runPS() ([]byte, error) {
 // fake transcript files at the encoded path; internal callers
 // (RenderTranscript) use this same function.
 func EncodeCwd(cwd string) string {
-	r := strings.NewReplacer("/", "-", ".", "-", "_", "-")
+	r := strings.NewReplacer("/", "-", ".", "-", "_", "-", " ", "-")
 	return r.Replace(cwd)
 }
 
