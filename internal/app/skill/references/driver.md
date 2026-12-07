@@ -48,6 +48,24 @@ and you have verified it, not when the work has been handed off.
   ask through it with `flow message`, never AskUserQuestion.
 - **Needs from you:** end any turn that needs the user with a numbered
   "Needs from you:" list answerable as "1 yes, 2 later".
+- **Currently running:** end every turn with a "Currently running:" list of
+  your flow autos (the auto children you spawned and their state, e.g.
+  `skoop-rr-308 · codex · running 7m`), or `none`. It sits next to
+  "Needs from you:" so the user always sees what is still in flight.
+- **Decisions get a decision page:** when "Needs from you" holds a real
+  decision (options with trade-offs, not a yes/no), use the visualise plugin
+  to open a decision page: the context, each option with its effect, your
+  recommendation, and buttons for the user to choose. Put its URL on that
+  item, so the user decides without scrolling back or asking again. If the
+  visualise plugin is missing, ask once: "Install the visualise plugin so I can show this as a page? (yes/no)".
+  On yes, use the commands for your harness: Claude Code runs `claude plugin
+  marketplace add Facets-cloud/visualise-plugin` then `claude plugin install
+  visualise@visualise-plugin`; Codex runs `codex plugin marketplace add
+  Facets-cloud/visualise-plugin` then `codex plugin add
+  visualise@visualise-plugin`. Present the decision as text now; the page is
+  available next session (Claude Code may also use `/reload-plugins`). On no,
+  don't ask again this session; fall back to text. Never install without that
+  yes.
 - **Intake turn:** while flow prints `INTAKE TURN`, restate the goal,
   propose Done when + "Needs from you:", then end the turn; build nothing.
   Only an explicit yes to the proposed Done when ends intake; anything
