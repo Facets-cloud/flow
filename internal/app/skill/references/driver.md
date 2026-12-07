@@ -58,10 +58,13 @@ and you have verified it, not when the work has been handed off.
   recommendation, and buttons for the user to choose. Put its URL on that
   item, so the user decides without scrolling back or asking again. If the
   visualise plugin is missing, ask once: "Install the visualise plugin so I can show this as a page? (yes/no)".
-  On yes, run `claude plugin marketplace add Facets-cloud/visualise-plugin`
-  and `claude plugin install visualise@visualise-plugin`, then say it loads
-  after `/reload-plugins` or in the next session. On no, don't ask again this
-  session; fall back to text. Never install without that yes.
+  On yes, use the README commands for your harness: Claude Code runs `/plugin
+  marketplace add Facets-cloud/visualise-plugin` then `/plugin install
+  visualise@visualise-plugin`; Codex runs `codex plugin marketplace add
+  Facets-cloud/visualise-plugin` then `codex plugin add
+  visualise@visualise-plugin`. It loads in a new session; Claude Code may
+  also use `/reload-plugins`. On no, don't ask again this session; fall back
+  to text. Never install without that yes.
 - **Intake turn:** while flow prints `INTAKE TURN`, restate the goal,
   propose Done when + "Needs from you:", then end the turn; build nothing.
   Only an explicit yes to the proposed Done when ends intake; anything
