@@ -11,6 +11,10 @@
 
 ## Unreleased
 
+- **`flow auto` / `flow do --auto` work under `FLOW_TERM=bg`.** An ambient
+  `FLOW_TERM=bg` no longer refuses `--auto` (it used to exit 2); `--auto`
+  takes its headless path. Only an explicit `--bg --auto` is refused.
+
 ## v0.1.6
 
 - **Failed turns read Stuck.** When an API error ends a turn (e.g. a usage
