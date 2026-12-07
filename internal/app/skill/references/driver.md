@@ -58,8 +58,8 @@ and you have verified it, not when the work has been handed off.
   recommendation, and buttons for the user to choose. Put its URL on that
   item, so the user decides without scrolling back or asking again. If the
   visualise plugin is missing, ask once: "Install the visualise plugin so I can show this as a page? (yes/no)".
-  On yes, use the README commands for your harness: Claude Code runs `/plugin
-  marketplace add Facets-cloud/visualise-plugin` then `/plugin install
+  On yes, use the commands for your harness: Claude Code runs `claude plugin
+  marketplace add Facets-cloud/visualise-plugin` then `claude plugin install
   visualise@visualise-plugin`; Codex runs `codex plugin marketplace add
   Facets-cloud/visualise-plugin` then `codex plugin add
   visualise@visualise-plugin`. It loads in a new session; Claude Code may

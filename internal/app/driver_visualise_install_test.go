@@ -14,8 +14,8 @@ func TestDriverOffersVisualiseInstallOnlyWithApproval(t *testing.T) {
 	doc := strings.Join(strings.Fields(string(b)), " ")
 	for _, want := range []string{
 		"Install the visualise plugin so I can show this as a page? (yes/no)",
-		"/plugin marketplace add Facets-cloud/visualise-plugin",
-		"/plugin install visualise@visualise-plugin",
+		"claude plugin marketplace add Facets-cloud/visualise-plugin",
+		"claude plugin install visualise@visualise-plugin",
 		"codex plugin marketplace add Facets-cloud/visualise-plugin",
 		"codex plugin add visualise@visualise-plugin",
 		"loads in a new session",
@@ -29,8 +29,8 @@ func TestDriverOffersVisualiseInstallOnlyWithApproval(t *testing.T) {
 		}
 	}
 	for _, stale := range []string{
-		"claude plugin marketplace add Facets-cloud/visualise-plugin",
-		"claude plugin install visualise@visualise-plugin",
+		"/plugin marketplace add Facets-cloud/visualise-plugin",
+		"/plugin install visualise@visualise-plugin",
 	} {
 		if strings.Contains(doc, stale) {
 			t.Errorf("driver.md still contains Claude-only command %q", stale)
