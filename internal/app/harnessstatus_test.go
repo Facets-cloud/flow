@@ -223,8 +223,8 @@ func TestMessageWakeResumesOnlyDownSessions(t *testing.T) {
 	harnessFindPID = func(string) int { return 0 }
 	var resumed []string
 	doBackgroundResume = func(slug, inject string) int {
-		if !strings.Contains(inject, "flow inbox pop") {
-			t.Errorf("inject %q lacks the inbox instruction", inject)
+		if inject != "" {
+			t.Errorf("resume should deliver mail in its kickoff, got extra injection %q", inject)
 		}
 		resumed = append(resumed, slug)
 		return 0

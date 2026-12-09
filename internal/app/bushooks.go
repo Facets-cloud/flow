@@ -13,35 +13,10 @@ import (
 	"flow/internal/harness"
 )
 
-// Message-bus hook handlers — strictly CLI/context primitives, no UI,
-// and NEVER consuming: hooks only INFORM that mail is pending; the sole
-// consumption paths are `flow inbox pop` and the agent's armed Monitor
-// loop. (Consuming in a hook would mark rows delivered while the
-// harness is free to drop the hook's output — silent mail loss.)
-//
-//	SessionStart      busSessionStartContext(): pending-count notices +
-//	                  the listener discipline (arm an inbox Monitor loop,
-//	                  re-arm on expiry; watch what you depend on).
-//	UserPromptSubmit  busPromptSubmitContext(): a HUMAN-TYPED prompt
-//	                  (isHumanPrompt) ACKS that session's own outbound
-//	                  human-directed messages (that is the answering
-//	                  mechanism, not inbox consumption) and marks the
-//	                  human mail SessionStart surfaced there seen; plus a
-//	                  pending count notice for the task's inbox.
-//	PreToolUse        busPreToolUseContext(): delta-gated surface of any
-//	                  just-arrived unread item (directed message OR
-//	                  broadcast) right before a tool runs, so a mid-turn
-//	                  "stop, don't do X" reaches the agent before the
-//	                  action it would cancel. Announced once per item
-//	                  (bus_surfaced, the HOOK record), so the same pending
-//	                  set never re-nudges across a turn's many tool calls.
-//	Stop              cmdHookStop(): marks the session idle, then the
-//	                  wake catch (unannounced mail → block with the
-//	                  notice), then the broadcast nudge.
-//
-// Every hook path claims through flowdb.ClaimUnsurfaced (the HOOK record),
-// so a hook announces a message once. Hooks never read the wake record: a
-// pushed notice may have been swallowed (see wake.go).
+// Message-bus hook handlers. PreToolUse and Stop deliver inline task
+// mail, using the hook record to avoid repeat surfaces. UserPromptSubmit
+// confirms inline pushes that reach the session as a prompt. Human mail
+// retains its separate seen-on-human-input handling.
 //
 // Hook code must never fail loud — errors degrade to silence.
 
@@ -51,35 +26,20 @@ import (
 const inboxMonitorLoop = "while true; do flow inbox pop --wait --timeout 300 --json; rc=$?; " +
 	"[ $rc -eq 3 ] && break; [ $rc -ne 0 ] && sleep 5; done"
 
-// autoRunNoListenerRule replaces the listener discipline in a headless
-// auto run. Nobody reads a background listener's output there: `pop`
-// acks each message into a file no agent looks at, and the listener dies
-// with the run, so mail sent to the child was silently lost. The child
-// pops its inbox in the foreground (so it sees what it acks) when the
-// PreToolUse notice says mail landed and before each report.
+const inlineMailRule = "Act on inline mail directly. If a flow-bus notice asks you to pop, run " +
+	"`flow inbox pop` in the foreground (one-shot, never --wait) until empty and act on each message. "
+
+// Auto runs cannot read a background listener's output before it acks mail.
 const autoRunNoListenerRule = " flow-bus, auto run: do NOT arm an inbox listener — no Monitor, " +
 	"no background `flow inbox pop --wait`, no `flow watch`; flow refuses `pop --wait` here. " +
-	"Report with `flow message` and never wait for a reply. When a flow-bus notice says mail landed, and " +
-	"before each report and before `flow done`, run `flow inbox pop` in the foreground (one-shot, never " +
-	"--wait): it shows you one message; repeat until empty and act on what it says."
+	"Report with `flow message` and never wait for a reply. " + inlineMailRule
 
-// codexNoListenerRule replaces the Monitor discipline in an interactive
-// Codex session. Codex has no Monitor tool, and its shell tool kills a
-// backgrounded child as soon as the command returns (measured on
-// codex-cli 0.166: under 0.5s), so the old "background `flow inbox pop
-// --wait`" fallback never listened. Worse, mail already pending when it
-// was armed got acked at once into output the model never read, and was
-// lost. Mail reaches a Codex session through the flow-bus notices instead
-// (PreToolUse while it works, UserPromptSubmit when the user types), and
-// it pops in the foreground.
 const codexNoListenerRule = " flow-bus, Codex session: do NOT arm an inbox listener — Codex has no " +
 	"Monitor and kills background shell jobs when the command returns, so a background " +
 	"`flow inbox pop --wait` would ack your mail unseen (flow refuses `pop --wait` here). Mail " +
-	"reaches you as flow-bus notices before your tool calls, at turn end, and (when idle) as a queued prompt. When a notice " +
-	"says mail landed or is pending, run `flow inbox pop` in the foreground (one-shot, never --wait): " +
-	"it shows you one message; repeat until empty and act on what it says. Still subscribe to what " +
-	"this task depends on: `flow watch <task-or-project-slug>` (tasks you create from this session " +
-	"are watched automatically); their reports arrive the same way."
+	"reaches you as flow-bus notices before your tool calls, at turn end, or as a queued prompt. " +
+	inlineMailRule + "Subscribe to what this task depends on: `flow watch <task-or-project-slug>` " +
+	"(tasks you create from this session are watched automatically)."
 
 // codexSandboxRule rides along with codexNoListenerRule. A regular Codex
 // session runs in the workspace-write sandbox, where flow.db is read-only
@@ -96,33 +56,19 @@ const codexSandboxRule = " flow in Codex's sandbox: run flow commands BARE — n
 // session itself (socket, or the asyncRewake fallback), so a listener
 // would only re-arm every 30 minutes for nothing.
 const wakeNoListenerRule = " flow-bus: mail reaches you automatically — don't arm a listener (no Monitor, " +
-	"no background `flow inbox pop --wait`). When a flow-bus notice says mail landed, run `flow inbox pop` in " +
-	"the foreground (one-shot), repeat until empty, and act on each. Subscribe to what this task depends on: " +
+	"no background `flow inbox pop --wait`). " + inlineMailRule + "Subscribe to what this task depends on: " +
 	"`flow watch <task-or-project-slug>` (tasks you create from this session are watched automatically)."
 
-// prxNoListenerRule replaces the Monitor discipline in an interactive prx
-// session. prx's `monitor` tool polls a command on an interval instead of
-// streaming, and its shell carries no PRAXIS_SESSION_ID, so it can't run
-// flow's inbox loop; a backgrounded `pop --wait` would ack mail into job
-// output nobody reads. Mail arrives as flow-bus hook notices instead.
+// prx and Antigravity cannot stream the output of background listeners.
 const prxNoListenerRule = " flow-bus, prx session: do NOT arm an inbox listener (no `monitor`, no " +
 	"background `flow inbox pop --wait`; flow refuses `pop --wait` here). Mail reaches you as flow-bus " +
-	"notices before your tool calls and when the user types. When a notice says mail landed or is pending, " +
-	"run `flow inbox pop` in the foreground (one-shot, never --wait): it shows you one message; repeat until " +
-	"empty and act on what it says. Still subscribe to what this task depends on: `flow watch " +
-	"<task-or-project-slug>` (tasks you create from this session are watched automatically); their reports " +
-	"arrive the same way."
+	"notices before your tool calls. " + inlineMailRule + "Subscribe to what this task depends on: " +
+	"`flow watch <task-or-project-slug>` (tasks you create from this session are watched automatically)."
 
-// agyNoListenerRule replaces the Monitor discipline in an interactive
-// Antigravity session: agy has no streaming monitor tool and no push
-// channel flow can use, so mail arrives as flow-bus hook notices (before
-// each model call and at turn end).
 const agyNoListenerRule = " flow-bus, Antigravity session: do NOT arm an inbox listener (no background " +
 	"`flow inbox pop --wait`; flow refuses `pop --wait` here). Mail reaches you as flow-bus notices between " +
-	"your steps and when the user types. When a notice says mail landed or is pending, run `flow inbox pop` " +
-	"in the foreground (one-shot, never --wait): it shows you one message; repeat until empty and act on what " +
-	"it says. Still subscribe to what this task depends on: `flow watch <task-or-project-slug>` (tasks you " +
-	"create from this session are watched automatically); their reports arrive the same way."
+	"your steps and at turn end. " + inlineMailRule + "Subscribe to what this task depends on: " +
+	"`flow watch <task-or-project-slug>` (tasks you create from this session are watched automatically)."
 
 // sessionHarness names the harness the current session runs under: the
 // bound task's pin, else the ambient harness of this process (a tool
@@ -175,7 +121,9 @@ func busSessionStartContext() string {
 	var b strings.Builder
 	b.WriteString(surfaceHumanMail(db, s.SessionID))
 	if s.TaskSlug != "" {
-		b.WriteString(pendingTaskNotice(db, s.TaskSlug))
+		if !inlineTaskWake(db, s.TaskSlug) {
+			b.WriteString(pendingTaskNotice(db, s.TaskSlug))
+		}
 		t, _ := flowdb.GetTask(db, s.TaskSlug)
 		if isAutoRunSession(t) {
 			b.WriteString(autoRunNoListenerRule)
@@ -239,11 +187,10 @@ func busPromptSubmitContext() string {
 				m.ID, m.Body, fmtBusWait(m.WaitedS)))
 		}
 	}
-	// A wake notice that arrived as this prompt already says it all — and
-	// proves the push was delivered: record the pending set as shown, so
-	// PreToolUse and the Stop check do not repeat it.
 	if s.TaskSlug != "" {
-		if strings.Contains(hookPrompt, harness.WakeMarker) {
+		if inlineTaskWake(db, s.TaskSlug) {
+			ackWakePrompt(db, s.TaskSlug, s.SessionID, hookPrompt)
+		} else if strings.Contains(hookPrompt, harness.WakeMarker) {
 			_, _ = flowdb.ClaimUnsurfaced(db, s.TaskSlug)
 		} else {
 			b.WriteString(pendingTaskNotice(db, s.TaskSlug))
@@ -252,38 +199,44 @@ func busPromptSubmitContext() string {
 	return b.String()
 }
 
-// busPreToolUseContext returns extra PreToolUse context (may be "").
+// emitBusPreToolUseContext delivers unread mail in the next tool context.
 // It surfaces UNREAD inbox mail of any kind — directed messages AND
 // broadcasts — that arrived since it last announced, so a mid-turn item
 // ("stop, don't do X") reaches the agent BEFORE it runs the tool that
 // item might change or cancel.
-//
-// Delta-gated and inform-only. PreToolUse fires on every tool call, and
-// hooks never consume (marking rows delivered here would silently lose
-// mail the harness is free to drop), so a raw pending count would re-nudge
-// the same set on every call. Instead it announces only rows absent
-// from the bus_surfaced high-water mark, then records them — each item is
-// surfaced at most once, and quiet tool calls stay silent. Broadcasts are
-// included: any unread item can bear on the pending action, and the
-// delta-gate keeps each to a single surface (no per-call spam).
-func busPreToolUseContext() string {
+func emitBusPreToolUseContext(emit func(string) int) int {
 	db, err := openBusDB()
 	if err != nil {
-		return ""
+		return emit("")
 	}
 	defer db.Close()
 	s := currentBusSender()
 	if s.TaskSlug == "" {
-		return ""
+		return emit("")
 	}
 	// A tool is about to run: the session is mid-turn (busy). This also
 	// covers turns that start without a UserPromptSubmit (a pushed wake).
 	_ = flowdb.TouchSessionActivity(db, s.TaskSlug, time.Now())
+	if inlineTaskWake(db, s.TaskSlug) {
+		batch := claimHookWake(db, s.TaskSlug)
+		if len(batch.rows) == 0 {
+			return emit("")
+		}
+		rc := emit(batch.notice())
+		if rc == 0 {
+			batch.ack(db, s.TaskSlug, s.SessionID)
+		}
+		return rc
+	}
 	// Atomic claim in the HOOK record: rows no hook path showed yet. A
 	// wake push does not count — it may have been swallowed.
 	msgs, err := flowdb.ClaimUnsurfaced(db, s.TaskSlug)
 	if err != nil || len(msgs) == 0 {
-		return ""
+		return emit("")
+	}
+	if externalBusIntake(db, s.TaskSlug) {
+		n, _ := flowdb.PendingCountForTask(db, s.TaskSlug)
+		return emit(wakeNotice(max(n, len(msgs))))
 	}
 	// Prefer urgent: stable-partition urgent to the front (queryBusMsgs
 	// already ordered oldest-first within each group) so the lead excerpt
@@ -313,12 +266,12 @@ func busPreToolUseContext() string {
 	if urgent > 0 {
 		urgentNote = fmt.Sprintf(" (%d URGENT)", urgent)
 	}
-	return fmt.Sprintf(
+	return emit(fmt.Sprintf(
 		" flow-bus: %s%s just landed in this session's inbox — it may change or cancel the "+
 			"action you're about to take. Top: [%s] %q. Read it BEFORE proceeding: "+
 			"`flow inbox pop`%s. Inform-only — you have "+
 			"NOT consumed it; this notice will not repeat for these message(s).",
-		subject, urgentNote, lead.ID, busSnippet(lead.Body), how)
+		subject, urgentNote, lead.ID, busSnippet(lead.Body), how))
 }
 
 // humanSurfaceMax caps how many human-mail items a notice shows inline.
@@ -458,7 +411,18 @@ func cmdHookStop(args []string) int {
 	slug := t.Slug
 	if !isAutoRunSession(t) {
 		_ = flowdb.SetSessionState(db, slug, flowdb.SessionIdle, time.Now())
-		if wakeActive() {
+		if wakeActive() && inlineTaskWake(db, slug) {
+			batch := claimHookWake(db, slug)
+			if len(batch.rows) > 0 {
+				rc := emitStopBlock(batch.notice())
+				if rc == 0 {
+					batch.ack(db, slug, t.SessionID.String)
+					_ = flowdb.SetSessionState(db, slug, flowdb.SessionBusy, time.Now())
+					blocked = true
+				}
+				return rc
+			}
+		} else if wakeActive() {
 			if won, _ := flowdb.ClaimUnsurfaced(db, slug); len(won) > 0 {
 				_ = flowdb.SetSessionState(db, slug, flowdb.SessionBusy, time.Now())
 				n, _ := flowdb.PendingCountForTask(db, slug)

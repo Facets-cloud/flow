@@ -45,6 +45,7 @@ func stubWaker(t *testing.T, f *fakeWaker) {
 	wakeAdapterFor = func(*flowdb.Task) harness.Waker { return f }
 	t.Cleanup(func() { wakeAdapterFor = orig })
 	t.Setenv(wakeOffEnv, "")
+	t.Setenv("FLOW_WAKE_INLINE", "")
 }
 
 // wakeSetup: a bound in-progress task "w" (session sid-w) plus a sender
@@ -69,6 +70,19 @@ func sendTo(t *testing.T, slug, body string) string {
 	})
 }
 
+func receiveWakePrompt(t *testing.T, sid, notice string) {
+	t.Helper()
+	oldSID := hookSessionID
+	defer func() { hookSessionID = oldSID }()
+	payload, err := json.Marshal(map[string]string{"session_id": sid, "prompt": notice})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withHookStdin(t, string(payload), func() {
+		captureStdout(t, func() { cmdHookUserPromptSubmit(nil) })
+	})
+}
+
 func TestWakeIdleLiveSessionPushesNotice(t *testing.T) {
 	db := wakeSetup(t)
 	f := &fakeWaker{live: true}
@@ -83,14 +97,21 @@ func TestWakeIdleLiveSessionPushesNotice(t *testing.T) {
 		t.Fatalf("pushes = %d, want 1", len(f.pushes))
 	}
 	n := f.pushes[0].Notice
-	for _, want := range []string{harness.WakeMarker, "1 new message", "flow inbox pop"} {
+	for _, want := range []string{harness.WakeMarker, "1 new message", "from user", "> hello there"} {
 		if !strings.Contains(n, want) {
 			t.Errorf("notice %q missing %q", n, want)
 		}
 	}
-	if strings.Contains(n, "hello there") {
-		t.Errorf("notice must not carry the body (the bus stays the source of truth): %q", n)
+	if n, _ := flowdb.PendingCountForTask(db, "w"); n != 1 {
+		t.Fatalf("push without a receipt consumed mail: pending=%d", n)
 	}
+	receiveWakePrompt(t, "sid-w", n)
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-w")
+	pop := captureStdout(t, func() { cmdInbox([]string{"pop"}) })
+	if !strings.Contains(pop, "inbox empty") {
+		t.Errorf("delivered body was not consumed: %q", pop)
+	}
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	if f.pushes[0].SessionID != "sid-w" {
 		t.Errorf("pushed to %q", f.pushes[0].SessionID)
 	}
@@ -103,13 +124,12 @@ func TestWakeIdleLiveSessionPushesNotice(t *testing.T) {
 	if len(f.pushes) != 1 || !strings.Contains(out, "stored: session busy") {
 		t.Errorf("burst re-woke: pushes=%d out=%q", len(f.pushes), out)
 	}
-	// The push is only the wake record: the hooks still see both rows (a
-	// push may be swallowed), and wake will not push for "hello" again.
+	// Only the new message remains for the hooks.
 	if got, _ := flowdb.ClaimWakeNudge(db, "w", time.Time{}, false, time.Now()); len(got) != 1 || got[0].Body != "second" {
 		t.Errorf("wake claim after push = %d rows", len(got))
 	}
-	if got, _ := flowdb.ClaimUnsurfaced(db, "w"); len(got) != 2 {
-		t.Errorf("hook record after push = %d rows, want 2", len(got))
+	if got, _ := flowdb.ClaimUnsurfaced(db, "w"); len(got) != 1 || got[0].Body != "second" {
+		t.Errorf("hook record after push = %+v, want only second", got)
 	}
 }
 
@@ -208,6 +228,62 @@ func TestWakeStaleBusyCountsAsIdle(t *testing.T) {
 	}
 }
 
+func TestWakeInlineCapsDeliveryAtFive(t *testing.T) {
+	db := wakeSetup(t)
+	f := &fakeWaker{live: true}
+	stubWaker(t, f)
+	_ = flowdb.SetSessionState(db, "w", flowdb.SessionBusy, time.Now())
+	for i := 1; i <= 6; i++ {
+		sendTo(t, "w", "mail "+strconv.Itoa(i))
+	}
+	_ = flowdb.SetSessionState(db, "w", flowdb.SessionIdle, time.Now())
+	sendTo(t, "w", "mail 7")
+	if len(f.pushes) != 1 {
+		t.Fatalf("pushes = %d, want 1", len(f.pushes))
+	}
+	notice := f.pushes[0].Notice
+	for i := 1; i <= 5; i++ {
+		if !strings.Contains(notice, "> mail "+strconv.Itoa(i)) {
+			t.Errorf("mail %d missing from %q", i, notice)
+		}
+	}
+	if !strings.Contains(notice, "+2 more: run flow inbox pop") || strings.Contains(notice, "> mail 6") || strings.Contains(notice, "> mail 7") {
+		t.Errorf("unexpected overflow notice: %q", notice)
+	}
+	receiveWakePrompt(t, "sid-w", notice)
+	pending, err := flowdb.PendingForTask(db, "w")
+	if err != nil || len(pending) != 2 || pending[0].Body != "mail 6" || pending[1].Body != "mail 7" {
+		t.Errorf("wrong overflow rows remain: %+v, err=%v", pending, err)
+	}
+}
+
+func TestWakeExternalIntakeStaysCountOnly(t *testing.T) {
+	db := wakeSetup(t)
+	f := &fakeWaker{live: true}
+	stubWaker(t, f)
+	if err := flowdb.AddTaskTag(db, "w", "bus:external-intake"); err != nil {
+		t.Fatal(err)
+	}
+	sendTo(t, "w", "external delivery body")
+	if len(f.pushes) != 1 {
+		t.Fatalf("pushes = %d, want 1", len(f.pushes))
+	}
+	notice := f.pushes[0].Notice
+	if !strings.Contains(notice, "flow inbox pop") || strings.Contains(notice, "external delivery body") {
+		t.Errorf("external intake must receive a count-only wake: %q", notice)
+	}
+	receiveWakePrompt(t, "sid-w", notice)
+	_ = flowdb.SetSessionState(db, "w", flowdb.SessionBusy, time.Now())
+	sendTo(t, "w", "second external message")
+	if ctx := preToolUseSID(t, "sid-w"); strings.Contains(ctx, "second external message") || !strings.Contains(ctx, "flow inbox pop") {
+		t.Errorf("external intake must receive a count-only tool notice: %q", ctx)
+	}
+	stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`)
+	if n, err := flowdb.PendingCountForTask(db, "w"); err != nil || n != 2 {
+		t.Fatalf("external intake must retain unread rows: pending=%d, err=%v", n, err)
+	}
+}
+
 // A failed push releases its claim, so the Stop check / waiter /
 // PreToolUse can still announce the message.
 func TestWakePushFailureReleasesClaim(t *testing.T) {
@@ -220,6 +296,9 @@ func TestWakePushFailureReleasesClaim(t *testing.T) {
 	}
 	if got, _ := flowdb.ClaimWakeNudge(db, "w", time.Time{}, false, time.Now()); len(got) != 1 {
 		t.Fatal("failed push kept its wake claim")
+	}
+	if pending, err := flowdb.PendingForTask(db, "w"); err != nil || len(pending) != 1 || pending[0].Body != "x" {
+		t.Errorf("wrong rows pending after push failure: %+v, err=%v", pending, err)
 	}
 	if st, _ := flowdb.GetSessionState(db, "w"); st.State == flowdb.SessionBusy {
 		t.Error("failed push must not mark the session busy")
@@ -298,9 +377,12 @@ func TestStopHookCatchesUnsurfacedMail(t *testing.T) {
 		t.Fatalf("parse %q: %v", out, err)
 	}
 	reason, _ := parsed["reason"].(string)
-	if parsed["decision"] != "block" || !strings.Contains(reason, "flow inbox pop") ||
+	if parsed["decision"] != "block" || !strings.Contains(reason, "> late news") ||
 		!strings.Contains(reason, harness.WakeMarker) {
 		t.Fatalf("stop must block with the notice: %s", out)
+	}
+	if n, err := flowdb.PendingCountForTask(db, "w"); err != nil || n != 0 {
+		t.Fatalf("pending after Stop = %d, err=%v", n, err)
 	}
 	// The turn continues: still busy, so a concurrent sender stays quiet.
 	if st, _ := flowdb.GetSessionState(db, "w"); st.State != flowdb.SessionBusy {
@@ -492,11 +574,11 @@ func TestInboxWaitRewakeIdle(t *testing.T) {
 	_ = flowdb.SetSessionState(db, "w", flowdb.SessionIdle, time.Now())
 	sendTo(t, "w", "x")
 	rc, _, errOut := runInboxWait(t, `{"session_id":"sid-w","hook_event_name":"Stop"}`, "--rewake", "--timeout", "3")
-	if rc != 2 || !strings.Contains(errOut, harness.WakeMarker) || !strings.Contains(errOut, "flow inbox pop") {
+	if rc != 2 || !strings.Contains(errOut, harness.WakeMarker) || !strings.Contains(errOut, "> x") {
 		t.Fatalf("rc=%d stderr=%q", rc, errOut)
 	}
-	if n, _ := flowdb.PendingCountForTask(db, "w"); n != 1 {
-		t.Fatal("rewake consumed mail")
+	if n, _ := flowdb.PendingCountForTask(db, "w"); n != 0 {
+		t.Fatal("rewake left delivered mail pending")
 	}
 	if st, _ := flowdb.GetSessionState(db, "w"); st.State != flowdb.SessionBusy {
 		t.Errorf("the rewake starts a turn: state=%q", st.State)
@@ -679,7 +761,11 @@ func TestSwallowedPushStopBlocksOnce(t *testing.T) {
 		t.Fatal("setup: no push")
 	}
 	out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`)
-	if !strings.Contains(out, `"block"`) || !strings.Contains(out, "flow inbox pop") {
+	var result struct{ Decision, Reason string }
+	if err := json.Unmarshal([]byte(out), &result); err != nil {
+		t.Fatalf("parse Stop output: %v", err)
+	}
+	if result.Decision != "block" || !strings.Contains(result.Reason, "> x") {
 		t.Fatalf("Stop must block on the swallowed mail: %q", out)
 	}
 	if out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":true}`); strings.TrimSpace(out) != "" {
@@ -739,8 +825,8 @@ func TestWaiterRenudgesSwallowedPushOnce(t *testing.T) {
 	if rc, _, out := runInboxWait(t, `{"session_id":"sid-w"}`, "--rewake", "--timeout", "3"); rc != 0 {
 		t.Fatalf("second re-nudge for the same batch: rc=%d out=%q", rc, out)
 	}
-	if n, _ := flowdb.PendingCountForTask(db, "w"); n != 1 {
-		t.Fatal("waiter consumed mail")
+	if n, _ := flowdb.PendingCountForTask(db, "w"); n != 0 {
+		t.Fatal("waiter left delivered mail pending")
 	}
 }
 

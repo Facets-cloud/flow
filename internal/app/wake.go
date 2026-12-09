@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -30,13 +32,10 @@ import (
 //	   ▼                                        Stop check at turn end
 //	mark busy (the notice starts a turn)
 //
-// Two records (see flowdb/wake.go): the push writes only the WAKE record,
-// which coalesces pushes. The hooks read and write only the HOOK record
-// (bus_surfaced). A push can be swallowed silently (Claude socket
-// hold/refuse or a stale token; a `codex queue` Warning with exit 0), so a
-// push never hides mail from the hooks: PreToolUse and the Stop check
-// still announce it. A delivered push proves itself: its prompt reaches
-// UserPromptSubmit, which records the hook side.
+// The push and hook records track wake attempts separately from reads.
+// A pushed inline batch is acknowledged only when UserPromptSubmit sees
+// it. Socket and queue success do not prove the prompt was delivered.
+// The hooks can still deliver rows from a swallowed push.
 //
 // Claude also arms an asyncRewake waiter (`flow inbox wait --rewake`): it
 // nudges an idle session's mail nobody pushed or showed, and re-nudges
@@ -104,14 +103,156 @@ func wakeStateDir() string {
 	return filepath.Join(root, "wake")
 }
 
-// wakeNotice is the text pushed into a session (and the Stop block
-// reason): a count and the command, never sender/subject/body — the bus
-// stays the source of truth. WakeMarker keeps isHumanPrompt from taking
-// it for the human typing.
+// wakeNotice is the count-only notice used by the opt-out and inbox wait.
 func wakeNotice(pending int) string {
 	return fmt.Sprintf("%s %d new message(s) in this session's flow inbox. Run `flow inbox pop` "+
 		"in the foreground now (one-shot, never --wait), repeat until it says empty, and act on each.",
 		harness.WakeMarker, pending)
+}
+
+const (
+	wakeInlineEnv    = "FLOW_WAKE_INLINE"
+	wakeInlineLimit  = 5
+	wakeInlineHeader = harness.WakeMarker + " inline "
+)
+
+func inlineTaskWake(db *sql.DB, slug string) bool {
+	return os.Getenv(wakeInlineEnv) != "off" && !externalBusIntake(db, slug)
+}
+
+func externalBusIntake(db *sql.DB, slug string) bool {
+	tags, err := flowdb.GetTaskTags(db, slug)
+	return err != nil || slices.Contains(tags, "bus:external-intake")
+}
+
+// wakeBatch carries exactly the rows represented in the notice. The
+// overflow count includes pending rows intentionally left in the inbox.
+type wakeBatch struct {
+	rows    []*flowdb.BusMessage
+	pending int
+	inline  bool
+}
+
+func newWakeBatch(rows []*flowdb.BusMessage, pending int) wakeBatch {
+	// Preserve the hook's urgent-first ordering and FIFO within each group.
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Urgent && !rows[j].Urgent })
+	return wakeBatch{rows: rows[:min(len(rows), wakeInlineLimit)], pending: max(len(rows), pending), inline: true}
+}
+
+func pendingWakeBatch(db *sql.DB, slug string) wakeBatch {
+	if inlineTaskWake(db, slug) {
+		if rows, err := flowdb.PendingForTask(db, slug); err == nil {
+			return newWakeBatch(rows, len(rows))
+		}
+	}
+	n, _ := flowdb.PendingCountForTask(db, slug)
+	return wakeBatch{pending: n}
+}
+
+func (b wakeBatch) notice() string {
+	if len(b.rows) == 0 {
+		return wakeNotice(b.pending)
+	}
+	var out strings.Builder
+	out.WriteString(wakeInlineHeader)
+	for i, m := range b.rows {
+		if i > 0 {
+			out.WriteByte(' ')
+		}
+		out.WriteString(m.ID)
+	}
+	fmt.Fprintf(&out, "\n%d new message(s) delivered below. Act on the mail before proceeding.\n", len(b.rows))
+	for _, m := range b.rows {
+		fmt.Fprintf(&out, "\nmsg %s from %s", m.ID, busFrom(m))
+		if m.Urgent {
+			out.WriteString(" (URGENT)")
+		}
+		if m.ReplyTo != "" {
+			fmt.Fprintf(&out, " (reply_to %s)", m.ReplyTo)
+		}
+		if len(m.Options) > 0 {
+			fmt.Fprintf(&out, " (options: %q)", m.Options)
+		}
+		out.WriteByte('\n')
+		// Prefix every line, including lines containing Markdown fences.
+		body := strings.ReplaceAll(strings.ReplaceAll(m.Body, "\r\n", "\n"), "\r", "\\r")
+		for _, line := range strings.Split(body, "\n") {
+			fmt.Fprintf(&out, "> %s\n", line)
+		}
+		for _, a := range attachmentsJSON(m) {
+			fmt.Fprintf(&out, "> Attachment: %q (%d bytes)\n", a.Path, a.Size)
+		}
+	}
+	if more := b.pending - len(b.rows); more > 0 {
+		fmt.Fprintf(&out, "\n+%d more: run flow inbox pop in the foreground until empty.\n", more)
+	}
+	return strings.TrimSpace(out.String())
+}
+
+// claimForHook keeps concurrent hook surfaces from announcing the same
+// row. Overflow rows stay eligible for later delivery.
+func (b wakeBatch) claimForHook(db *sql.DB, slug string) wakeBatch {
+	ids := make([]string, 0, len(b.rows))
+	for _, m := range b.rows {
+		ids = append(ids, m.ID)
+	}
+	won, _ := flowdb.ClaimSurfacedIDs(db, slug, ids)
+	rows := make([]*flowdb.BusMessage, 0, len(won))
+	for _, m := range b.rows {
+		for _, id := range won {
+			if m.ID == id {
+				rows = append(rows, m)
+				break
+			}
+		}
+	}
+	b.pending -= len(b.rows) - len(rows)
+	b.rows = rows
+	return b
+}
+
+func claimHookWake(db *sql.DB, slug string) wakeBatch {
+	rows, _ := flowdb.PendingUnsurfacedForTask(db, slug)
+	if len(rows) == 0 {
+		return wakeBatch{}
+	}
+	n, _ := flowdb.PendingCountForTask(db, slug)
+	return newWakeBatch(rows, n).claimForHook(db, slug)
+}
+
+func (b wakeBatch) ack(db *sql.DB, slug, sessionID string) {
+	c := (busSender{Assignee: busUser, TaskSlug: slug, SessionID: sessionID}).consumer("wake")
+	for _, m := range b.rows {
+		if _, err := flowdb.ClaimAcked(db, m, c); err != nil {
+			return // still pending; another delivery can retry
+		}
+	}
+}
+
+// ackWakePrompt checks the recipient's own pending inbox and consumes
+// only the IDs encoded in an inline notice's header. In particular, new
+// arrivals between the push and the hook are left for subsequent hooks.
+func ackWakePrompt(db *sql.DB, slug, sessionID, prompt string) {
+	_, after, ok := strings.Cut(prompt, wakeInlineHeader)
+	if !ok {
+		return
+	}
+	header, _, ok := strings.Cut(after, "\n")
+	ids := strings.Fields(header)
+	if !ok || len(ids) == 0 || len(ids) > wakeInlineLimit {
+		return
+	}
+	rows, _ := flowdb.PendingForTask(db, slug)
+	batch := wakeBatch{}
+	for _, m := range rows {
+		for _, id := range ids {
+			if m.ID == id {
+				batch.rows = append(batch.rows, m)
+				break
+			}
+		}
+	}
+	batch.ack(db, slug, sessionID)
 }
 
 // wakeResult is what wakeTask did for one inserted message.
@@ -177,7 +318,7 @@ func wakeTask(db *sql.DB, slug string) wakeResult {
 	case t.Status != "in-progress":
 		return stored("task " + t.Status)
 	case t.AutoRunStatus.Valid && t.AutoRunStatus.String == "running":
-		return stored("auto run (it pops in the foreground)")
+		return stored("auto run (its hooks deliver mail)")
 	case !t.SessionID.Valid || t.SessionID.String == "":
 		return stored("no session")
 	}
@@ -200,11 +341,11 @@ func wakeTask(db *sql.DB, slug string) wakeResult {
 	if len(won) == 0 {
 		return stored("already pushed to the session")
 	}
-	n, _ := flowdb.PendingCountForTask(db, slug)
-	if n < len(won) {
-		n = len(won)
+	batch := pendingWakeBatch(db, slug)
+	if batch.pending == 0 {
+		return stored("already read")
 	}
-	req.Notice = wakeNotice(n)
+	req.Notice = batch.notice()
 	detail, err := w.Wake(req)
 	if err != nil {
 		ids := make([]string, len(won))
@@ -443,6 +584,19 @@ func rewakeWait(timeout time.Duration, src string) int {
 			if len(won) == 0 {
 				won, _ = flowdb.ClaimWakeRenudge(db, t.Slug, renudge)
 			}
+			if inlineTaskWake(db, t.Slug) {
+				n, _ := flowdb.PendingCountForTask(db, t.Slug)
+				batch := newWakeBatch(won, n).claimForHook(db, t.Slug)
+				if len(batch.rows) > 0 {
+					if _, err := fmt.Fprintln(os.Stderr, batch.notice()); err == nil {
+						batch.ack(db, t.Slug, t.SessionID.String)
+						_ = flowdb.SetSessionState(db, t.Slug, flowdb.SessionBusy, time.Now())
+						return 2
+					}
+				}
+				time.Sleep(rewakePoll)
+				continue
+			}
 			// The exit-2 stderr IS the delivery: it lands in context without
 			// passing UserPromptSubmit, so claim the hook side here or
 			// PreToolUse/Stop would repeat it (an extra turn). Announce only
@@ -475,7 +629,11 @@ func rewakeWait(timeout time.Duration, src string) int {
 // inject as its first input (`flow do <slug> --bg --with <inject>`).
 // Tests replace it.
 var doBackgroundResume = func(slug, inject string) int {
-	return cmdDo([]string{slug, "--bg", "--with", inject})
+	args := []string{slug, "--bg"}
+	if inject != "" {
+		args = append(args, "--with", inject)
+	}
+	return cmdDo(args)
 }
 
 // wakeResume is `flow message --wake`: when the recipient task's session
@@ -497,8 +655,14 @@ func wakeResume(db *sql.DB, slug string) string {
 	if claim == "" {
 		return msg
 	}
-	n, _ := flowdb.PendingCountForTask(db, slug)
-	if rc := doBackgroundResume(slug, wakeNotice(n)); rc != 0 {
+	// In inline mode, flow do adds the batch to the kickoff. The resumed
+	// session's prompt hook acknowledges it when it actually arrives.
+	inject := ""
+	if !inlineTaskWake(db, slug) {
+		n, _ := flowdb.PendingCountForTask(db, slug)
+		inject = wakeNotice(n)
+	}
+	if rc := doBackgroundResume(slug, inject); rc != 0 {
 		_ = os.Remove(claim) // let the next wake retry
 		return fmt.Sprintf("wake: resume failed (flow do %s --bg exited %d)", slug, rc)
 	}

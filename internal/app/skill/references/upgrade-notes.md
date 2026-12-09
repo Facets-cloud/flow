@@ -11,6 +11,10 @@
 
 ## Unreleased
 
+- **Task mail arrives inline.** Act on the message bodies in wake and hook
+  notices. Pop only when a notice asks for it. `FLOW_WAKE_INLINE=off` and
+  the `bus:external-intake` tag preserve count-only delivery.
+
 ## v0.1.6
 
 - **Failed turns read Stuck.** When an API error ends a turn (e.g. a usage

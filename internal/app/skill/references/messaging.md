@@ -1,9 +1,8 @@
 # Message bus — full reference (§4.18)
 
 flow's bus is mail between sessions and the human. One SQLite-backed
-store in flow.db; `flow inbox pop` is the consumption verb. Mail model: a
-message is **unread** until consumed, then **read**. Hooks NEVER consume —
-they only report pending counts. flow ships no notification UI; the user
+store in flow.db. A message is **unread** until consumed by inline delivery,
+`flow inbox pop`, or an explicit read. flow ships no notification UI; the user
 polls their own queue however they like.
 
 ## The two purposes — pick the verb by intent
@@ -70,11 +69,9 @@ with no human watching. Its prompt carries the rule:
   background `flow inbox pop --wait` loop, or `flow watch`: nobody reads a
   headless listener's output, so `pop` would ack mail into a void and the
   listener dies with the run (flow refuses `pop --wait` under
-  `FLOW_AUTO_RUN`, exit 3, so a stray loop stops). Instead, when the
-  PreToolUse notice says mail landed, and before each report and `flow
-  done`, it runs a one-shot `flow inbox pop` in the foreground, repeats
-  until empty, and acts on what it reads. A parent's mid-run instruction
-  therefore reaches the child at its next tool call.
+  `FLOW_AUTO_RUN`, exit 3, so a stray loop stops). A parent's instruction
+  is delivered inline before the child's next tool call. Act on it
+  directly and pop in the foreground only when a notice asks.
 
 **Need a decision while the user may be away → ask with choices.**
 
@@ -210,16 +207,21 @@ message`, a watched `flow broadcast`, child reports, dead-child pings).
       busy → PreToolUse notice before your next tool call, or the Stop
              check blocks the turn's end with the notice
 
-A push can be swallowed, so it never hides mail: your hooks (PreToolUse,
-Stop) still announce anything no hook has shown you, and an idle Claude
-session whose push went unread gets one waiter re-nudge ~30s later. Codex
-has no waiter: a swallowed `codex queue` waits for the next prompt or send. You may see a push
-and a PreToolUse line for the same mail — pop once, it is one message. The notice is a count + "run `flow inbox pop`" tagged
-`[flow-bus wake]`; it never counts as the human typing. On a notice: one-
-shot `flow inbox pop` in the foreground, repeat until empty, act on each.
+A `[flow-bus wake]` notice shows up to five messages. Act on those
+messages directly. Pop in the foreground until empty when the notice
+says `+N more` or is count-only and asks you to pop. Set
+`FLOW_WAKE_INLINE=off` to restore count-only delivery. Tasks tagged
+`bus:external-intake` always use count-only delivery so their external
+reader can consume their mail.
+
+A push can be swallowed. The receiving prompt hook acknowledges only
+the message IDs in the prompt, and PreToolUse and Stop can still deliver
+unread mail. An idle Claude session whose push went unread gets one
+waiter re-nudge after roughly 30 seconds. Codex has no waiter, so a
+swallowed queue push waits for the next prompt or send. A wake notice
+never counts as the human typing.
 `flow message` prints what happened: `woke <slug>` or `stored: <reason>`.
-Never woken: closed tasks, auto runs (they pop in the foreground), the
-human. `flow inbox wait` is the non-acking wait (returns when unannounced
+Push excludes closed tasks, auto runs, and the human. `flow inbox wait` is the non-acking wait (returns when unannounced
 mail lands; leaves it unread).
 
 ## Fallback: listener discipline (wake off: `FLOW_NO_WAKE=1`)
@@ -273,9 +275,8 @@ session (interactive or auto) arms no listener; flow refuses `pop --wait`
 there (exit 3) and the SessionStart hook says so. Mail reaches it through
 the flow-bus notices (PreToolUse before each tool call, the Stop check at
 turn end, UserPromptSubmit when the user types, and a queued prompt when
-idle — harness wake); when one says mail landed or is pending, run a
-one-shot `flow inbox pop` in the foreground, repeat until empty, and act
-on it. `flow watch` still works: watched reports arrive the same way.
+idle — harness wake). Act on inline mail directly. `flow watch` still
+works: watched reports arrive the same way.
 
 **Codex sandbox: run flow BARE.** A regular Codex session runs in
 `workspace-write`, where flow.db is read-only. `$CODEX_HOME/rules/flow.rules`
@@ -287,10 +288,8 @@ and fails with "readonly database". Other flow commands need Codex approval.
 **Safety net (Claude and Codex):** a PreToolUse hook also surfaces any
 just-arrived unread item — directed message OR broadcast — right before a
 tool runs, so a mid-turn "stop, don't do X" reaches you before the action
-it would cancel. It's delta-gated (each item is announced at most once, so
-it never spams across a turn's tool calls) and inform-only: it does NOT
-consume the item, so still `flow inbox pop` it to actually read and ack.
-It is the busy-session half of harness wake, and in auto runs the delivery
+it would cancel. The hook acknowledges the messages it delivers inline.
+This is the busy-session half of harness wake and the auto-run delivery
 path.
 
 ## For the user: notification UX is yours

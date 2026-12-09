@@ -503,7 +503,7 @@ func cmdHookUserPromptSubmit(args []string) int {
 // change or cancel — the mid-turn "stop, don't do X" case the session-
 // start / prompt-submit / stop nudges surface too late.
 //
-// All the gating lives in busPreToolUseContext: unbound sessions and
+// All the gating lives in emitBusPreToolUseContext: unbound sessions and
 // tool calls with nothing new in the inbox produce "" (a silent no-op),
 // and the bus_surfaced delta-gate (the hook-side record) guarantees the
 // hooks announce a given item at most once, so this never spams the same
@@ -529,11 +529,13 @@ func cmdHookPreToolUse(args []string) int {
 		// the prompt handler).
 		recordHarnessEvent(evStep, p)
 	}
-	ctx := busPreToolUseContext() + upgradeNoticeContext(nil)
-	if ctx == "" {
-		return 0
-	}
-	return emitHookContext("PreToolUse", strings.TrimSpace(ctx))
+	return emitBusPreToolUseContext(func(mail string) int {
+		ctx := strings.TrimSpace(mail + upgradeNoticeContext(nil))
+		if ctx == "" {
+			return 0
+		}
+		return emitHookContext("PreToolUse", ctx)
+	})
 }
 
 // markSessionState records a hook-observed turn-state change (silent on
