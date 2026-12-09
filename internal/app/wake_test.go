@@ -83,6 +83,89 @@ func receiveWakePrompt(t *testing.T, sid, notice string) {
 	})
 }
 
+func TestMessageFYIDoesNotWakeTask(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		body string
+	}{
+		{"ack", []string{"--kind", "ack", "user/w", "msg:42"}, "ack: msg:42"},
+		{"milestone", []string{"user/w", "tests passed", "--fyi"}, "tests passed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := wakeSetup(t)
+			waker := &fakeWaker{live: true}
+			stubWaker(t, waker)
+			if err := flowdb.SetSessionState(db, "w", flowdb.SessionIdle, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			if rc := msgRC(t, tc.args...); rc != 0 {
+				t.Fatalf("message rc=%d", rc)
+			}
+			if m := rowByBody(t, db, tc.body); !m.FYI || m.Ping || m.ToTaskSlug != "w" || m.Status != "pending" {
+				t.Fatalf("want pending FYI for w, got %+v", m)
+			}
+			if got := len(waker.pushes); got != 0 {
+				t.Errorf("got %d wake pushes", got)
+			}
+			future := time.Now().Add(time.Minute)
+			if flowdb.WakeDue(db, "w", future, future) {
+				t.Error("FYI is eligible for an async rewake")
+			}
+			if out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`); strings.Contains(out, "block") {
+				t.Errorf("FYI blocked the Stop hook: %s", out)
+			}
+			t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-w")
+			out := captureStdout(t, func() {
+				if rc := cmdInbox([]string{"pop", "--wait", "--timeout", "0"}); rc != 1 {
+					t.Errorf("waiting pop rc=%d, want timeout", rc)
+				}
+			})
+			if strings.Contains(out, tc.body) {
+				t.Errorf("waiting pop returned FYI: %s", out)
+			}
+			if got, err := flowdb.ClaimUnsurfaced(db, "w"); err != nil || len(got) != 1 || got[0].Body != tc.body {
+				t.Errorf("FYI must stay available for the next active turn: %v, err=%v", got, err)
+			}
+		})
+	}
+}
+
+func TestInlineWakeLeavesFYIUnread(t *testing.T) {
+	db := wakeSetup(t)
+	waker := &fakeWaker{live: true}
+	stubWaker(t, waker)
+	t.Setenv(wakeInlineEnv, "")
+	if err := flowdb.SetSessionState(db, "w", flowdb.SessionIdle, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	const fyiBody = "quiet milestone"
+	if rc := msgRC(t, "user/w", fyiBody, "--fyi"); rc != 0 {
+		t.Fatalf("FYI send rc=%d", rc)
+	}
+	fyi := rowByBody(t, db, fyiBody)
+	const askBody = "please act"
+	sendTo(t, "w", askBody)
+	if len(waker.pushes) != 1 {
+		t.Fatalf("got %d pushes, want one for the ask", len(waker.pushes))
+	}
+	notice := waker.pushes[0].Notice
+	if !strings.Contains(notice, "> "+askBody) ||
+		strings.Contains(notice, fyi.ID) || strings.Contains(notice, fyiBody) ||
+		strings.Contains(notice, "more:") {
+		t.Errorf("wake must include the ask only: %q", notice)
+	}
+	receiveWakePrompt(t, "sid-w", notice)
+	if out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`); strings.Contains(out, "block") {
+		t.Errorf("Stop continued the turn for the pending FYI: %s", out)
+	}
+	rows, err := flowdb.PendingForTask(db, "w")
+	if err != nil || len(rows) != 1 || rows[0].ID != fyi.ID {
+		t.Fatalf("want only the pending FYI after receipt, got %v, err=%v", rows, err)
+	}
+}
+
 func TestWakeIdleLiveSessionPushesNotice(t *testing.T) {
 	db := wakeSetup(t)
 	f := &fakeWaker{live: true}

@@ -10,7 +10,7 @@ user -> flow do <task>              (interactive, unchanged)
         driver session (bound)
         |- design, ascii, decisions, quick answers  -> inline with the user
         |- deterministic subtask                    -> flow auto child, announce it
-        |     child: headless -> flow message user/<driver> at milestones
+        |     child: headless -> flow message user/<driver> "<progress>" --fyi
         |            -> writes findings as an update note -> flow done
         |- inbox event wakes the driver -> verify the result -> report
         `- live/prod change: child plans + gates, driver applies with the user
@@ -194,8 +194,8 @@ or ask the user which model they want.
 to prod", "may push a branch and open a PR, do NOT merge">
 
 ## Report
-- flow message user/<driver-slug> "<=200 chars" at each milestone, when
-  done, and when blocked. Body is positional.
+- At milestones: flow message user/<driver-slug> "<=200 chars>" --fyi.
+- For done, blocked, and question mail: flow message user/<driver-slug> "<=200 chars>".
 - Write findings as an update note on your own task; name it in the
   final message.
 - never block waiting for a reply: keep working. Arm no inbox listener;
@@ -207,8 +207,9 @@ to prod", "may push a branch and open a PR, do NOT merge">
 
 ## Reporting rule (one rule)
 
-- Parent live: the child messages `user/<parent>` at milestones, done,
-  and blocked. No Stop broadcast nudge in auto runs, so it arrives once.
+- Parent live: the child sends milestones to `user/<parent>` with `--fyi`.
+  Done, blocked, and question mail uses standard delivery so it can wake
+  the parent. Auto runs suppress the Stop broadcast nudge.
 - Parent done/archived: the child still writes its update note and sends
   its done/blocked report to the human as `flow message user "FYI: …" --fyi`.
   flow's own dead-child notice falls back to the human the same way.

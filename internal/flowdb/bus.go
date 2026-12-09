@@ -48,7 +48,7 @@ type BusMessage struct {
 	// Options are the answer choices of a human ask (`--options "A|B"`),
 	// stored as a JSON array; nil when none.
 	Options []string
-	// FYI marks human mail that is stored and listed but never pinged.
+	// FYI marks mail that is stored without pinging or waking its recipient.
 	FYI bool
 	// Ping is the send-time decision to notify the human through the
 	// installed connectors (see InsertBusMessage).
@@ -589,6 +589,13 @@ func GetBusStats(db *sql.DB, assignee string) (*BusStats, error) {
 func PendingCountForTask(db *sql.DB, slug string) (int, error) {
 	var n int
 	err := db.QueryRow(`SELECT COUNT(*) FROM bus_messages WHERE status='pending' AND to_task_slug=?`, slug).Scan(&n)
+	return n, err
+}
+
+// PendingWakeCountForTask counts pending rows eligible for wake notices.
+func PendingWakeCountForTask(db *sql.DB, slug string) (int, error) {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM bus_messages WHERE status='pending' AND to_task_slug=? AND fyi=0`, slug).Scan(&n)
 	return n, err
 }
 

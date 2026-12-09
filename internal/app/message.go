@@ -36,8 +36,8 @@ func cmdMessage(args []string) int {
 	// --body constantly). Previously the body was a blind positional, so a
 	// flag written before it became the literal body ("--urgent") and the
 	// real text was silently dropped. Unknown flags now error instead.
-	usage := `usage: flow message <assignee>[/<task-slug>] "<body>" [--urgent] [--reply-to <id>] [--options "A|B"] [--fyi] [--wake] [--attach <file> ...]   (body also accepts --body "<text>")`
-	var urgent, haveBody, rest, fyi, haveOptions, wake bool
+	usage := `usage: flow message <assignee>[/<task-slug>] "<body>" [--urgent] [--reply-to <id>] [--options "A|B"] [--fyi | --kind ack] [--wake] [--attach <file> ...]   (body also accepts --body "<text>")`
+	var urgent, haveBody, rest, fyi, haveOptions, wake, ack bool
 	var bodyFlag, replyTo, optionsFlag string
 	var pos, attach []string
 	for i := 0; i < len(args); i++ {
@@ -69,6 +69,21 @@ func cmdMessage(args []string) int {
 			replyTo = a[len("--reply-to="):]
 		case a == "--fyi" || a == "-fyi":
 			fyi = true
+		case a == "--kind" || strings.HasPrefix(a, "--kind="):
+			_, kind, inline := strings.Cut(a, "=")
+			if !inline {
+				if i+1 >= len(args) {
+					fmt.Fprintln(os.Stderr, "error: --kind needs a value")
+					return 2
+				}
+				i++
+				kind = args[i]
+			}
+			if kind != "ack" {
+				fmt.Fprintf(os.Stderr, "error: unknown --kind %q; supported kind: ack\n", kind)
+				return 2
+			}
+			ack = true
 		case a == "--wake" || a == "-wake":
 			wake = true
 		case a == "--options" || a == "-options":
@@ -88,7 +103,7 @@ func cmdMessage(args []string) int {
 		case strings.HasPrefix(a, "--attach="):
 			attach = append(attach, a[len("--attach="):])
 		case a != "-" && strings.HasPrefix(a, "-"):
-			fmt.Fprintf(os.Stderr, "error: unknown flag %q — the body is positional or use --body \"...\"; only --urgent/--body/--reply-to/--options/--fyi/--wake/--attach are flags\n%s\n", a, usage)
+			fmt.Fprintf(os.Stderr, "error: unknown flag %q — the body is positional or use --body \"...\"; only --urgent/--body/--reply-to/--options/--fyi/--kind/--wake/--attach are flags\n%s\n", a, usage)
 			return 2
 		default:
 			pos = append(pos, a)
@@ -118,6 +133,10 @@ func cmdMessage(args []string) int {
 		fmt.Fprintln(os.Stderr, "error: empty message body\n"+usage)
 		return 2
 	}
+	if ack {
+		body = "ack: " + body
+		fyi = true
+	}
 	// Peer mail may be longer (peerBodyMax); the local cap is applied
 	// once the address is known not to be a peer.
 	if len(body) > peerBodyMax {
@@ -131,12 +150,12 @@ func cmdMessage(args []string) int {
 			return 2
 		}
 	}
-	if fyi && urgent {
-		fmt.Fprintln(os.Stderr, "error: --fyi and --urgent contradict — an FYI is never pinged, an urgent ask always is; pick one")
+	if fyi && (urgent || wake) {
+		fmt.Fprintln(os.Stderr, "error: --fyi and --kind ack cannot be combined with --urgent or --wake")
 		return 2
 	}
 	if fyi && haveOptions {
-		fmt.Fprintln(os.Stderr, "error: --fyi takes no --options — choices make it an ask; drop --fyi to ask")
+		fmt.Fprintln(os.Stderr, "error: --fyi and --kind ack cannot be combined with --options")
 		return 2
 	}
 	srcs, err := checkAttachments(attach)
@@ -188,8 +207,8 @@ func cmdMessage(args []string) int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 2
 	}
-	if toSlug != "" && (fyi || haveOptions) {
-		fmt.Fprintln(os.Stderr, "error: --options/--fyi are for human-addressed mail only (flow message user ...), not a task's session")
+	if toSlug != "" && haveOptions {
+		fmt.Fprintln(os.Stderr, "error: --options is for human-addressed mail only (flow message user ...)")
 		return 2
 	}
 	if toSlug != "" && toSlug == s.TaskSlug {

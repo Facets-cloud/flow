@@ -49,16 +49,16 @@ flow message user "blocked on your GCP login — state bucket perms broken" --ur
   still unseen.
 - Command form: the body is positional (`flow message user "..."`) or
   `--body "<text>"`, and flags (`--urgent`, `--body`, `--reply-to`,
-  `--options`, `--fyi`) may come in any order — `flow message --urgent user "..."` works too. Any
+  `--options`, `--fyi`, `--kind ack`) may come in any order — `flow message --urgent user "..."` works too. Any
   OTHER `--flag` is rejected with an error, never silently stored as the
   body.
 
 **Headless auto mode — one reporting rule.** A `flow do --auto` agent runs
 with no human watching. Its prompt carries the rule:
 
-- **Parent live** → `flow message user/<parent>` at milestones, when done,
-  and when blocked (the parent auto-watches it; no Stop broadcast nudge
-  fires in auto runs, so progress never arrives twice).
+- **Parent live** → use `flow message user/<parent> "<progress>" --fyi`
+  at milestones. Done, blocked, and question mail uses standard delivery
+  so it can wake the parent. Auto runs suppress the Stop broadcast nudge.
 - **Parent done/archived** (flow rejects the message) → still write the
   update note, then send the done/blocked report to the human as an FYI:
   `flow message user "FYI: <slug> done — see <update file>" --fyi`. A child
@@ -94,8 +94,10 @@ flow message user "deploy-v2: ship to prod now?" --options "Yes|No|After 6pm"
 - When `flow done` prints a `note for the user:` block (once per install, at
   25 closed tasks), pass it on to the human in the same reply you report the
   close in — once; never repeat it in later turns.
-- `--options` and `--fyi` are only for mail to the human (exit 2 on a
-  task address), and they don't combine with each other or with `--urgent`.
+- `--options` applies to human mail. `--fyi` also works with task addresses
+  and keeps the message unread in the task inbox. Inline notices and waiting
+  inbox listeners skip FYIs. Read them with a foreground pop. FYIs cannot
+  be combined with `--urgent`, `--options`, or `--wake`.
 - How connectors work, and how to write one → read **references/connectors.md**.
 
 ### 2. Collaborate with peers
@@ -154,9 +156,8 @@ parent P (bound session, no listener)
   flow add task C     -> C.parent_slug = P, user/P now watches C
   flow do --auto C    -> prints whether user/P watches C
 child C (headless)
-  prompt: flow message user/P at milestones and when done/blocked
-  -> lands in P's inbox -> harness wake notifies P (idle: a pushed
-     notice; busy: next tool call / turn end)
+  milestone + --fyi -> stored in P's inbox for its next activity
+  done/blocked/question -> P's inbox -> harness wake notifies P
 ```
 
 With wake off (`FLOW_NO_WAKE=1`) a Claude parent hears them only through

@@ -24,6 +24,9 @@
   `flow inbox pop`. Anyone can still wake the task explicitly with
   `flow wake <slug> --notice-file <file>`, which pushes the file's text
   through the task's live harness Waker.
+- Send child milestone reports to the parent with `--fyi`. Use standard
+  delivery for done, blocked, and question mail. Use `--kind ack` to send
+  an acknowledgment as FYI with an `ack: ` prefix.
 
 ## v0.1.6
 

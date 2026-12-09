@@ -581,7 +581,7 @@ func TestF7ReadByIDOnlyRecipientChangesState(t *testing.T) {
 func TestF8AutoPromptReportingRule(t *testing.T) {
 	withParent := buildAutoBootstrapPrompt("kid", "regular", "", "papa")
 	for _, want := range []string{
-		"flow message user/papa",
+		`flow message user/papa "<one line, <=200 chars>" --fyi`,
 		`flow message user "FYI:`,
 		"update note",
 	} {

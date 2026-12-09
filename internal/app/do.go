@@ -959,7 +959,7 @@ func cmdDoBackground(db *sql.DB, task *flowdb.Task, h harness.Harness, in bgLaun
 	hasSession := task.SessionID.Valid && task.SessionID.String != ""
 	unread := 0
 	if !suppressesAutoWake(db, task.Slug) {
-		unread, _ = flowdb.PendingCountForTask(db, task.Slug)
+		unread, _ = flowdb.PendingWakeCountForTask(db, task.Slug)
 	}
 	// resumeFrom is the session whose transcript a resume is seeded from:
 	// the bound id or, when the bound id never took a turn, the nearest

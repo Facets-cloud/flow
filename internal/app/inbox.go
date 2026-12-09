@@ -278,7 +278,7 @@ func listForIdentity(db *sql.DB, s busSender, all bool) ([]*flowdb.BusMessage, e
 // agent claiming the human's queue (an unbound Monitor loop runs as
 // `user`) silently swallowed every ask. Such rows are skipped with no
 // state change; the human lists them with `flow inbox --as user`.
-func popOne(db *sql.DB, s busSender, keepUnread bool) (*flowdb.BusMessage, error) {
+func popOne(db *sql.DB, s busSender, keepUnread, waiting bool) (*flowdb.BusMessage, error) {
 	if s.TaskSlug == "" && s.Assignee == busUser {
 		return nil, nil // the human queue holds only human mail
 	}
@@ -287,7 +287,7 @@ func popOne(db *sql.DB, s busSender, keepUnread bool) (*flowdb.BusMessage, error
 		return nil, err
 	}
 	for _, m := range rows {
-		if isHumanMail(m) {
+		if isHumanMail(m) || (waiting && m.ToTaskSlug != "" && m.FYI) {
 			continue
 		}
 		var claimed bool
@@ -484,7 +484,7 @@ func inboxPop(args []string) int {
 	}
 
 	if !*wait {
-		m, err := popOne(db, s, *keepUnread)
+		m, err := popOne(db, s, *keepUnread, false)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			return 1
@@ -506,7 +506,7 @@ func inboxPop(args []string) int {
 	}
 	deadline := time.Now().Add(time.Duration(*timeout) * time.Second)
 	for {
-		m, err := popOne(db, s, *keepUnread)
+		m, err := popOne(db, s, *keepUnread, true)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			return 1

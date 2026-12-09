@@ -736,7 +736,7 @@ consumed, then **read**. Two purposes — pick the verb by intent:
    address (flow rejects it).
 
 **Auto mode, one rule:** a parented child reports to `user/<parent>`
-(milestones, done, blocked); parent closed → update note + `flow message
+(milestones with `--fyi`; done, blocked, and questions can wake); parent closed → update note + `flow message
 user "FYI: …" --fyi`; no parent → the human only at done/blocked. Result goes
 in an update note it names; no children (§4.4a).
 
