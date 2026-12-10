@@ -202,7 +202,7 @@ func (b wakeBatch) claimForHook(db *sql.DB, slug string) wakeBatch {
 	for _, m := range b.rows {
 		ids = append(ids, m.ID)
 	}
-	won, _ := flowdb.ClaimSurfacedIDs(db, slug, ids)
+	won, _ := flowdb.ClaimInlineSurfacedIDs(db, slug, ids)
 	rows := make([]*flowdb.BusMessage, 0, len(won))
 	for _, m := range b.rows {
 		for _, id := range won {
@@ -218,7 +218,7 @@ func (b wakeBatch) claimForHook(db *sql.DB, slug string) wakeBatch {
 }
 
 func claimHookWake(db *sql.DB, slug string) wakeBatch {
-	rows, _ := flowdb.PendingUnsurfacedForTask(db, slug)
+	rows, _ := flowdb.PendingUnsurfacedInlineForTask(db, slug)
 	if len(rows) == 0 {
 		return wakeBatch{}
 	}

@@ -456,6 +456,27 @@ func TestSubagentPreToolUseLeavesMailForMainThread(t *testing.T) {
 	}
 }
 
+func TestInlineWakeDeliversMailSurfacedBeforeUpgrade(t *testing.T) {
+	db := wakeSetup(t)
+	stubWaker(t, &fakeWaker{live: false})
+	sendTo(t, "w", "surfaced by a legacy count")
+	rows, err := flowdb.PendingForTask(db, "w")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("seed pending mail: rows=%d, err=%v", len(rows), err)
+	}
+	if err := flowdb.MarkSurfaced(db, "w", []string{rows[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+	// These marks can still be written by a count-only process after
+	// upgrade. Seed against the current schema to exercise that case.
+	if ctx := preToolUseSID(t, "sid-w"); !strings.Contains(ctx, "> surfaced by a legacy count") {
+		t.Fatalf("upgrade left previously surfaced mail hidden: %q", ctx)
+	}
+	if n, err := flowdb.PendingCountForTask(db, "w"); err != nil || n != 0 {
+		t.Fatalf("hook did not acknowledge recovered mail: pending=%d, err=%v", n, err)
+	}
+}
+
 // Mail that landed after the session's last tool call (wake saw it busy)
 // is caught at Stop: block with the notice so the turn continues and pops.
 func TestStopHookCatchesUnsurfacedMail(t *testing.T) {
