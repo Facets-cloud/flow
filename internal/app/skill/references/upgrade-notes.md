@@ -172,8 +172,10 @@
   `[flow-bus wake]` notice into an idle session, and your own hooks surface
   new mail before your next tool call or at turn end. If you armed an inbox
   Monitor loop (`flow inbox pop --wait`), stop it now (TaskStop) and do not
-  re-arm it. When a flow-bus notice says mail landed, run `flow inbox pop`
-  in the foreground (one-shot), repeat until empty, and act on each.
+  re-arm it. The old instruction to pop after every notice is
+  superseded for inline notices. Act directly on inline mail. When a
+  notice asks you to pop, run `flow inbox pop` in the foreground and
+  repeat until empty.
   Exception: with `FLOW_NO_WAKE=1` set, keep the Monitor recipe in
   references/messaging.md.
 - **Codex: run flow commands bare.** Regular Codex sessions run in the

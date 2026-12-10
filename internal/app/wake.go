@@ -117,7 +117,8 @@ func wakeNotice(pending int) string {
 const (
 	wakeInlineEnv    = "FLOW_WAKE_INLINE"
 	wakeInlineLimit  = 5
-	wakeInlineHeader = harness.WakeMarker + " inline "
+	wakeInlineKind   = " inline "
+	wakeInlineHeader = harness.WakeMarker + wakeInlineKind
 	explicitWakeKind = " explicit\n"
 )
 
@@ -125,7 +126,7 @@ func inlineWakeEnabled() bool { return os.Getenv(wakeInlineEnv) != "off" }
 
 func suppressesAutoWake(db *sql.DB, slug string) bool {
 	tags, err := flowdb.GetTaskTags(db, slug)
-	return err != nil || slices.Contains(tags, "bus:no-auto-wake")
+	return err == nil && slices.Contains(tags, "bus:no-auto-wake")
 }
 
 // wakeBatch carries exactly the rows represented in the notice. The

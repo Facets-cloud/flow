@@ -306,6 +306,19 @@ func TestNoAutoWakeStoresMailQuietly(t *testing.T) {
 	}
 }
 
+func TestAutoWakeContinuesWhenTaskTagsCannotBeRead(t *testing.T) {
+	db := wakeSetup(t)
+	waker := &fakeWaker{live: true}
+	stubWaker(t, waker)
+	if _, err := db.Exec(`DROP TABLE task_tags`); err != nil {
+		t.Fatal(err)
+	}
+	sendTo(t, "w", "deliver despite a tag lookup error")
+	if len(waker.pushes) != 1 {
+		t.Fatalf("tag lookup failure suppressed the wake: pushes=%d", len(waker.pushes))
+	}
+}
+
 func TestNoAutoWakeDoesNotBlockStop(t *testing.T) {
 	db := noAutoWakeSetup(t)
 	stubWaker(t, &fakeWaker{live: false})
@@ -959,6 +972,27 @@ func TestDeliveredWakePromptRecordsHookSide(t *testing.T) {
 	}
 	if out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`); strings.Contains(out, "block") {
 		t.Errorf("Stop blocked after a delivered wake: %s", out)
+	}
+}
+
+func TestCountOnlyReceiverAcknowledgesOnlyInlineWakeIDs(t *testing.T) {
+	db := wakeSetup(t)
+	f := &fakeWaker{live: true}
+	stubWaker(t, f)
+	sendTo(t, "w", "inline mail")
+	if len(f.pushes) != 1 {
+		t.Fatalf("pushes=%d, want 1", len(f.pushes))
+	}
+	sendTo(t, "w", "arrived after the push")
+	t.Setenv(wakeInlineEnv, "off")
+	receiveWakePrompt(t, "sid-w", f.pushes[0].Notice)
+
+	rows, err := flowdb.PendingUnsurfacedForTask(db, "w")
+	if err != nil || len(rows) != 1 || rows[0].Body != "arrived after the push" {
+		t.Fatalf("receiver should leave the unrelated message pending and unsurfaced: rows=%v, err=%v", rows, err)
+	}
+	if n, err := flowdb.PendingCountForTask(db, "w"); err != nil || n != 1 {
+		t.Fatalf("receiver did not acknowledge inline mail: pending=%d, err=%v", n, err)
 	}
 }
 

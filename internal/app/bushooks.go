@@ -196,11 +196,12 @@ func busPromptSubmitContext() string {
 	}
 	_, wakeKind, isWake := strings.Cut(hookPrompt, harness.WakeMarker)
 	if s.TaskSlug != "" && !strings.HasPrefix(wakeKind, explicitWakeKind) && !suppressesAutoWake(db, s.TaskSlug) {
-		if inlineWakeEnabled() {
+		switch {
+		case strings.HasPrefix(wakeKind, wakeInlineKind):
 			ackWakePrompt(db, s.TaskSlug, s.SessionID, hookPrompt)
-		} else if isWake {
+		case !inlineWakeEnabled() && isWake:
 			_, _ = flowdb.ClaimUnsurfaced(db, s.TaskSlug)
-		} else {
+		case !inlineWakeEnabled():
 			b.WriteString(pendingTaskNotice(db, s.TaskSlug))
 		}
 	}

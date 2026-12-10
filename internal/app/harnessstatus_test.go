@@ -213,6 +213,7 @@ func TestRecordHarnessEventAppends(t *testing.T) {
 
 func TestMessageWakeResumesOnlyDownSessions(t *testing.T) {
 	setupFlowRoot(t)
+	t.Setenv(wakeInlineEnv, "")
 	db := openFlowDB(t)
 	defer db.Close()
 	t.Setenv(wakeOffEnv, "1") // no live push channel in tests
