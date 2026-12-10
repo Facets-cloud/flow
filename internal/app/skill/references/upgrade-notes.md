@@ -11,6 +11,9 @@
 
 ## Unreleased
 
+- Background resume reads pending mail immediately before launch. Claude's
+  fallback waiter exits silently when the Flow executable changes on disk.
+
 - **Task mail arrives inline.** Act on the message bodies in wake and hook
   notices. Pop only when a notice asks for it. `FLOW_WAKE_INLINE=off`
   preserves count-only delivery.

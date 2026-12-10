@@ -1116,8 +1116,6 @@ func cmdDoBackground(db *sql.DB, task *flowdb.Task, h harness.Harness, in bgLaun
 		// A resumed background session takes no turn without a prompt:
 		// it would sit idle and never read mail queued while nothing was
 		// live. Always kick it off; --with rides behind the kickoff.
-		batch := pendingWakeBatch(db, task.Slug)
-		kickoff := buildBgResumeKickoff(task.Slug, batch)
 		resumeOpts := opts
 		if resumeFrom == sid {
 			resumeOpts.ResumeRegistered = sidRec != nil
@@ -1139,6 +1137,9 @@ func cmdDoBackground(db *sql.DB, task *flowdb.Task, h harness.Harness, in bgLaun
 			return 1
 		}
 		applyTaskModel(task, &resumeOpts)
+		// Preparation can block on registry lookups or DB writes while
+		// another hook reads the inbox. Fetch pending mail at launch.
+		kickoff := buildBgResumeKickoff(task.Slug, pendingWakeBatch(db, task.Slug))
 		agent, err := bg.ResumeBackground(resumeCwd, title, resumeFrom, kickoff, resumeOpts)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)

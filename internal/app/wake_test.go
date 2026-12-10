@@ -704,6 +704,55 @@ func TestInboxWaitRewakeNoOps(t *testing.T) {
 	_ = db
 }
 
+func TestRewakeExitsWhenExecutableIsReplaced(t *testing.T) {
+	wakeSetup(t)
+	stubWaker(t, &fakeWaker{live: false})
+	t.Setenv("CLAUDE_PID", "")
+	path := filepath.Join(t.TempDir(), "flow")
+	replacement := path + ".new"
+	stamp := time.Now().Truncate(time.Second)
+	for _, file := range []string{path, replacement} {
+		if err := os.WriteFile(file, []byte(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(file, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := rewakeExecutable
+	rewakeExecutable = func() (string, error) { return path, nil }
+	t.Cleanup(func() { rewakeExecutable = old })
+
+	lock := rewakeLockPath("sid-w")
+	replaced := make(chan error, 1)
+	go func() {
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			if _, err := os.Stat(lock); err == nil {
+				replaced <- os.Rename(replacement, path)
+				return
+			}
+			if time.Now().After(deadline) {
+				replaced <- errors.New("waiter never acquired its lock")
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+
+	start := time.Now()
+	rc, out, _ := runInboxWait(t, `{"session_id":"sid-w","hook_event_name":"Stop"}`, "--rewake", "--timeout", "6")
+	if err := <-replaced; err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); rc != 0 || out != "" || elapsed >= 4*time.Second {
+		t.Errorf("stale waiter should exit silently before timeout: rc=%d, elapsed=%s, out=%q", rc, elapsed, out)
+	}
+	if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		t.Errorf("waiter lock remains: %v", err)
+	}
+}
+
 // A headless Claude run (`claude -p`, entrypoint sdk-*) waits for its
 // async hooks before it exits, so an armed waiter would hold it until the
 // 24h hook timeout. Bound but not a flow auto run (FLOW_AUTO_RUN unset):

@@ -84,6 +84,8 @@ var rewakeRenudgeAfter = 30 * time.Second
 // rewakePoll is how often a waiter checks the inbox.
 const rewakePoll = time.Second
 
+var rewakeExecutable = os.Executable // overridden by the waiter regression test
+
 func wakeActive() bool { return os.Getenv(wakeOffEnv) == "" }
 
 // wakeAdapterFor returns the task's harness push channel (nil when the
@@ -585,6 +587,8 @@ func headlessClaude() bool {
 }
 
 func rewakeWait(timeout time.Duration, src string) int {
+	executablePath, _ := rewakeExecutable()
+	executable, _ := os.Stat(executablePath)
 	p, _ := readHookPayload()
 	if hookLoses("rewake", src, p) {
 		return 0
@@ -649,6 +653,12 @@ func rewakeWait(timeout time.Duration, src string) int {
 	}
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
+		if executable != nil {
+			current, err := os.Stat(executablePath)
+			if err != nil || !os.SameFile(executable, current) || !executable.ModTime().Equal(current.ModTime()) {
+				return 0 // let the next hook arm a waiter from the new binary
+			}
+		}
 		if taskClosed(db, t.Slug) || !wakeActive() || (parent > 0 && !claude.ProcessAlive(parent)) {
 			return 0
 		}
