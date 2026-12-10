@@ -394,7 +394,7 @@ func cmdHookStop(args []string) int {
 	}
 	// A missing or malformed payload: when in doubt, don't block.
 	p, ok := readHookPayload()
-	if !ok || hookLoses("stop", *src, p) {
+	if !ok || p.AgentID != "" || hookLoses("stop", *src, p) {
 		return 0
 	}
 	// The turn ends only if this hook lets it: a block (stop block / agy

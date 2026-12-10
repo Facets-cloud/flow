@@ -438,6 +438,24 @@ func stopHookPayload(t *testing.T, payload string) string {
 	return out
 }
 
+func TestSubagentPreToolUseLeavesMailForMainThread(t *testing.T) {
+	db := wakeSetup(t)
+	stubWaker(t, &fakeWaker{live: false})
+	sendTo(t, "w", "main-thread mail")
+	if ctx := hookRun(t, `{"session_id":"sid-w","agent_id":"subagent-1","tool_name":"Read","tool_use_id":"subagent-tool"}`, cmdHookPreToolUse); ctx != "" {
+		t.Fatalf("subagent received the main thread's mail: %q", ctx)
+	}
+	if rows, err := flowdb.PendingUnsurfacedForTask(db, "w"); err != nil || len(rows) != 1 {
+		t.Fatalf("subagent claimed mail: rows=%d, err=%v", len(rows), err)
+	}
+	if ctx := hookRun(t, `{"session_id":"sid-w","tool_name":"Read","tool_use_id":"main-tool"}`, cmdHookPreToolUse); !strings.Contains(ctx, "> main-thread mail") {
+		t.Fatalf("main thread did not receive the message: %q", ctx)
+	}
+	if n, err := flowdb.PendingCountForTask(db, "w"); err != nil || n != 0 {
+		t.Fatalf("main thread did not acknowledge mail: pending=%d, err=%v", n, err)
+	}
+}
+
 // Mail that landed after the session's last tool call (wake saw it busy)
 // is caught at Stop: block with the notice so the turn continues and pops.
 func TestStopHookCatchesUnsurfacedMail(t *testing.T) {

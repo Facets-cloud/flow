@@ -87,6 +87,7 @@ var (
 // a hook's stdin that flow reads.
 type hookPayload struct {
 	SessionID      string          `json:"session_id"`
+	AgentID        string          `json:"agent_id"`
 	Source         string          `json:"source"`
 	StopHookActive bool            `json:"stop_hook_active"`
 	Prompt         string          `json:"prompt"`
@@ -503,13 +504,8 @@ func cmdHookUserPromptSubmit(args []string) int {
 // change or cancel — the mid-turn "stop, don't do X" case the session-
 // start / prompt-submit / stop nudges surface too late.
 //
-// All the gating lives in emitBusPreToolUseContext: unbound sessions and
-// tool calls with nothing new in the inbox produce "" (a silent no-op),
-// and the bus_surfaced delta-gate (the hook-side record) guarantees the
-// hooks announce a given item at most once, so this never spams the same
-// pending set across a turn's many tool calls. Wake pushes keep their own
-// record (bus_wake_nudged), so a swallowed push can still be announced
-// here once. Inform-only — it never consumes.
+// A subagent may share the parent session ID, but its hook output does
+// not reach the parent. Record tool activity without delivering its mail.
 func cmdHookPreToolUse(args []string) int {
 	fs := flagSet("hook pre-tool-use")
 	src := hookSrcFlag(fs)
@@ -528,6 +524,9 @@ func cmdHookPreToolUse(args []string) int {
 		// previous step ended (invocation 0 is the turn start, recorded by
 		// the prompt handler).
 		recordHarnessEvent(evStep, p)
+	}
+	if p.AgentID != "" {
+		return 0
 	}
 	return emitBusPreToolUseContext(func(mail string) int {
 		ctx := strings.TrimSpace(mail + upgradeNoticeContext(nil))
