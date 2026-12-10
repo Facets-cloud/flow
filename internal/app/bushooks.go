@@ -121,7 +121,14 @@ func busSessionStartContext() string {
 	var b strings.Builder
 	b.WriteString(surfaceHumanMail(db, s.SessionID))
 	if s.TaskSlug != "" {
-		if !inlineTaskWake(db, s.TaskSlug) {
+		if suppressesAutoWake(db, s.TaskSlug) {
+			b.WriteString(" flow-bus: automatic wake is disabled for this task. Its mail stays unread until consumed explicitly. Do not arm an inbox listener.")
+			if t, _ := flowdb.GetTask(db, s.TaskSlug); sessionHarness(t) == harness.NameCodex {
+				b.WriteString(codexSandboxRule)
+			}
+			return b.String()
+		}
+		if !inlineWakeEnabled() {
 			b.WriteString(pendingTaskNotice(db, s.TaskSlug))
 		}
 		t, _ := flowdb.GetTask(db, s.TaskSlug)
@@ -187,10 +194,11 @@ func busPromptSubmitContext() string {
 				m.ID, m.Body, fmtBusWait(m.WaitedS)))
 		}
 	}
-	if s.TaskSlug != "" {
-		if inlineTaskWake(db, s.TaskSlug) {
+	_, wakeKind, isWake := strings.Cut(hookPrompt, harness.WakeMarker)
+	if s.TaskSlug != "" && !strings.HasPrefix(wakeKind, explicitWakeKind) && !suppressesAutoWake(db, s.TaskSlug) {
+		if inlineWakeEnabled() {
 			ackWakePrompt(db, s.TaskSlug, s.SessionID, hookPrompt)
-		} else if strings.Contains(hookPrompt, harness.WakeMarker) {
+		} else if isWake {
 			_, _ = flowdb.ClaimUnsurfaced(db, s.TaskSlug)
 		} else {
 			b.WriteString(pendingTaskNotice(db, s.TaskSlug))
@@ -217,7 +225,10 @@ func emitBusPreToolUseContext(emit func(string) int) int {
 	// A tool is about to run: the session is mid-turn (busy). This also
 	// covers turns that start without a UserPromptSubmit (a pushed wake).
 	_ = flowdb.TouchSessionActivity(db, s.TaskSlug, time.Now())
-	if inlineTaskWake(db, s.TaskSlug) {
+	if suppressesAutoWake(db, s.TaskSlug) {
+		return emit("")
+	}
+	if inlineWakeEnabled() {
 		batch := claimHookWake(db, s.TaskSlug)
 		if len(batch.rows) == 0 {
 			return emit("")
@@ -233,10 +244,6 @@ func emitBusPreToolUseContext(emit func(string) int) int {
 	msgs, err := flowdb.ClaimUnsurfaced(db, s.TaskSlug)
 	if err != nil || len(msgs) == 0 {
 		return emit("")
-	}
-	if externalBusIntake(db, s.TaskSlug) {
-		n, _ := flowdb.PendingCountForTask(db, s.TaskSlug)
-		return emit(wakeNotice(max(n, len(msgs))))
 	}
 	// Prefer urgent: stable-partition urgent to the front (queryBusMsgs
 	// already ordered oldest-first within each group) so the lead excerpt
@@ -411,7 +418,8 @@ func cmdHookStop(args []string) int {
 	slug := t.Slug
 	if !isAutoRunSession(t) {
 		_ = flowdb.SetSessionState(db, slug, flowdb.SessionIdle, time.Now())
-		if wakeActive() && inlineTaskWake(db, slug) {
+		autoWake := wakeActive() && !suppressesAutoWake(db, slug)
+		if autoWake && inlineWakeEnabled() {
 			batch := claimHookWake(db, slug)
 			if len(batch.rows) > 0 {
 				rc := emitStopBlock(batch.notice())
@@ -422,7 +430,7 @@ func cmdHookStop(args []string) int {
 				}
 				return rc
 			}
-		} else if wakeActive() {
+		} else if autoWake {
 			if won, _ := flowdb.ClaimUnsurfaced(db, slug); len(won) > 0 {
 				_ = flowdb.SetSessionState(db, slug, flowdb.SessionBusy, time.Now())
 				n, _ := flowdb.PendingCountForTask(db, slug)

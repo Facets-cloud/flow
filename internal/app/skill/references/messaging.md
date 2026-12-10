@@ -210,9 +210,15 @@ message`, a watched `flow broadcast`, child reports, dead-child pings).
 A `[flow-bus wake]` notice shows up to five messages. Act on those
 messages directly. Pop in the foreground until empty when the notice
 says `+N more` or is count-only and asks you to pop. Set
-`FLOW_WAKE_INLINE=off` to restore count-only delivery. Tasks tagged
-`bus:external-intake` always use count-only delivery so their external
-reader can consume their mail.
+`FLOW_WAKE_INLINE=off` to restore count-only delivery.
+
+The `bus:no-auto-wake` task tag disables automatic mail wakes only:
+pushes, the Claude rewake waiter and retries, Stop blocks, PreToolUse
+notices, SessionStart and UserPromptSubmit inbox counts, and the
+unread-mail-while-idle Stuck nudge. Mail stays pending for
+`flow inbox pop`. Anyone can still wake the task explicitly with
+`flow wake <slug> --notice-file <file>`, which pushes the file's text
+through the task's live harness Waker.
 
 A push can be swallowed. The receiving prompt hook acknowledges only
 the message IDs in the prompt, and PreToolUse and Stop can still deliver
@@ -226,8 +232,8 @@ mail lands; leaves it unread).
 
 ## Fallback: listener discipline (wake off: `FLOW_NO_WAKE=1`)
 
-Only with wake off, and only in a BOUND session (one bound to a flow
-task), arm exactly ONE listener at session start so mail WAKES you instead
+Only with global wake off, and only in a BOUND session (one bound to a
+flow task without `bus:no-auto-wake`), arm exactly ONE listener at session start so mail WAKES you instead
 of waiting for your next tool call. An unbound (dispatch) session never
 arms one: it runs as the human's identity, so a loop there would sit on
 the human's own queue. Which recipe depends on what you do with each

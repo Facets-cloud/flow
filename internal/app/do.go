@@ -957,7 +957,10 @@ func cmdDoBackground(db *sql.DB, task *flowdb.Task, h harness.Harness, in bgLaun
 	applyWorkspaceTrust(h, task.WorkDir, &opts)
 
 	hasSession := task.SessionID.Valid && task.SessionID.String != ""
-	unread, _ := flowdb.PendingCountForTask(db, task.Slug)
+	unread := 0
+	if !suppressesAutoWake(db, task.Slug) {
+		unread, _ = flowdb.PendingCountForTask(db, task.Slug)
+	}
 	// resumeFrom is the session whose transcript a resume is seeded from:
 	// the bound id or, when the bound id never took a turn, the nearest
 	// fork ancestor that did. onDisk reports whether one was found.

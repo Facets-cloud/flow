@@ -2,6 +2,8 @@ package app
 
 import (
 	"database/sql"
+	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -42,8 +44,8 @@ import (
 // ONCE per batch when a push is still unread and unshown after
 // rewakeRenudgeAfter — the swallowed-push case on a fully idle session.
 
-// wakeOffEnv opts out: with it set, flow never pushes notices and the
-// sessions it starts keep the old Monitor listener discipline.
+// wakeOffEnv disables automatic pushes and restores the Monitor fallback
+// for sessions that support it.
 const wakeOffEnv = "FLOW_NO_WAKE"
 
 const (
@@ -114,15 +116,14 @@ const (
 	wakeInlineEnv    = "FLOW_WAKE_INLINE"
 	wakeInlineLimit  = 5
 	wakeInlineHeader = harness.WakeMarker + " inline "
+	explicitWakeKind = " explicit\n"
 )
 
-func inlineTaskWake(db *sql.DB, slug string) bool {
-	return os.Getenv(wakeInlineEnv) != "off" && !externalBusIntake(db, slug)
-}
+func inlineWakeEnabled() bool { return os.Getenv(wakeInlineEnv) != "off" }
 
-func externalBusIntake(db *sql.DB, slug string) bool {
+func suppressesAutoWake(db *sql.DB, slug string) bool {
 	tags, err := flowdb.GetTaskTags(db, slug)
-	return err != nil || slices.Contains(tags, "bus:external-intake")
+	return err != nil || slices.Contains(tags, "bus:no-auto-wake")
 }
 
 // wakeBatch carries exactly the rows represented in the notice. The
@@ -140,7 +141,10 @@ func newWakeBatch(rows []*flowdb.BusMessage, pending int) wakeBatch {
 }
 
 func pendingWakeBatch(db *sql.DB, slug string) wakeBatch {
-	if inlineTaskWake(db, slug) {
+	if suppressesAutoWake(db, slug) {
+		return wakeBatch{inline: true} // no automatic mail in a background kickoff
+	}
+	if inlineWakeEnabled() {
 		if rows, err := flowdb.PendingForTask(db, slug); err == nil {
 			return newWakeBatch(rows, len(rows))
 		}
@@ -313,6 +317,8 @@ func wakeTask(db *sql.DB, slug string) wakeResult {
 		return stored("no such task")
 	}
 	switch {
+	case suppressesAutoWake(db, slug):
+		return stored("automatic wake disabled for task")
 	case t.ArchivedAt.Valid:
 		return stored("task archived")
 	case t.Status != "in-progress":
@@ -358,6 +364,75 @@ func wakeTask(db *sql.DB, slug string) wakeResult {
 	_ = flowdb.SetSessionState(db, slug, flowdb.SessionBusy, time.Now())
 	r.Woke, r.Reason = true, detail
 	return r
+}
+
+// cmdWake is an explicit push, independent of inbox state and the
+// automatic wake policy of the task.
+func cmdWake(args []string) int {
+	fs := flagSet("wake")
+	file := fs.String("notice-file", "", "file containing the notice to push")
+	fs.Usage = func() { fmt.Fprintln(os.Stderr, "usage: flow wake <slug> --notice-file <file>") }
+	var slug string
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		slug, args = args[0], args[1:]
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if slug == "" || *file == "" || fs.NArg() != 0 {
+		fs.Usage()
+		return 2
+	}
+	if err := pushWakeFile(slug, *file); err != nil {
+		fmt.Fprintf(os.Stderr, "error: flow wake: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func pushWakeFile(slug, path string) error {
+	notice, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(notice)) == "" {
+		return fmt.Errorf("notice file is empty")
+	}
+	db, err := openBusDB()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	task, err := ResolveTask(db, slug, false)
+	if err != nil {
+		return err
+	}
+	if task.Status != "in-progress" || task.SessionID.String == "" {
+		return fmt.Errorf("task %q has no active session", task.Slug)
+	}
+	w := wakeAdapterFor(task)
+	req := harness.WakeRequest{
+		SessionID: task.SessionID.String,
+		StateDir:  wakeStateDir(),
+		Timeout:   wakePushTimeout,
+		Notice:    harness.WakeMarker + explicitWakeKind + string(notice),
+	}
+	if w == nil || !w.WakeLive(req) {
+		return fmt.Errorf("task %q has no live wake channel", task.Slug)
+	}
+	detail, err := w.Wake(req)
+	if err != nil {
+		return err
+	}
+	_ = flowdb.SetSessionState(db, task.Slug, flowdb.SessionBusy, time.Now())
+	if detail != "" {
+		fmt.Fprintln(os.Stderr, detail)
+	}
+	fmt.Printf("sent wake notice to %s\n", task.Slug)
+	return nil
 }
 
 // sessionIdleNow decides busy vs idle from the hook-tracked state. A
@@ -527,7 +602,7 @@ func rewakeWait(timeout time.Duration, src string) int {
 	}
 	defer db.Close()
 	t, err := flowdb.TaskBySessionID(db, sid)
-	if err != nil || t == nil || isAutoRunSession(t) {
+	if err != nil || t == nil || isAutoRunSession(t) || suppressesAutoWake(db, t.Slug) {
 		return 0
 	}
 	if t.Harness.Valid && t.Harness.String != "" && t.Harness.String != string(harness.NameClaude) {
@@ -580,11 +655,14 @@ func rewakeWait(timeout time.Duration, src string) int {
 		now := time.Now()
 		cutoff, renudge := now.Add(-rewakeGrace), now.Add(-rewakeRenudgeAfter)
 		if flowdb.WakeDue(db, t.Slug, cutoff, renudge) && idle(now) {
+			if suppressesAutoWake(db, t.Slug) {
+				return 0 // the tag can be applied after the waiter starts
+			}
 			won, _ := flowdb.ClaimWakeNudge(db, t.Slug, cutoff, true, now)
 			if len(won) == 0 {
 				won, _ = flowdb.ClaimWakeRenudge(db, t.Slug, renudge)
 			}
-			if inlineTaskWake(db, t.Slug) {
+			if inlineWakeEnabled() {
 				n, _ := flowdb.PendingCountForTask(db, t.Slug)
 				batch := newWakeBatch(won, n).claimForHook(db, t.Slug)
 				if len(batch.rows) > 0 {
@@ -658,13 +736,17 @@ func wakeResume(db *sql.DB, slug string) string {
 	// In inline mode, flow do adds the batch to the kickoff. The resumed
 	// session's prompt hook acknowledges it when it actually arrives.
 	inject := ""
-	if !inlineTaskWake(db, slug) {
+	quiet := suppressesAutoWake(db, slug)
+	if !quiet && !inlineWakeEnabled() {
 		n, _ := flowdb.PendingCountForTask(db, slug)
 		inject = wakeNotice(n)
 	}
 	if rc := doBackgroundResume(slug, inject); rc != 0 {
 		_ = os.Remove(claim) // let the next wake retry
 		return fmt.Sprintf("wake: resume failed (flow do %s --bg exited %d)", slug, rc)
+	}
+	if quiet {
+		return "wake: resumed " + slug + " in the background"
 	}
 	return "wake: resumed " + slug + " in the background to read its mail"
 }

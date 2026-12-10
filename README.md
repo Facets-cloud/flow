@@ -399,6 +399,16 @@ The contract to write your own is in
 [`internal/app/skill/references/connectors.md`](internal/app/skill/references/connectors.md).
 Each connector gets its own secret, so an agent can never answer for you.
 
+### Task mail and wakes
+
+The `bus:no-auto-wake` task tag disables automatic mail wakes only:
+pushes, the Claude rewake waiter and retries, Stop blocks, PreToolUse
+notices, SessionStart and UserPromptSubmit inbox counts, and the
+unread-mail-while-idle Stuck nudge. Mail stays pending for
+`flow inbox pop`. Anyone can still wake the task explicitly with
+`flow wake <slug> --notice-file <file>`, which pushes the file's text
+through the task's live harness Waker.
+
 ### Peer hubs
 
 Two flow homes can message each other through a connector with the peer

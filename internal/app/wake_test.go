@@ -257,30 +257,108 @@ func TestWakeInlineCapsDeliveryAtFive(t *testing.T) {
 	}
 }
 
-func TestWakeExternalIntakeStaysCountOnly(t *testing.T) {
+func noAutoWakeSetup(t *testing.T) *sql.DB {
+	t.Helper()
 	db := wakeSetup(t)
-	f := &fakeWaker{live: true}
-	stubWaker(t, f)
-	if err := flowdb.AddTaskTag(db, "w", "bus:external-intake"); err != nil {
+	if err := flowdb.AddTaskTag(db, "w", "bus:no-auto-wake"); err != nil {
 		t.Fatal(err)
 	}
-	sendTo(t, "w", "external delivery body")
-	if len(f.pushes) != 1 {
-		t.Fatalf("pushes = %d, want 1", len(f.pushes))
+	return db
+}
+
+func TestNoAutoWakeStoresMailQuietly(t *testing.T) {
+	db := noAutoWakeSetup(t)
+	waker := &fakeWaker{live: true}
+	stubWaker(t, waker)
+	sendTo(t, "w", "quiet task mail")
+	if len(waker.pushes) != 0 {
+		t.Errorf("tagged insert pushed %d notices", len(waker.pushes))
 	}
-	notice := f.pushes[0].Notice
-	if !strings.Contains(notice, "flow inbox pop") || strings.Contains(notice, "external delivery body") {
-		t.Errorf("external intake must receive a count-only wake: %q", notice)
+
+	// Count-only mode also stays quiet in the startup and prompt hooks.
+	t.Setenv(wakeInlineEnv, "off")
+	payload := `{"session_id":"sid-w","prompt":"hello"}`
+	for event, run := range map[string]func([]string) int{
+		"SessionStart": cmdHookSessionStart, "UserPromptSubmit": cmdHookUserPromptSubmit,
+	} {
+		if ctx := hookRun(t, payload, run); strings.Contains(ctx, "pending message(s)") {
+			t.Errorf("%s announced tagged mail: %s", event, ctx)
+		}
 	}
-	receiveWakePrompt(t, "sid-w", notice)
+	if ctx := preToolUseSID(t, "sid-w"); strings.Contains(ctx, "quiet task mail") || strings.Contains(ctx, "just landed") {
+		t.Errorf("PreToolUse surfaced tagged mail: %s", ctx)
+	}
+	now := time.Now().Add(time.Hour)
+	writeEvents(t, "sid-w", now, evAt(now, time.Hour, evTurnEnd))
+	oldAlive := harnessAlive
+	t.Cleanup(func() { harnessAlive = oldAlive })
+	harnessAlive = func(int) bool { return true }
+	task, err := flowdb.GetTask(db, "w")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status := evalTaskHarnessState(db, task, now); status.State != StateIdle || status.MailUnread != 1 {
+		t.Errorf("tagged mail should remain counted without making the session stuck: %+v", status)
+	}
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-w")
+	if out := captureStdout(t, func() { cmdInbox([]string{"pop"}) }); !strings.Contains(out, "quiet task mail") {
+		t.Errorf("tagged mail was not available to pop: %q", out)
+	}
+}
+
+func TestNoAutoWakeDoesNotBlockStop(t *testing.T) {
+	db := noAutoWakeSetup(t)
+	stubWaker(t, &fakeWaker{live: false})
+	sendTo(t, "w", "pending at stop")
+	if out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`); out != "" {
+		t.Errorf("Stop blocked on tagged mail: %q", out)
+	}
+	if n, err := flowdb.PendingCountForTask(db, "w"); err != nil || n != 1 {
+		t.Errorf("Stop should leave the row unread: pending=%d, err=%v", n, err)
+	}
+}
+
+func TestNoAutoWakeSkipsRewake(t *testing.T) {
+	db := noAutoWakeSetup(t)
+	stubWaker(t, &fakeWaker{live: false})
+	shortRewakeGrace(t)
+	shortRenudge(t, 0)
+	sendTo(t, "w", "pending at rewake")
+	// Simulate a push outstanding before the tag took effect.
+	won, err := flowdb.ClaimWakeNudge(db, "w", time.Time{}, false, time.Now().Add(-time.Minute))
+	if err != nil || len(won) != 1 {
+		t.Fatalf("seed wake claim: rows=%d, err=%v", len(won), err)
+	}
+	rc, out, _ := runInboxWait(t, `{"session_id":"sid-w","hook_event_name":"Stop"}`, "--rewake", "--timeout", "1")
+	if rc != 0 || out != "" {
+		t.Errorf("tagged waiter woke the task: rc=%d, out=%q", rc, out)
+	}
+	if n, err := flowdb.PendingCountForTask(db, "w"); err != nil || n != 1 {
+		t.Errorf("waiter should leave the row unread: pending=%d, err=%v", n, err)
+	}
+}
+
+func TestWakeNoticeFileCanExplicitlyWakeTaggedTask(t *testing.T) {
+	db := noAutoWakeSetup(t)
+	waker := &fakeWaker{live: true}
+	stubWaker(t, waker)
 	_ = flowdb.SetSessionState(db, "w", flowdb.SessionBusy, time.Now())
-	sendTo(t, "w", "second external message")
-	if ctx := preToolUseSID(t, "sid-w"); strings.Contains(ctx, "second external message") || !strings.Contains(ctx, "flow inbox pop") {
-		t.Errorf("external intake must receive a count-only tool notice: %q", ctx)
+	sendTo(t, "w", "pending inbox mail")
+	notice := "An explicit wake\nwith a second line.\n"
+	path := filepath.Join(t.TempDir(), "notice.txt")
+	if err := os.WriteFile(path, []byte(notice), 0600); err != nil {
+		t.Fatal(err)
 	}
-	stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`)
-	if n, err := flowdb.PendingCountForTask(db, "w"); err != nil || n != 2 {
-		t.Fatalf("external intake must retain unread rows: pending=%d, err=%v", n, err)
+	var rc int
+	out := captureStdout(t, func() { rc = Run([]string{"wake", "w", "--notice-file", path}) })
+	if rc != 0 || len(waker.pushes) != 1 {
+		t.Fatalf("explicit wake: rc=%d, pushes=%d, out=%q", rc, len(waker.pushes), out)
+	}
+	if req := waker.pushes[0]; req.SessionID != "sid-w" || !strings.HasSuffix(req.Notice, notice) || !strings.Contains(req.Notice, harness.WakeMarker) {
+		t.Errorf("unexpected wake request: %+v", req)
+	}
+	if n, err := flowdb.PendingCountForTask(db, "w"); err != nil || n != 1 {
+		t.Errorf("explicit wake should leave inbox mail unread: pending=%d, err=%v", n, err)
 	}
 }
 

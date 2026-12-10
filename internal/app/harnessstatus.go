@@ -411,7 +411,7 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		}
 		return set(StateStuck, d+doneNote+mailNote(s, now), r.lastAt)
 	}
-	if s.MailUnread > 0 && now.Sub(parseTS(s.MailOldest)) >= lim.mail {
+	if s.MailUnread > 0 && now.Sub(parseTS(s.MailOldest)) >= lim.mail && !suppressesAutoWake(db, t.Slug) {
 		return set(StateStuck, fmt.Sprintf("%d msg(s) unread %s while idle (not consumed)", s.MailUnread, ago(now, parseTS(s.MailOldest))), parseTS(s.MailOldest))
 	}
 	var waits []string

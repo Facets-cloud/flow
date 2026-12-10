@@ -12,8 +12,15 @@
 ## Unreleased
 
 - **Task mail arrives inline.** Act on the message bodies in wake and hook
-  notices. Pop only when a notice asks for it. `FLOW_WAKE_INLINE=off` and
-  the `bus:external-intake` tag preserve count-only delivery.
+  notices. Pop only when a notice asks for it. `FLOW_WAKE_INLINE=off`
+  preserves count-only delivery.
+- The `bus:no-auto-wake` task tag disables automatic mail wakes only:
+  pushes, the Claude rewake waiter and retries, Stop blocks, PreToolUse
+  notices, SessionStart and UserPromptSubmit inbox counts, and the
+  unread-mail-while-idle Stuck nudge. Mail stays pending for
+  `flow inbox pop`. Anyone can still wake the task explicitly with
+  `flow wake <slug> --notice-file <file>`, which pushes the file's text
+  through the task's live harness Waker.
 
 ## v0.1.6
 

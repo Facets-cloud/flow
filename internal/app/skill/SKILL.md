@@ -749,7 +749,8 @@ automatically** (idle: push; busy: tool or Stop hook). Act on inline mail
 directly. Pop in the foreground only when the notice asks (overflow or
 count-only). Arm NO listener. With `FLOW_NO_WAKE=1`, only a BOUND session
 (never unbound) uses Claude's Monitor fallback. Subscribe with `flow watch <task|project|assignee>`.
-Tasks you create from this session are auto-watched.
+Tasks you create from this session are auto-watched. Tasks tagged
+`bus:no-auto-wake` use explicit wake or inbox reads.
 
 Full workflow, address grammar, etiquette → read **references/messaging.md**.
 
