@@ -7,7 +7,7 @@ import (
 	"flow/internal/harness"
 )
 
-const trustArg = `projects."/f/.flow/tasks/t/workspace".trust_level="trusted"`
+const trustArg = `projects={"/f/.flow/tasks/t/workspace"={trust_level="trusted"}}`
 
 func TestTrustOverrideOnlyWhenTrustDirSet(t *testing.T) {
 	c := New()
@@ -60,9 +60,17 @@ func TestLiveSessionIDsWithTrustOverride(t *testing.T) {
 }
 
 func TestTrustOverrideRefusesUnquotablePath(t *testing.T) {
-	cmd := New().LaunchCmd(testThreadID, "p", harness.LaunchOpts{TrustDir: `/a"b`})
-	if strings.Contains(cmd, "trust_level") {
-		t.Errorf("unquotable path must be skipped: %s", cmd)
+	for _, dir := range []string{`/a"b`, `/a\b`} {
+		c := New()
+		opts := harness.LaunchOpts{TrustDir: dir}
+		cmd := c.LaunchCmd(testThreadID, "p", opts)
+		if strings.Contains(cmd, "trust_level") {
+			t.Errorf("unquotable path %q must be skipped: %s", dir, cmd)
+		}
+		argv := c.AutoRunArgv(testThreadID, "p", opts)
+		if idx(argv, "-c") >= 0 {
+			t.Errorf("unquotable path %q must be skipped: %v", dir, argv)
+		}
 	}
 }
 

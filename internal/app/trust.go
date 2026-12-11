@@ -19,8 +19,7 @@ import (
 //     trust for the resolved $FLOW_ROOT/tasks — one entry covering every
 //     flow workspace;
 //   - opts.TrustDir is set to the resolved workDir so per-launch
-//     harnesses (codex: `-c projects."<dir>".trust_level="trusted"`) can
-//     trust it for that launch.
+//     harnesses such as Codex can trust it for that launch.
 //
 // Failure is a warning, never fatal: the spawn proceeds and, at worst,
 // hits the harness's own trust message.
