@@ -7,6 +7,34 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.8] — 2026-12-11
+
+### Added
+
+- **Task mail arrives inline in wake notices.** A wake or hook notice now
+  quotes up to five unread messages, with an inbox instruction for any
+  overflow, so the session can act without a separate `flow inbox pop`.
+  Pushed mail is acknowledged when the receiving prompt hook sees its
+  message IDs; the waiter and hook fallbacks stay for missed pushes.
+  `FLOW_WAKE_INLINE=off` restores count-only notices.
+- **`bus:no-auto-wake` tag and `flow wake <slug> --notice-file <file>`.** The
+  tag keeps a task's mail pending with no automatic pushes, rewakes, hook
+  notices or unread-mail Stuck nudges. `flow wake` still pushes an explicit
+  notice through the task's live harness Waker.
+
+### Fixed
+
+- **Background resume reads current mail.** The kickoff for a background
+  resume is built from mail still pending at launch, and a Claude fallback
+  waiter exits when the flow executable is replaced on disk.
+- **Subagent hooks no longer take the parent's mail.** Hook payloads from a
+  subagent (carrying `agent_id`) skip mail delivery.
+- **Codex launch trust for dotted workspace paths.** The per-launch
+  `projects` trust override now encodes the workspace path in the TOML
+  value, because Codex split dotted override keys even when quoted (e.g.
+  `~/.flow/tasks/<slug>/workspace`). Paths containing a quote or backslash
+  still skip the override.
+
 ## [0.1.6] — 2026-12-05
 
 ### Fixed

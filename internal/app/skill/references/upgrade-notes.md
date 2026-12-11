@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+## v0.1.8
+
 - Background resume reads pending mail immediately before launch. Claude's
   fallback waiter exits silently when the Flow executable changes on disk.
 
