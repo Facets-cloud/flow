@@ -160,6 +160,52 @@ func TestCmdDoBackgroundTranscriptlessResumesFromAncestor(t *testing.T) {
 	}
 }
 
+func TestCmdDoBackgroundResumeOmitsMailAckedDuringPreparation(t *testing.T) {
+	c, reg := spawnBound(t)
+	bindFork(t, true)
+	setConfirmTimeout(t, 20*time.Millisecond)
+	*reg = bgAgentsJSONExited(forkSID, "stopped")
+	c.resumeBanner = "backgrounded · 77665544 · bgt\n"
+	c.onResume = func() { *reg = bgAgentsJSON(resumeSID) }
+
+	db := openFlowDB(t)
+	acked := &flowdb.BusMessage{
+		ID: "acked-on-resume", CreatedAt: flowdb.NowISO(), Kind: "message",
+		FromAssignee: "user", ToAssignee: "user", ToTaskSlug: "bgt",
+		Body: "already delivered during resume preparation",
+	}
+	pending := *acked
+	pending.ID, pending.Body = "pending-on-resume", "still pending at launch"
+	for _, m := range []*flowdb.BusMessage{acked, &pending} {
+		if err := flowdb.InsertBusMessage(db, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	run := claude.BGCommandRunner
+	initialLookups := c.agents
+	claude.BGCommandRunner = func(workDir string, args []string) ([]byte, error) {
+		// After looking up the bound fork, the resume checks whether its
+		// transcript-bearing ancestor is registered. A receiving hook
+		// can acknowledge mail while that lookup is in flight.
+		if len(args) > 0 && args[0] == "agents" && c.agents == initialLookups+1 {
+			claimed, err := flowdb.ClaimAcked(db, acked, flowdb.Consumer{By: "wake"})
+			if err != nil || !claimed {
+				t.Fatalf("ack during registry lookup: claimed=%v, err=%v", claimed, err)
+			}
+		}
+		return run(workDir, args)
+	}
+	if rc := cmdDo([]string{"bgt"}); rc != 0 {
+		t.Fatalf("rc=%d", rc)
+	}
+	prompt := resumePrompt(c.lastResume)
+	if strings.Contains(prompt, acked.ID) || strings.Contains(prompt, acked.Body) ||
+		!strings.Contains(prompt, pending.ID) || !strings.Contains(prompt, pending.Body) {
+		t.Errorf("resume should include only the pending message:\n%s", prompt)
+	}
+}
+
 // A LIVE fork that is idle and never took a turn holds no conversation and
 // has no wake channel; flow stops it and resumes from its source instead
 // of reporting it "running" forever.

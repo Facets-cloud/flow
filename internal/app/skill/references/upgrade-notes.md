@@ -11,6 +11,20 @@
 
 ## Unreleased
 
+- Background resume reads pending mail immediately before launch. Claude's
+  fallback waiter exits silently when the Flow executable changes on disk.
+
+- **Task mail arrives inline.** Act on the message bodies in wake and hook
+  notices. Pop only when a notice asks for it. `FLOW_WAKE_INLINE=off`
+  preserves count-only delivery.
+- The `bus:no-auto-wake` task tag disables automatic mail wakes only:
+  pushes, the Claude rewake waiter and retries, Stop blocks, PreToolUse
+  notices, SessionStart and UserPromptSubmit inbox counts, and the
+  unread-mail-while-idle Stuck nudge. Mail stays pending for
+  `flow inbox pop`. Anyone can still wake the task explicitly with
+  `flow wake <slug> --notice-file <file>`, which pushes the file's text
+  through the task's live harness Waker.
+
 ## v0.1.6
 
 - **Failed turns read Stuck.** When an API error ends a turn (e.g. a usage
@@ -158,8 +172,10 @@
   `[flow-bus wake]` notice into an idle session, and your own hooks surface
   new mail before your next tool call or at turn end. If you armed an inbox
   Monitor loop (`flow inbox pop --wait`), stop it now (TaskStop) and do not
-  re-arm it. When a flow-bus notice says mail landed, run `flow inbox pop`
-  in the foreground (one-shot), repeat until empty, and act on each.
+  re-arm it. The old instruction to pop after every notice is
+  superseded for inline notices. Act directly on inline mail. When a
+  notice asks you to pop, run `flow inbox pop` in the foreground and
+  repeat until empty.
   Exception: with `FLOW_NO_WAKE=1` set, keep the Monitor recipe in
   references/messaging.md.
 - **Codex: run flow commands bare.** Regular Codex sessions run in the

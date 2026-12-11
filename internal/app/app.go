@@ -110,6 +110,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdHook(rest)
 	case "message", "msg":
 		return cmdMessage(rest)
+	case "wake":
+		return cmdWake(rest)
 	case "connector":
 		return cmdConnector(rest)
 	case "human":
@@ -192,6 +194,7 @@ Message bus (directed + broadcast, CLI-only — see flow skill §4.18):
                                       --body "<text>". --options = answer choices, --fyi = never
                                       ping; both only for mail to the human. --attach copies a
                                       file in, repeatable: 25 MiB/file, 100 MiB, 20 files.)
+  flow wake <slug> --notice-file <file>           (explicit push to the task's live harness)
   flow broadcast "<one-liner>"       (fan out to whoever watches this task/project/assignee; alias: post)
   flow inbox [--as <assignee>] [--json]           (what's pending; --as user = the human's queue)
   flow inbox pop [--wait] [--timeout <s>] [--as <assignee>] [--json]

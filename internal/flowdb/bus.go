@@ -609,20 +609,44 @@ func PendingCountForHuman(db *sql.DB, assignee string) (int, error) {
 // about to take, and the delta-gate keeps it to a single surface. Rows
 // come oldest-first (via queryBusMsgs); the caller re-orders urgent-first.
 func PendingUnsurfacedForTask(db *sql.DB, slug string) ([]*BusMessage, error) {
+	return pendingUnsurfacedForTask(db, slug, slug)
+}
+
+// inlineSurfaceKey stores the slug as a SQLite BLOB. Legacy count
+// notices use TEXT, so their keys cannot collide with inline claims.
+func inlineSurfaceKey(slug string) []byte { return []byte(slug) }
+
+// PendingUnsurfacedInlineForTask includes mail that a count notice
+// announced but left unread.
+func PendingUnsurfacedInlineForTask(db *sql.DB, slug string) ([]*BusMessage, error) {
+	return pendingUnsurfacedForTask(db, slug, inlineSurfaceKey(slug))
+}
+
+func pendingUnsurfacedForTask(db *sql.DB, slug string, surfaceKey any) ([]*BusMessage, error) {
 	return queryBusMsgs(db,
 		`status='pending' AND to_task_slug=?
          AND id NOT IN (SELECT message_id FROM bus_surfaced WHERE task_slug=?)`,
-		slug, slug)
+		slug, surfaceKey)
 }
 
-// ClaimSurfacedIDs records the hook side for ids and returns only those
-// THIS caller recorded (INSERT OR IGNORE won). The asyncRewake waiter uses
-// it so a hook that announced a row first keeps it, and the row is never
-// announced twice.
+// ClaimSurfacedIDs records count-only hook notices and returns the IDs
+// this caller claimed.
 func ClaimSurfacedIDs(db *sql.DB, slug string, ids []string) ([]string, error) {
+	return claimSurfacedIDs(db, slug, slug, ids)
+}
+
+// ClaimInlineSurfacedIDs claims the still-pending IDs for inline output,
+// independently of any earlier count notices.
+func ClaimInlineSurfacedIDs(db *sql.DB, slug string, ids []string) ([]string, error) {
+	return claimSurfacedIDs(db, slug, inlineSurfaceKey(slug), ids)
+}
+
+func claimSurfacedIDs(db *sql.DB, slug string, surfaceKey any, ids []string) ([]string, error) {
 	var won []string
 	for _, id := range ids {
-		res, err := db.Exec(`INSERT OR IGNORE INTO bus_surfaced (task_slug, message_id) VALUES (?,?)`, slug, id)
+		res, err := db.Exec(`INSERT OR IGNORE INTO bus_surfaced (task_slug, message_id)
+			SELECT ?, id FROM bus_messages WHERE id=? AND to_task_slug=? AND status='pending'`,
+			surfaceKey, id, slug)
 		if err != nil {
 			return won, err
 		}
@@ -786,7 +810,7 @@ func CleanupTaskBus(db *sql.DB, taskSlug string) error {
 		{`DELETE FROM bus_messages WHERE to_task_slug=? AND status='pending'`, []any{taskSlug}},
 		{`DELETE FROM bus_watches WHERE watched=?`, []any{taskSlug}},
 		{`DELETE FROM bus_nudges WHERE task_slug=?`, []any{taskSlug}},
-		{`DELETE FROM bus_surfaced WHERE task_slug=?`, []any{taskSlug}},
+		{`DELETE FROM bus_surfaced WHERE task_slug IN (?, ?)`, []any{taskSlug, inlineSurfaceKey(taskSlug)}},
 		{`DELETE FROM bus_wake_nudged WHERE task_slug=?`, []any{taskSlug}},
 		{`DELETE FROM bus_session_state WHERE task_slug=?`, []any{taskSlug}},
 	} {

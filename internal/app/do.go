@@ -958,8 +958,8 @@ func cmdDoBackground(db *sql.DB, task *flowdb.Task, h harness.Harness, in bgLaun
 
 	hasSession := task.SessionID.Valid && task.SessionID.String != ""
 	unread := 0
-	if pending, perr := flowdb.PendingForTask(db, task.Slug); perr == nil {
-		unread = len(pending)
+	if !suppressesAutoWake(db, task.Slug) {
+		unread, _ = flowdb.PendingCountForTask(db, task.Slug)
 	}
 	// resumeFrom is the session whose transcript a resume is seeded from:
 	// the bound id or, when the bound id never took a turn, the nearest
@@ -1007,7 +1007,7 @@ func cmdDoBackground(db *sql.DB, task *flowdb.Task, h harness.Harness, in bgLaun
 			// session's wake channel, or — with no channel — stop it and
 			// resume the SAME id below with the kickoff as its prompt.
 			idleWithWork := onDisk && a.Status == "idle" && (inject != "" || unread > 0)
-			if idleWithWork && deliverToIdleBg(db, task, sid, inject, unread) {
+			if idleWithWork && deliverToIdleBg(db, task, sid, inject) {
 				fmt.Printf("%s is running in the background (%s, %s); delivered %s to it — %s\n",
 					task.Slug, a.ShortID, bgStateLabel(a), bgDeliveredWhat(inject, unread), bgViewHint(h, sid))
 				return 0
@@ -1116,7 +1116,6 @@ func cmdDoBackground(db *sql.DB, task *flowdb.Task, h harness.Harness, in bgLaun
 		// A resumed background session takes no turn without a prompt:
 		// it would sit idle and never read mail queued while nothing was
 		// live. Always kick it off; --with rides behind the kickoff.
-		kickoff := buildBgResumeKickoff(task.Slug, unread)
 		resumeOpts := opts
 		if resumeFrom == sid {
 			resumeOpts.ResumeRegistered = sidRec != nil
@@ -1138,6 +1137,9 @@ func cmdDoBackground(db *sql.DB, task *flowdb.Task, h harness.Harness, in bgLaun
 			return 1
 		}
 		applyTaskModel(task, &resumeOpts)
+		// Preparation can block on registry lookups or DB writes while
+		// another hook reads the inbox. Fetch pending mail at launch.
+		kickoff := buildBgResumeKickoff(task.Slug, pendingWakeBatch(db, task.Slug))
 		agent, err := bg.ResumeBackground(resumeCwd, title, resumeFrom, kickoff, resumeOpts)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -1183,8 +1185,11 @@ func cmdDoBackground(db *sql.DB, task *flowdb.Task, h harness.Harness, in bgLaun
 	}
 	playbookSlug, isFirstRun := bgPlaybookContext(db, task)
 	prompt := buildBootstrapPromptForKindV2(task.Slug, task.Kind, playbookSlug, isFirstRun)
-	if unread > 0 {
-		prompt += "\n" + bgUnreadMailLine(unread)
+	batch := pendingWakeBatch(db, task.Slug)
+	if len(batch.rows) > 0 {
+		prompt += "\n" + batch.notice()
+	} else if batch.pending > 0 {
+		prompt += "\n" + bgUnreadMailLine(batch.pending)
 	}
 
 	if err := storeModelFlags(db, task, in.model, in.effort); err != nil {
@@ -1321,7 +1326,7 @@ func waitBgStopped(bg harness.BackgroundLauncher, sessionID string) bool {
 // notice into slug's live, idle background session through the harness
 // wake channel. It reports whether the push went through; on false the
 // caller falls back to stop + same-id resume.
-func deliverToIdleBg(db *sql.DB, task *flowdb.Task, sessionID, inject string, unread int) bool {
+func deliverToIdleBg(db *sql.DB, task *flowdb.Task, sessionID, inject string) bool {
 	if !wakeActive() {
 		return false
 	}
@@ -1333,21 +1338,17 @@ func deliverToIdleBg(db *sql.DB, task *flowdb.Task, sessionID, inject string, un
 	if !w.WakeLive(req) {
 		return false
 	}
-	req.Notice = bgDeliverNotice(task.Slug, inject, unread)
+	batch := pendingWakeBatch(db, task.Slug)
+	msg := fmt.Sprintf("flow do %s was run again while this session was idle.", task.Slug)
+	if batch.pending > 0 {
+		msg += "\n" + batch.notice()
+	}
+	req.Notice = harness.WithInjection(msg, inject)
 	if _, err := w.Wake(req); err != nil {
 		return false
 	}
 	_ = flowdb.SetSessionState(db, task.Slug, flowdb.SessionBusy, time.Now())
 	return true
-}
-
-// bgDeliverNotice is what flow do pushes into an idle live session.
-func bgDeliverNotice(slug, inject string, unread int) string {
-	msg := fmt.Sprintf("flow do %s was run again while this session was idle.", slug)
-	if unread > 0 {
-		msg += " " + wakeNotice(unread)
-	}
-	return harness.WithInjection(msg, inject)
 }
 
 func bgDeliveredWhat(inject string, unread int) string {
@@ -1453,24 +1454,23 @@ func buildTaskBootstrapPrompt(slug string) string {
 	)
 }
 
-// buildBgResumeKickoff is the first message of a background session that
-// `flow do` resumes ($FLOW_TERM=bg on a task whose session exited). The
-// conversation already holds the bootstrap, so it does not repeat it: it
-// re-loads what may have changed (brief, updates) and drains mail that
-// was queued while no session was live — the wake path only reaches live
-// sessions. unread is the task's pending-mail count at resume time.
-// Shell-safe like the bootstrap prompts (no quotes, backticks or dollars).
-func buildBgResumeKickoff(slug string, unread int) string {
-	mail := "Then " + bgInboxDrain
-	if unread > 0 {
-		mail = bgUnreadMailLine(unread)
-	}
-	return fmt.Sprintf(
+// buildBgResumeKickoff reloads task context before acting on mail queued
+// while the background session was down.
+func buildBgResumeKickoff(slug string, batch wakeBatch) string {
+	prompt := fmt.Sprintf(
 		"You were resumed in the background by flow for task %s. "+
-			"Re-load your task context first: run flow show task %s and re-read the brief and any update files you have not seen, since they may have changed while you were stopped. "+
-			"%s Then continue the task where you left off.",
-		slug, slug, mail,
+			"Re-load your task context first: run flow show task %s and re-read the brief and any update files you have not seen, since they may have changed while you were stopped.",
+		slug, slug,
 	)
+	if len(batch.rows) > 0 {
+		return prompt + " Then continue the task where you left off.\n" + batch.notice()
+	}
+	if batch.pending > 0 {
+		prompt += " " + bgUnreadMailLine(batch.pending)
+	} else if !batch.inline {
+		prompt += " Then " + bgInboxDrain
+	}
+	return prompt + " Then continue the task where you left off."
 }
 
 const bgInboxDrain = "run flow inbox pop in the foreground (one-shot, never --wait) and repeat until it is empty, acting on each message."
@@ -1865,7 +1865,7 @@ func parentListenerReminder() string {
 	}
 	if wakeActive() {
 		return "  The child's reports wake the parent session automatically (flow harness wake) — no inbox " +
-			"listener needed; when a flow-bus notice says mail landed, run a one-shot `flow inbox pop` in the foreground."
+			"listener needed. " + strings.TrimSpace(inlineMailRule)
 	}
 	return "  Make sure the parent's inbox Monitor is armed: Monitor(description: \"flow inbox\", timeout_ms: 1800000, command: '" + inboxMonitorLoop + "'); re-arm it when it expires."
 }

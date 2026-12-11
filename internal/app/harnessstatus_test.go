@@ -213,6 +213,7 @@ func TestRecordHarnessEventAppends(t *testing.T) {
 
 func TestMessageWakeResumesOnlyDownSessions(t *testing.T) {
 	setupFlowRoot(t)
+	t.Setenv(wakeInlineEnv, "")
 	db := openFlowDB(t)
 	defer db.Close()
 	t.Setenv(wakeOffEnv, "1") // no live push channel in tests
@@ -223,8 +224,8 @@ func TestMessageWakeResumesOnlyDownSessions(t *testing.T) {
 	harnessFindPID = func(string) int { return 0 }
 	var resumed []string
 	doBackgroundResume = func(slug, inject string) int {
-		if !strings.Contains(inject, "flow inbox pop") {
-			t.Errorf("inject %q lacks the inbox instruction", inject)
+		if inject != "" {
+			t.Errorf("resume should deliver mail in its kickoff, got extra injection %q", inject)
 		}
 		resumed = append(resumed, slug)
 		return 0

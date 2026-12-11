@@ -144,6 +144,7 @@ func TestHookSessionStartTextIsHarnessNeutral(t *testing.T) {
 // In an auto run the PreToolUse notice tells the child to pop in the
 // foreground now, not to rely on a Monitor it must not have.
 func TestPreToolUseAutoRunSaysPopInForeground(t *testing.T) {
+	t.Setenv(wakeInlineEnv, "off")
 	setupFlowRoot(t)
 	db := openFlowDB(t)
 	mkBusTask(t, db, "kid", "sid-kid")
