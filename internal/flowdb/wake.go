@@ -53,12 +53,25 @@ func afterInsert(db *sql.DB, m *BusMessage) {
 // returns the rows THIS caller won, oldest first. Only callers whose
 // output reliably reaches the session's context may use it.
 func ClaimUnsurfaced(db *sql.DB, slug string) ([]*BusMessage, error) {
+	return claimUnsurfaced(db, slug, true)
+}
+
+// ClaimUnsurfacedForNotice leaves FYIs for the next active turn. Use it
+// when a notice would start or extend a turn.
+func ClaimUnsurfacedForNotice(db *sql.DB, slug string) ([]*BusMessage, error) {
+	return claimUnsurfaced(db, slug, false)
+}
+
+func claimUnsurfaced(db *sql.DB, slug string, includeFYI bool) ([]*BusMessage, error) {
 	cands, err := PendingUnsurfacedForTask(db, slug)
 	if err != nil || len(cands) == 0 {
 		return nil, err
 	}
 	var won []*BusMessage
 	for _, m := range cands {
+		if m.FYI && !includeFYI {
+			continue
+		}
 		res, err := db.Exec(`INSERT OR IGNORE INTO bus_surfaced (task_slug, message_id) VALUES (?,?)`, slug, m.ID)
 		if err != nil {
 			return won, err
@@ -73,7 +86,7 @@ func ClaimUnsurfaced(db *sql.DB, slug string) ([]*BusMessage, error) {
 // pendingUnnudged lists pending rows for slug with no wake record,
 // optionally excluding rows the hooks already showed.
 func pendingUnnudged(db *sql.DB, slug string, skipHookSurfaced bool) ([]*BusMessage, error) {
-	where := `status='pending' AND kind='message' AND to_task_slug=?
+	where := `status='pending' AND kind='message' AND fyi=0 AND to_task_slug=?
          AND id NOT IN (SELECT message_id FROM bus_wake_nudged WHERE task_slug=?)`
 	args := []any{slug, slug}
 	if skipHookSurfaced {
@@ -124,7 +137,7 @@ func ClaimWakeNudge(db *sql.DB, slug string, cutoff time.Time, skipHookSurfaced 
 // before nudgedBefore, are still unread, and that no hook has shown — the
 // signature of a swallowed push. Each row is re-nudged at most once.
 func ClaimWakeRenudge(db *sql.DB, slug string, nudgedBefore time.Time) ([]*BusMessage, error) {
-	cands, err := queryBusMsgs(db, `status='pending' AND kind='message' AND to_task_slug=?
+	cands, err := queryBusMsgs(db, `status='pending' AND kind='message' AND fyi=0 AND to_task_slug=?
          AND id NOT IN (SELECT message_id FROM bus_surfaced WHERE task_slug=?)
          AND id IN (SELECT message_id FROM bus_wake_nudged WHERE task_slug=? AND renudged=0)`,
 		slug, slug, slug)
@@ -160,7 +173,7 @@ func WakeDue(db *sql.DB, slug string, cutoff, renudgeBefore time.Time) bool {
 	}
 	var n int
 	_ = db.QueryRow(`SELECT COUNT(*) FROM bus_wake_nudged w JOIN bus_messages m ON m.id=w.message_id
-		WHERE w.task_slug=? AND w.renudged=0 AND w.nudged_at < ? AND m.status='pending' AND m.kind='message'
+		WHERE w.task_slug=? AND w.renudged=0 AND w.nudged_at < ? AND m.status='pending' AND m.kind='message' AND m.fyi=0
           AND w.message_id NOT IN (SELECT message_id FROM bus_surfaced WHERE task_slug=?)`,
 		slug, nudgedAtStamp(renudgeBefore), slug).Scan(&n)
 	return n > 0

@@ -27,9 +27,10 @@ and you have verified it, not when the work has been handed off.
   grandchildren.
 - **Every child brief states:** the goal; where (repo, path, branch); the
   output file you will read (an update note on its task); Done when; its
-  gates; what NOT to do; where questions go; report via `flow message` at
-  milestones and when done or blocked; never block waiting for a reply (it
-  reaches your inbox; pop it when a flow-bus notice surfaces it).
+  gates; and where questions go. Use `flow message --fyi` for milestones.
+  Send done, blocked, and question mail with standard delivery so it can
+  wake the driver. Keep working while replies are pending and pop them when
+  a flow-bus notice surfaces them.
 - **Reuse children:** before spawning, check for a child that already
   knows the area and re-ask it with `flow do --auto <slug> --with
   "<question>"`; keep useful ones as experts.

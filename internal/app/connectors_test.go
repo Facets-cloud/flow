@@ -38,7 +38,7 @@ func rowByBody(t *testing.T, db *sql.DB, body string) *flowdb.BusMessage {
 	return m
 }
 
-// B1: --options and --fyi on human-addressed mail only.
+// B1: human-addressed options and FYIs.
 func TestB1MessageOptionsAndFYI(t *testing.T) {
 	setupFlowRoot(t)
 	db := openFlowDB(t)
@@ -87,7 +87,6 @@ func TestB1MessageOptionsAndFYI(t *testing.T) {
 
 	for name, args := range map[string][]string{
 		"options to task":  {"user/peer", "hi", "--options", "A|B"},
-		"fyi to task":      {"user/peer", "hi", "--fyi"},
 		"fyi + urgent":     {"user", "x1", "--fyi", "--urgent"},
 		"fyi + options":    {"user", "x2", "--fyi", "--options", "A|B"},
 		"empty options":    {"user", "x3", "--options", " | "},

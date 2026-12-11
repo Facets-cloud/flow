@@ -143,16 +143,21 @@ func newWakeBatch(rows []*flowdb.BusMessage, pending int) wakeBatch {
 	return wakeBatch{rows: rows[:min(len(rows), wakeInlineLimit)], pending: max(len(rows), pending), inline: true}
 }
 
+func wakeNoticeRows(rows []*flowdb.BusMessage) []*flowdb.BusMessage {
+	return slices.DeleteFunc(rows, func(m *flowdb.BusMessage) bool { return m.FYI })
+}
+
 func pendingWakeBatch(db *sql.DB, slug string) wakeBatch {
 	if suppressesAutoWake(db, slug) {
 		return wakeBatch{inline: true} // no automatic mail in a background kickoff
 	}
 	if inlineWakeEnabled() {
 		if rows, err := flowdb.PendingForTask(db, slug); err == nil {
+			rows = wakeNoticeRows(rows)
 			return newWakeBatch(rows, len(rows))
 		}
 	}
-	n, _ := flowdb.PendingCountForTask(db, slug)
+	n, _ := flowdb.PendingWakeCountForTask(db, slug)
 	return wakeBatch{pending: n}
 }
 
@@ -220,16 +225,20 @@ func (b wakeBatch) claimForHook(db *sql.DB, slug string) wakeBatch {
 
 func claimHookWake(db *sql.DB, slug string) wakeBatch {
 	rows, _ := flowdb.PendingUnsurfacedInlineForTask(db, slug)
+	rows = wakeNoticeRows(rows)
 	if len(rows) == 0 {
 		return wakeBatch{}
 	}
-	n, _ := flowdb.PendingCountForTask(db, slug)
+	n, _ := flowdb.PendingWakeCountForTask(db, slug)
 	return newWakeBatch(rows, n).claimForHook(db, slug)
 }
 
 func (b wakeBatch) ack(db *sql.DB, slug, sessionID string) {
 	c := (busSender{Assignee: busUser, TaskSlug: slug, SessionID: sessionID}).consumer("wake")
 	for _, m := range b.rows {
+		if m.FYI {
+			continue
+		}
 		if _, err := flowdb.ClaimAcked(db, m, c); err != nil {
 			return // still pending; another delivery can retry
 		}
@@ -552,8 +561,8 @@ func cmdInboxWait(args []string) int {
 			fmt.Printf("task %s is closed — stop waiting (exit 3)\n", s.TaskSlug)
 			return popExitTaskClosed
 		}
-		if won, _ := flowdb.ClaimUnsurfaced(db, s.TaskSlug); len(won) > 0 {
-			n, _ := flowdb.PendingCountForTask(db, s.TaskSlug)
+		if won, _ := flowdb.ClaimUnsurfacedForNotice(db, s.TaskSlug); len(won) > 0 {
+			n, _ := flowdb.PendingWakeCountForTask(db, s.TaskSlug)
 			if n < len(won) {
 				n = len(won)
 			}
@@ -674,7 +683,7 @@ func rewakeWait(timeout time.Duration, src string) int {
 				won, _ = flowdb.ClaimWakeRenudge(db, t.Slug, renudge)
 			}
 			if inlineWakeEnabled() {
-				n, _ := flowdb.PendingCountForTask(db, t.Slug)
+				n, _ := flowdb.PendingWakeCountForTask(db, t.Slug)
 				batch := newWakeBatch(won, n).claimForHook(db, t.Slug)
 				if len(batch.rows) > 0 {
 					if _, err := fmt.Fprintln(os.Stderr, batch.notice()); err == nil {
@@ -701,7 +710,7 @@ func rewakeWait(timeout time.Duration, src string) int {
 			}
 			if len(shown) > 0 {
 				_ = flowdb.SetSessionState(db, t.Slug, flowdb.SessionBusy, time.Now())
-				n, _ := flowdb.PendingCountForTask(db, t.Slug)
+				n, _ := flowdb.PendingWakeCountForTask(db, t.Slug)
 				if n < len(shown) {
 					n = len(shown)
 				}
@@ -749,7 +758,7 @@ func wakeResume(db *sql.DB, slug string) string {
 	inject := ""
 	quiet := suppressesAutoWake(db, slug)
 	if !quiet && !inlineWakeEnabled() {
-		n, _ := flowdb.PendingCountForTask(db, slug)
+		n, _ := flowdb.PendingWakeCountForTask(db, slug)
 		inject = wakeNotice(n)
 	}
 	if rc := doBackgroundResume(slug, inject); rc != 0 {

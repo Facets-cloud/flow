@@ -209,9 +209,9 @@ func busPromptSubmitContext() string {
 }
 
 // emitBusPreToolUseContext delivers unread mail in the next tool context.
-// It surfaces UNREAD inbox mail of any kind — directed messages AND
-// broadcasts — that arrived since it last announced, so a mid-turn item
-// ("stop, don't do X") reaches the agent BEFORE it runs the tool that
+// It surfaces unread directed messages and broadcasts that arrived since
+// it last announced. Inline notices skip FYIs, which stay in the inbox. A mid-turn item
+// ("stop, don't do X") reaches the agent before it runs the tool that
 // item might change or cancel.
 func emitBusPreToolUseContext(emit func(string) int) int {
 	db, err := openBusDB()
@@ -432,9 +432,9 @@ func cmdHookStop(args []string) int {
 				return rc
 			}
 		} else if autoWake {
-			if won, _ := flowdb.ClaimUnsurfaced(db, slug); len(won) > 0 {
+			if won, _ := flowdb.ClaimUnsurfacedForNotice(db, slug); len(won) > 0 {
 				_ = flowdb.SetSessionState(db, slug, flowdb.SessionBusy, time.Now())
-				n, _ := flowdb.PendingCountForTask(db, slug)
+				n, _ := flowdb.PendingWakeCountForTask(db, slug)
 				if n < len(won) {
 					n = len(won)
 				}
