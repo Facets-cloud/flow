@@ -11,6 +11,11 @@
 
 ## Unreleased
 
+- `flow done` runs the sweep before stopping a verified interactive
+  session. The task retains its session binding. From outside the target
+  session, `flow stop <ref>` requests a verified stop without changing
+  task status or running the sweep. Auto runs keep their supervisor.
+
 ## v0.1.8
 
 - Background resume reads pending mail immediately before launch. Claude's
@@ -87,8 +92,8 @@
 - **Moving a task that has a session:** `flow update task <slug>
   --work-dir <new> --fresh` detaches the session (kept in history), moves
   the task and drops it to backlog; the next `flow do` starts in the new
-  folder. `flow done` does not release a session — never suggest it for a
-  move. `flow do --here <slug> --force` from a session started elsewhere
+  folder. `flow done` preserves the session binding, so use the work-dir command
+  for a move. `flow do --here <slug> --force` from a session started elsewhere
   now takes the task over and moves work_dir to that session's folder.
 - `flow update project <slug> --work-dir <path>` exists (new tasks only).
 - `flow archive --delete <ref>` permanently deletes a task or an empty

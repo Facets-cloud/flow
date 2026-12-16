@@ -7,13 +7,10 @@ import (
 	"flow/internal/harness"
 	"fmt"
 	"os"
+	"time"
 )
 
-// cmdDone marks a task done. Per spec §5.3 this is a single UPDATE that
-// does NOT touch the iTerm tab, kill the Claude session, or clear
-// session_id — the session can still be resumed via `flow do` after
-// manually reopening the task if the user ever needs to.
-//
+// cmdDone marks a task done and keeps its session binding available to resume.
 // After the status flip, if the task has a session_id, done synchronously
 // spawns a single headless `claude -p` session that loads the flow skill,
 // reads the task's transcript, and runs a two-part close-out sweep:
@@ -29,6 +26,10 @@ import (
 // A failed sweep (missing claude binary, non-zero exit) only emits a
 // warning — the status flip is the contract; the sweep is best-effort.
 func cmdDone(args []string) int {
+	return closeTaskAndSession(args, false)
+}
+
+func closeTaskAndSession(args []string, requireVerifiedStop bool) int {
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "error: done requires a task ref")
 		return 2
@@ -56,6 +57,16 @@ func cmdDone(args []string) int {
 		return rc
 	}
 
+	unlock, err := lockTaskClose(task.Slug)
+	if err != nil {
+		return stopError(err)
+	}
+	defer unlock()
+	task, err = ResolveTask(db, task.Slug, false)
+	if err != nil {
+		return stopError(err)
+	}
+
 	// Done implies a session existed and produced learnings. A backlog
 	// task that was never started has nothing to sweep. The task-table
 	// CHECK constraint would reject the UPDATE with a cryptic error;
@@ -78,11 +89,20 @@ func cmdDone(args []string) int {
 	// concurrently and the last writer would win. The flip is conditional
 	// on status, so of two concurrent `flow done` calls exactly one wins
 	// the flip (and the sweep); the other lands here.
+	if requireVerifiedStop && isAutoStopTarget(task) {
+		return stopError(fmt.Errorf("%s is managed by an auto-run supervisor", task.Slug))
+	}
 	if task.Status == "done" {
+		if requireVerifiedStop && task.SessionID.String != "" {
+			if err := stopInteractive(task, stopOptions{verifyOnly: true}); err != nil {
+				return stopError(err)
+			}
+		}
 		fmt.Printf("%s is already done; close-out sweep skipped (it ran, or is running, for the first done)\n", task.Slug)
 		return 0
 	}
 	beforeDoneFlip()
+	closeStarted := time.Now()
 	now := flowdb.NowISO()
 	// RETURNING reads the auto-run columns in the same statement as the
 	// flip, so the deferral decision below sees the row as it was at the
@@ -92,11 +112,16 @@ func cmdDone(args []string) int {
 	// still 'running' here, that finalize has not happened, will now see
 	// status='done', and the supervisor takes the done path (and sweeps).
 	err = db.QueryRow(
-		`UPDATE tasks SET status='done', status_changed_at=?, updated_at=? WHERE slug=? AND status != 'done'
-		 RETURNING auto_run_status, auto_run_pid`,
-		now, now, task.Slug,
-	).Scan(&task.AutoRunStatus, &task.AutoRunPID)
+		`UPDATE tasks SET status='done', status_changed_at=?, updated_at=?
+		 WHERE slug=? AND status != 'done' AND archived_at IS NULL
+		   AND (NOT ? OR coalesce(auto_run_status, '') != 'running')
+		 RETURNING auto_run_status, auto_run_pid, session_id, harness, status_changed_at`,
+		now, now, task.Slug, requireVerifiedStop,
+	).Scan(&task.AutoRunStatus, &task.AutoRunPID, &task.SessionID, &task.Harness, &task.StatusChangedAt)
 	if errors.Is(err, sql.ErrNoRows) {
+		if requireVerifiedStop {
+			return stopError(fmt.Errorf("%s changed status or entered an auto run during close-out", task.Slug))
+		}
 		fmt.Printf("%s is already done; close-out sweep skipped (it ran, or is running, for the first done)\n", task.Slug)
 		return 0
 	}
@@ -109,29 +134,64 @@ func cmdDone(args []string) int {
 	}
 	fmt.Printf("Marked %s as done\n", task.Slug)
 
-	if task.SessionID.Valid && task.SessionID.String != "" {
-		h, lookupErr := harnessForTask(task)
-		if lookupErr != nil {
-			// Task pinned to an unsupported harness — skip the
-			// sweep but keep the status flip (the flip is the
-			// contract; the sweep is best-effort).
-			fmt.Fprintf(os.Stderr, "warning: close-out sweep skipped: %v\n", lookupErr)
-		} else if closeoutDeferred(h, task) {
-			fmt.Println("close-out sweep deferred: the auto-run supervisor runs it after the harness exits")
-		} else {
-			fmt.Print("updating kbs, project updates...")
-			if err := runCloseoutSweep(h, task); err != nil {
-				fmt.Println()
-				fmt.Fprintf(os.Stderr, "warning: close-out sweep failed: %v\n", err)
-			} else {
-				fmt.Println(" done")
-			}
-		}
-	}
-	// Last, after all of done's own output: the one-time star note on
-	// stdout for the agent to relay (nudge.go). Never fails done.
+	rc = finishDoneSession(db, task, closeStarted, requireVerifiedStop)
+	// The one-time star note is always last.
 	maybeStarNudge(db)
-	return 0
+	return rc
+}
+
+// finishDoneSession keeps the original status flip and best-effort sweep
+// contract. A combined stop requires a verifiable result from both steps.
+func finishDoneSession(db *sql.DB, task *flowdb.Task, closeStarted time.Time, strict bool) int {
+	if task.SessionID.String == "" {
+		return 0
+	}
+	rc := 0
+	if strict {
+		rc = 1
+	}
+	h, err := harnessForTask(task)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: close-out sweep skipped: %v\n", err)
+		return rc
+	}
+	if closeoutDeferred(h, task) {
+		fmt.Println("close-out sweep deferred: the auto-run supervisor runs it after the harness exits")
+		return rc
+	}
+	fmt.Print("updating kbs, project updates...")
+	if err := runCloseoutSweep(h, task); err != nil {
+		fmt.Println()
+		fmt.Fprintf(os.Stderr, "warning: close-out sweep failed: %v\n", err)
+		return rc
+	}
+	fmt.Println(" done")
+	if isAutoStopTarget(task) {
+		return rc
+	}
+	err = stopAfterSweep(db, task, closeStarted)
+	if err == nil {
+		return 0
+	}
+	fmt.Fprintf(os.Stderr, "warning: session stop not verified: %v\n", err)
+	if errors.Is(err, errUnknownStopIdentity) {
+		return rc
+	}
+	return 1
+}
+
+func stopAfterSweep(db *sql.DB, task *flowdb.Task, closeStarted time.Time) error {
+	current, err := ResolveTask(db, task.Slug, false)
+	if err != nil {
+		return err
+	}
+	if current.SessionID != task.SessionID || current.Status != "done" || current.StatusChangedAt != task.StatusChangedAt {
+		return errors.New("the task binding or status changed during close-out")
+	}
+	if isAutoStopTarget(current) {
+		return fmt.Errorf("%s is now managed by an auto-run supervisor", current.Slug)
+	}
+	return stopInteractive(current, stopOptions{startedBefore: closeStarted})
 }
 
 // beforeDoneFlip is a test seam: it runs between loading the task and

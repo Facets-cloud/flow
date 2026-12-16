@@ -82,6 +82,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdRun(rest)
 	case "done":
 		return cmdDone(rest)
+	case "stop":
+		return cmdStop(rest)
 	case "show":
 		return cmdShow(rest)
 	case "list":
@@ -158,6 +160,7 @@ Sessions:
                          (one-shot: add task + write brief + do --auto; from a driver session the child
                           gets it as parent and is auto-watched; refused inside an auto run)
   flow done              <ref>
+  flow stop              <ref> [--close]
   flow hook session-start                      (SessionStart hook handler — Claude: the flow plugin's hooks.json)
 
 Read:
