@@ -520,9 +520,9 @@ without prompting closure is a silent loss of durable knowledge.
    save a note first" / "No, just mark done" → §4.5 recipe on Yes).
 3. Run `flow done <ref>`. After the sweep, Flow checks and stops the
    interactive process when it can verify its identity. The task keeps its
-   session ID for reopening. When closing from inside the target session,
-   report that the task is done and that stopping it requires a separate
-   caller. Relay any NUDGE block verbatim.
+   session ID for reopening. If the caller is the target, Flow queues
+   a verified stop after the closing command exits and prints its result
+   log path. Relay any NUDGE block verbatim.
 
 **Recognizing natural close-out moments (passive).** Alongside §4.10/§4.11,
 watch for work wrapping up even when the user never says "done", and

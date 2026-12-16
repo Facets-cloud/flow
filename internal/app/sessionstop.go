@@ -22,30 +22,42 @@ type stopIdentity struct {
 type stopOptions struct {
 	startedBefore time.Time
 	verifyOnly    bool
+	record        bool
+	allowDeferred bool
+	expected      stopIdentity
 }
 
 const sessionStopTimeout = 5 * time.Second
 
 var errUnknownStopIdentity = errors.New("no trustworthy interactive session identity")
 var stopInteractive = stopInteractiveSession
+var errStopFromInside = errors.New("the target is the caller or its ancestor")
 
 func cmdStop(args []string) int {
 	fs := flagSet("stop")
 	closeTask := fs.Bool("close", false, "mark done and run the close-out sweep before stopping")
+	retry := fs.Bool("retry", false, "retry the stop recorded after a successful close-out sweep")
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-			fmt.Fprintln(os.Stdout, "usage: flow stop <task> [--close]")
+			fmt.Fprintln(os.Stdout, "usage: flow stop <task> [--close [--retry]]")
 			return 0
 		}
-		fmt.Fprintln(os.Stderr, "usage: flow stop <task> [--close]")
+		fmt.Fprintln(os.Stderr, "usage: flow stop <task> [--close [--retry]]")
 		return 2
 	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: flow stop <task> [--close]")
+		fmt.Fprintln(os.Stderr, "usage: flow stop <task> [--close [--retry]]")
 		return 2
+	}
+	if *retry {
+		if !*closeTask {
+			fmt.Fprintln(os.Stderr, "error: --retry requires --close")
+			return 2
+		}
+		return resumeCloseStop(args[0], time.Time{})
 	}
 	if *closeTask {
 		return closeTaskAndSession([]string{args[0]}, true)
@@ -128,8 +140,20 @@ func stopInteractiveSession(task *flowdb.Task, opts stopOptions) error {
 	if err != nil {
 		return err
 	}
-	if strings.EqualFold(sid, currentSessionID()) || strings.EqualFold(sid, os.Getenv(h.SessionIDEnvVar())) {
-		return fmt.Errorf("run flow stop %s from outside the target session", task.Slug)
+	inside := strings.EqualFold(sid, currentSessionID()) || strings.EqualFold(sid, os.Getenv(h.SessionIDEnvVar()))
+	selfErr := fmt.Errorf("run flow stop %s from outside the target session", task.Slug)
+	if inside && !opts.allowDeferred {
+		return selfErr
+	}
+	if opts.expected.pid != 0 {
+		start, err := stopProcessStart(opts.expected.pid)
+		if err != nil {
+			return err
+		}
+		if !start.Equal(opts.expected.start) {
+			fmt.Printf("%s session already exited (PID %d)\n", task.Slug, opts.expected.pid)
+			return nil
+		}
 	}
 
 	// Status uses permissive live-process heuristics. A stop requires a
@@ -152,6 +176,10 @@ func stopInteractiveSession(task *flowdb.Task, opts stopOptions) error {
 	}
 	if start.IsZero() {
 		return gone()
+	}
+	pin := stopIdentity{r.pid, start}
+	if opts.expected.pid != 0 && (pin.pid != opts.expected.pid || !pin.start.Equal(opts.expected.start)) {
+		return fmt.Errorf("%s recorded a different session process during close-out", task.Slug)
 	}
 
 	// Check a fresh command line and its wall-clock start against the
@@ -180,15 +208,31 @@ func stopInteractiveSession(task *flowdb.Task, opts stopOptions) error {
 		return fmt.Errorf("%s (PID %d): %w", task.Slug, r.pid, errUnknownStopIdentity)
 	}
 	if opts.verifyOnly {
-		return fmt.Errorf("%s still has PID %d after close-out; run flow stop %s from outside it", task.Slug, r.pid, task.Slug)
+		return fmt.Errorf("%s still has PID %d after close-out. Run flow stop %s from outside it", task.Slug, r.pid, task.Slug)
 	}
 	if !opts.startedBefore.IsZero() && latest.After(opts.startedBefore) {
 		return fmt.Errorf("%s (PID %d) may have started during close-out", task.Slug, r.pid)
 	}
-	if err := ensureOutsideStopProcess(r.pid); err != nil {
+	if err := ensureOutsideStopProcess(r.pid); errors.Is(err, errStopFromInside) {
+		inside = true
+	} else if err != nil {
 		return err
 	}
-	if err := verifySessionStop(stopIdentity{r.pid, start}, stopProcessStart, signalStopProcess, sessionStopTimeout); err != nil {
+	if inside && !opts.allowDeferred {
+		return selfErr
+	}
+	if opts.record {
+		if err := saveCloseStop(task, pin, opts.startedBefore); err != nil {
+			return fmt.Errorf("record verified stop target: %w", err)
+		}
+	}
+	if inside {
+		return launchDeferredStop(task, pin, opts)
+	}
+	if err := verifySessionStop(pin, stopProcessStart, signalStopProcess, sessionStopTimeout); err != nil {
+		if opts.record {
+			return fmt.Errorf("%w. Retry the recorded target with flow stop %s --close --retry", err, task.Slug)
+		}
 		return err
 	}
 	fmt.Printf("Stopped %s session (PID %d exited)\n", task.Slug, r.pid)
@@ -256,7 +300,7 @@ func matchesStopHarness(args []string, binary string) bool {
 func ensureOutsideStopProcess(target int) error {
 	for pid := os.Getpid(); pid > 1; {
 		if pid == target {
-			return fmt.Errorf("PID %d is the caller or its ancestor; run flow stop from outside the target session", target)
+			return errStopFromInside
 		}
 		out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "ppid=").Output()
 		if err != nil {

@@ -14,7 +14,10 @@
 - `flow done` runs the sweep before stopping a verified interactive
   session. The task retains its session binding. From outside the target
   session, `flow stop <ref>` requests a verified stop without changing
-  task status or running the sweep. Auto runs keep their supervisor.
+  task status or running the sweep. Self-close queues a checked stop
+  after the closing command exits and prints the result log path.
+  `flow stop <ref> --close --retry` retries a stop recorded after a
+  successful sweep. Auto runs keep their supervisor.
 
 ## v0.1.8
 

@@ -25,7 +25,7 @@ func Run(args []string) int {
 	// and `--version` — those manage the skill themselves or need to
 	// run before any install state exists. See maybeAutoUpgradeSkill.
 	switch cmd {
-	case "init", "skill", "--version", "-v", "version", "-h", "--help", "help", "__auto-exec", "__owner-tick", selfUpgradeArg:
+	case "init", "skill", "--version", "-v", "version", "-h", "--help", "help", "__auto-exec", "__owner-tick", deferredStopCommand, selfUpgradeArg:
 		// no auto-upgrade
 	default:
 		maybeAutoUpgradeSkill()
@@ -34,7 +34,7 @@ func Run(args []string) int {
 	// A hook-triggered DB upgrade saves notices nobody saw (a failed
 	// backup, demoted tasks); show them on the next interactive command.
 	switch cmd {
-	case "hook", "__auto-exec", "__owner-tick", selfUpgradeArg:
+	case "hook", "__auto-exec", "__owner-tick", deferredStopCommand, selfUpgradeArg:
 	default:
 		if n := takeMigrationNotice(); n != "" {
 			fmt.Fprint(os.Stderr, n)
@@ -84,6 +84,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdDone(rest)
 	case "stop":
 		return cmdStop(rest)
+	case deferredStopCommand:
+		return cmdVerifyDeferredStop(rest)
 	case "show":
 		return cmdShow(rest)
 	case "list":
@@ -160,7 +162,7 @@ Sessions:
                          (one-shot: add task + write brief + do --auto; from a driver session the child
                           gets it as parent and is auto-watched; refused inside an auto run)
   flow done              <ref>
-  flow stop              <ref> [--close]
+  flow stop              <ref> [--close [--retry]]
   flow hook session-start                      (SessionStart hook handler — Claude: the flow plugin's hooks.json)
 
 Read:

@@ -169,7 +169,7 @@ func finishDoneSession(db *sql.DB, task *flowdb.Task, closeStarted time.Time, st
 	if isAutoStopTarget(task) {
 		return rc
 	}
-	err = stopAfterSweep(db, task, closeStarted)
+	err = stopAfterSweep(db, task, stopOptions{startedBefore: closeStarted, record: true, allowDeferred: !strict})
 	if err == nil {
 		return 0
 	}
@@ -180,7 +180,7 @@ func finishDoneSession(db *sql.DB, task *flowdb.Task, closeStarted time.Time, st
 	return 1
 }
 
-func stopAfterSweep(db *sql.DB, task *flowdb.Task, closeStarted time.Time) error {
+func stopAfterSweep(db *sql.DB, task *flowdb.Task, opts stopOptions) error {
 	current, err := ResolveTask(db, task.Slug, false)
 	if err != nil {
 		return err
@@ -191,7 +191,7 @@ func stopAfterSweep(db *sql.DB, task *flowdb.Task, closeStarted time.Time) error
 	if isAutoStopTarget(current) {
 		return fmt.Errorf("%s is now managed by an auto-run supervisor", current.Slug)
 	}
-	return stopInteractive(current, stopOptions{startedBefore: closeStarted})
+	return stopInteractive(current, opts)
 }
 
 // beforeDoneFlip is a test seam: it runs between loading the task and
