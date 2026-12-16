@@ -187,7 +187,7 @@ func cmdMessage(args []string) int {
 	if err != nil {
 		if _, slug, ok := strings.Cut(addr, "/"); wake && ok && slug != "" {
 			logWakeAttempt(db, flowdb.WakeAttempt{
-				At: time.Now(), Sender: s.identity(), SenderTask: s.TaskSlug,
+				At: time.Now(), Sender: s.identity(),
 				Recipient: slug, Outcome: "rejected", Reason: err.Error(),
 			})
 		}

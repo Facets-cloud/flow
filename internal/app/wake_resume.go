@@ -8,21 +8,11 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"flow/internal/flowdb"
 )
-
-const defaultWakeBudget = 6
-
-func wakeBudget() int {
-	if n, err := strconv.Atoi(os.Getenv("FLOW_WAKE_BUDGET")); err == nil && n > 0 {
-		return n
-	}
-	return defaultWakeBudget
-}
 
 func logWakeAttempt(db *sql.DB, a flowdb.WakeAttempt) {
 	if err := flowdb.RecordWakeAttempt(db, a); err != nil {
@@ -35,7 +25,7 @@ func logWakeAttempt(db *sql.DB, a flowdb.WakeAttempt) {
 func wakeResume(db *sql.DB, message *flowdb.BusMessage) string {
 	slug := message.ToTaskSlug
 	sender := busSender{Assignee: message.FromAssignee, TaskSlug: message.FromTaskSlug}
-	a := flowdb.WakeAttempt{At: time.Now(), Sender: sender.identity(), SenderTask: sender.TaskSlug, Recipient: slug}
+	a := flowdb.WakeAttempt{At: time.Now(), Sender: sender.identity(), Recipient: slug}
 	record := func(outcome, reason string) string {
 		a.Outcome, a.Reason = outcome, reason
 		logWakeAttempt(db, a)
@@ -63,33 +53,11 @@ func wakeResume(db *sql.DB, message *flowdb.BusMessage) string {
 			_ = os.Remove(claim)
 		}
 	}()
-	id, notices, err := flowdb.ReserveWakeResume(db, &a, wakeBudget(), func(reason string, user, toSender bool) []*flowdb.BusMessage {
-		var rows []*flowdb.BusMessage
-		if user {
-			rows = append(rows, wakeSystemMail(busUser, "", reason))
-		}
-		if toSender {
-			rows = append(rows, wakeSystemMail(sender.Assignee, sender.TaskSlug, reason))
-		}
-		return rows
-	})
-	if err != nil {
-		return record("failed", "wake: could not check resume limits: "+err.Error())
-	}
-	for _, m := range notices {
-		maybeDispatch(m)
-	}
-	if a.Outcome != "starting" {
-		return "wake: " + a.Reason + "; mail queued"
-	}
 	outcome, reason := launchWakeResume(db, t, message.ID)
-	if err := flowdb.FinishWakeAttempt(db, id, outcome, reason); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: update wake attempt: %v\n", err)
-	}
 	// The auto supervisor is recorded before cmdDo returns. Background
 	// launches still need the grace period for their first harness hook.
 	keepClaim = outcome == "resumed" && !hasAutoHistory(t)
-	return reason
+	return record(outcome, reason)
 }
 
 func hasAutoHistory(t *flowdb.Task) bool {
@@ -138,14 +106,6 @@ func autoWakeNotice(db *sql.DB, slug, triggerID string) string {
 		}
 	}
 	return batch.notice()
-}
-
-func wakeSystemMail(assignee, slug, body string) *flowdb.BusMessage {
-	return &flowdb.BusMessage{
-		ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
-		FromAssignee: "flow", ToAssignee: assignee, ToTaskSlug: slug, Body: body,
-		Urgent: slug == "" && assignee == busUser,
-	}
 }
 
 func cmdWakeLog(args []string) int {

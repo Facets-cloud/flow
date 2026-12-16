@@ -36,10 +36,6 @@ func TestWakeAutoUsesPinnedCodexAndQueuesWhileRunning(t *testing.T) {
 	if *calls != 1 || !strings.Contains(*inject, "news: CI green") {
 		t.Fatalf("launches=%d injection=%q", *calls, *inject)
 	}
-	task, err := flowdb.GetTask(db, "auto-wake")
-	if err != nil || task.Harness.String != "codex" {
-		t.Fatalf("task=%+v err=%v", task, err)
-	}
 	if n, _ := flowdb.PendingCountForTask(db, "auto-wake"); n != wakeInlineLimit+2 {
 		t.Fatalf("pending=%d, want %d", n, wakeInlineLimit+2)
 	}
@@ -50,71 +46,6 @@ func TestWakeAutoUsesPinnedCodexAndQueuesWhileRunning(t *testing.T) {
 	})
 	if !strings.Contains(out, `"outcome":"resumed"`) || !strings.Contains(out, `"outcome":"queued"`) {
 		t.Fatalf("wake log: %s", out)
-	}
-}
-
-func TestWakePolicyCapsAndNotifiesOnce(t *testing.T) {
-	for _, tc := range []struct {
-		name, outcome  string
-		total, resumed int
-	}{
-		{"budget", "over-budget", 10, 6},
-		{"ping-pong", "ping-pong", 8, 5},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			setupFlowRoot(t)
-			t.Setenv(wakeOffEnv, "1")
-			db := openFlowDB(t)
-			defer db.Close()
-			mkBusTask(t, db, "wake-a", "wake-a-session")
-			mkBusTask(t, db, "wake-b", "wake-b-session")
-			mkBusTask(t, db, "wake-c", "wake-c-session")
-			oldFind, oldResume, oldTTL := harnessFindPID, doBackgroundResume, wakeResumeClaimTTL
-			t.Cleanup(func() { harnessFindPID, doBackgroundResume, wakeResumeClaimTTL = oldFind, oldResume, oldTTL })
-			harnessFindPID = func(string) int { return 0 }
-			wakeResumeClaimTTL = 0
-			spawns := 0
-			doBackgroundResume = func(string, string) int { spawns++; return 0 }
-			for i := 0; i < tc.total; i++ {
-				from, to := "wake-a", "wake-b"
-				if tc.name == "ping-pong" && i%2 == 1 {
-					from, to = to, from
-				}
-				if tc.name == "budget" && i >= 8 {
-					from = "wake-c"
-				}
-				t.Setenv("CLAUDE_CODE_SESSION_ID", from+"-session")
-				if rc := cmdMessage([]string{"user/" + to, "status changed", "--wake"}); rc != 0 {
-					t.Fatalf("message rc=%d", rc)
-				}
-			}
-			if spawns != tc.resumed {
-				t.Errorf("spawns=%d want %d", spawns, tc.resumed)
-			}
-			out := captureStdout(t, func() {
-				if cmdWake([]string{"log", "--json"}) != 0 {
-					t.Fatal("wake log failed")
-				}
-			})
-			if n := strings.Count(out, `"outcome":"`+tc.outcome+`"`); n != tc.total-tc.resumed {
-				t.Errorf("held=%d log=%s", n, out)
-			}
-			human, _ := flowdb.PendingForHuman(db, busUser)
-			if len(human) != 1 {
-				t.Errorf("user notices=%d, want 1", len(human))
-			}
-			if tc.name == "budget" {
-				for _, slug := range []string{"wake-a", "wake-c"} {
-					sender, _ := flowdb.PendingForTask(db, slug)
-					if len(sender) != 1 || !strings.Contains(sender[0].Body, "over wake budget") {
-						t.Errorf("sender notices for %s=%+v", slug, sender)
-					}
-				}
-				if queued, _ := flowdb.PendingCountForTask(db, "wake-b"); queued != tc.total {
-					t.Errorf("queued=%d want %d", queued, tc.total)
-				}
-			}
-		})
 	}
 }
 

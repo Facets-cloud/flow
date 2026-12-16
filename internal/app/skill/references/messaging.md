@@ -317,4 +317,4 @@ handed to a relay and awaiting the answer. Task close-out (`flow done` /
 `flow archive`) removes the task's undeliverable rows, its watches, and
 its nudge stamp.
 
-`flow message --wake` can resume a Down auto task, with hourly and ping-pong limits (`flow wake log [<task>]`). Unread directed mail bounces when a task closes.
+`flow message --wake` can resume a Down auto task. See `flow wake log [<task>]` for attempted wakes. Unread directed mail bounces when a task closes.

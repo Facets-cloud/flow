@@ -62,13 +62,11 @@ func migrateWakeLog(q querier) error {
 		id INTEGER PRIMARY KEY,
 		at TEXT NOT NULL,
 		sender TEXT NOT NULL,
-		sender_task TEXT NOT NULL,
 		recipient TEXT NOT NULL,
 		outcome TEXT NOT NULL,
 		reason TEXT NOT NULL
 	);
-	CREATE INDEX IF NOT EXISTS idx_wake_log_recipient ON wake_log(recipient, outcome, at);
-	CREATE INDEX IF NOT EXISTS idx_wake_log_pair ON wake_log(sender_task, recipient, outcome, at);`)
+	CREATE INDEX IF NOT EXISTS idx_wake_log_recipient ON wake_log(recipient);`)
 	return err
 }
 

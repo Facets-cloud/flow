@@ -407,7 +407,7 @@ func pushWakeFile(slug, path string) (resultErr error) {
 	}
 	defer db.Close()
 	sender := currentBusSender()
-	a := flowdb.WakeAttempt{At: time.Now(), Sender: sender.identity(), SenderTask: sender.TaskSlug, Recipient: slug}
+	a := flowdb.WakeAttempt{At: time.Now(), Sender: sender.identity(), Recipient: slug}
 	defer func() {
 		a.Outcome, a.Reason = "pushed", "explicit notice file pushed"
 		if resultErr != nil {
