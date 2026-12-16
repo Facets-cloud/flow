@@ -13,6 +13,7 @@
 
 - `flow message` to a done or archived task now errors instead of queuing.
 - Antigravity trusts the exact workspace Flow creates for a task before launching it.
+- Use `flow stop <task>` to stop a verified session while keeping its task open. Use `flow done --stop <task>` to stop after the sweep. Plain `flow done` keeps the session running.
 
 ## v0.1.10
 
