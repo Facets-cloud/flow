@@ -308,10 +308,11 @@ func runPS() ([]byte, error) {
 // RenderTranscript and the jsonl decoder it uses live in transcript.go
 // in this package.
 
+var cwdNonAlphanumeric = regexp.MustCompile(`[^a-zA-Z0-9]`)
+
 // EncodeCwd encodes an absolute cwd path for Claude Code's
-// ~/.claude/projects/<dir> directory naming. Empirically: the
-// characters `/`, `.`, and `_` are each replaced by `-`. Other
-// characters pass through unchanged.
+// ~/.claude/projects/<dir> directory naming. Each character outside
+// ASCII letters and digits is replaced by `-`.
 //
 // Samples:
 //
@@ -319,15 +320,11 @@ func runPS() ([]byte, error) {
 //	/Users/alice/.flow/tasks/foo/workspace       → -Users-alice--flow-tasks-foo-workspace
 //	/Users/alice/.cache/work/_default            → -Users-alice--cache-work--default
 //
-// If CC introduces a new substitution in a future version, add the
-// char here and add a sample case to claude_test.go.
-//
 // Exported because some test code in the app package pre-creates
 // fake transcript files at the encoded path; internal callers
 // (RenderTranscript) use this same function.
 func EncodeCwd(cwd string) string {
-	r := strings.NewReplacer("/", "-", ".", "-", "_", "-")
-	return r.Replace(cwd)
+	return cwdNonAlphanumeric.ReplaceAllString(cwd, "-")
 }
 
 // ---------- skill install ----------

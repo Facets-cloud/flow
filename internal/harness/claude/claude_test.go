@@ -62,11 +62,7 @@ func TestValidateSessionID(t *testing.T) {
 	}
 }
 
-// TestEncodeCwd pins the empirical rule derived from
-// ~/.claude/projects/* vs. the original cwd recorded in each dir's
-// *.jsonl. `/`, `.`, and `_` each map to `-`; everything else is
-// unchanged. If a new sample surfaces that needs a different rule,
-// add the observed pair here before touching EncodeCwd.
+// TestEncodeCwd covers project directory names observed under ~/.claude/projects.
 func TestEncodeCwd(t *testing.T) {
 	cases := []struct {
 		cwd, want string
