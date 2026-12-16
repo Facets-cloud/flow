@@ -24,7 +24,9 @@ import (
 //
 //	Done     task done, not in a turn (or the process is gone)
 //	Backlog  not done, never had a session
-//	Down     the harness process is gone, task not done
+//	Down     the harness process is gone, task not done (unless it is an
+//	         auto child idle between dispatches: Waiting, see
+//	         idleBetweenDispatches)
 //	Stuck    alive but not moving: no hook event for modelLimit after a
 //	         turn-start / tool-end, a tool open past its limit, the last
 //	         turn ended on an API error (StopFailure: usage or rate limit,
@@ -362,6 +364,10 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 	case t.Status != "done" && s.SessionID == "":
 		return set(StateBacklog, "", time.Time{})
 	case t.Status != "done" && dead:
+		if p := idleBetweenDispatches(db, t, r); p != "" {
+			return set(StateWaiting, "auto run ended after reporting to parent "+p+"; awaiting re-dispatch",
+				parseTS(t.AutoRunFinished.String))
+		}
 		if pid < 0 {
 			return set(StateDown, "no process runs this session", since)
 		}
@@ -824,4 +830,27 @@ func isHarnessCommand(args []string) bool {
 		return len(args) > 1 && named(args[1])
 	}
 	return false
+}
+
+// idleBetweenDispatches returns the parent slug when t's process is gone
+// only because its last auto run ended idle (autoRunIdle: a clean turn end
+// after reporting to the parent) and nothing has run in the session since;
+// "" otherwise. Such a child waits for its parent to re-dispatch it, so it
+// reads Waiting, not Down. A later interactive session that dies, or a
+// parent that is closed (nobody left to re-dispatch), reads Down again.
+func idleBetweenDispatches(db *sql.DB, t *flowdb.Task, r replay) string {
+	if t.AutoRunStatus.String != autoRunIdle || !t.ParentSlug.Valid || t.ParentSlug.String == "" {
+		return ""
+	}
+	finished := parseTS(t.AutoRunFinished.String)
+	// auto_run_finished has whole-second precision, so the run's own last
+	// event can sort up to a second after it.
+	if finished.IsZero() || r.inTurn || r.lastAt.After(finished.Add(2*time.Second)) {
+		return ""
+	}
+	p, err := flowdb.GetTask(db, t.ParentSlug.String)
+	if err != nil || p == nil || deliverableTask(p) != nil {
+		return ""
+	}
+	return p.Slug
 }
