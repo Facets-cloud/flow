@@ -113,6 +113,10 @@ func flockPath(path string) func() {
 }
 
 func lockFile(path string) (func(), error) {
+	return lockFileWithMode(path, syscall.LOCK_EX)
+}
+
+func lockFileWithMode(path string, mode int) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
@@ -120,7 +124,7 @@ func lockFile(path string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+	if err := syscall.Flock(int(f.Fd()), mode); err != nil {
 		f.Close()
 		return nil, err
 	}
