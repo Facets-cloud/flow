@@ -372,6 +372,10 @@ func wakeTask(db *sql.DB, slug string) wakeResult {
 // cmdWake is an explicit push, independent of inbox state and the
 // automatic wake policy of the task.
 func cmdWake(args []string) int {
+	// "log" may also be an existing task slug for an explicit push.
+	if len(args) > 0 && args[0] == "log" && (len(args) < 2 || !strings.HasPrefix(args[1], "--notice-file")) {
+		return cmdWakeLog(args[1:])
+	}
 	fs := flagSet("wake")
 	file := fs.String("notice-file", "", "file containing the notice to push")
 	fs.Usage = func() { fmt.Fprintln(os.Stderr, "usage: flow wake <slug> --notice-file <file>") }
@@ -396,7 +400,21 @@ func cmdWake(args []string) int {
 	return 0
 }
 
-func pushWakeFile(slug, path string) error {
+func pushWakeFile(slug, path string) (resultErr error) {
+	db, err := openBusDB()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	sender := currentBusSender()
+	a := flowdb.WakeAttempt{At: time.Now(), Sender: sender.identity(), SenderTask: sender.TaskSlug, Recipient: slug}
+	defer func() {
+		a.Outcome, a.Reason = "pushed", "explicit notice file pushed"
+		if resultErr != nil {
+			a.Outcome, a.Reason = "failed", resultErr.Error()
+		}
+		logWakeAttempt(db, a)
+	}()
 	notice, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -404,15 +422,11 @@ func pushWakeFile(slug, path string) error {
 	if strings.TrimSpace(string(notice)) == "" {
 		return fmt.Errorf("notice file is empty")
 	}
-	db, err := openBusDB()
-	if err != nil {
-		return err
-	}
-	defer db.Close()
 	task, err := ResolveTask(db, slug, false)
 	if err != nil {
 		return err
 	}
+	a.Recipient = task.Slug
 	if task.Status != "in-progress" || task.SessionID.String == "" {
 		return fmt.Errorf("task %q has no active session", task.Slug)
 	}
@@ -725,43 +739,6 @@ var doBackgroundResume = func(slug, inject string) int {
 	return cmdDo(args)
 }
 
-// wakeResume is `flow message --wake`: when the recipient task's session
-// is not running (STATE Down, see harnessstatus.go), resume it in the
-// background so it reads its mail. A live session is left to the normal
-// wake path; a task that is not in progress is never resumed.
-func wakeResume(db *sql.DB, slug string) string {
-	t, err := flowdb.GetTask(db, slug)
-	if err != nil || t == nil {
-		return "wake: no such task"
-	}
-	if t.Status != "in-progress" || t.ArchivedAt.Valid {
-		return "wake: not resumed (task " + t.Status + ")"
-	}
-	// One resume per task: concurrent wakes all see Down until the resumed
-	// session's first hook records a pid, so the first to claim resumes and
-	// the rest stand down while the claim is fresh.
-	claim, msg := claimWakeResume(db, t)
-	if claim == "" {
-		return msg
-	}
-	// In inline mode, flow do adds the batch to the kickoff. The resumed
-	// session's prompt hook acknowledges it when it actually arrives.
-	inject := ""
-	quiet := suppressesAutoWake(db, slug)
-	if !quiet && !inlineWakeEnabled() {
-		n, _ := flowdb.PendingCountForTask(db, slug)
-		inject = wakeNotice(n)
-	}
-	if rc := doBackgroundResume(slug, inject); rc != 0 {
-		_ = os.Remove(claim) // let the next wake retry
-		return fmt.Sprintf("wake: resume failed (flow do %s --bg exited %d)", slug, rc)
-	}
-	if quiet {
-		return "wake: resumed " + slug + " in the background"
-	}
-	return "wake: resumed " + slug + " in the background to read its mail"
-}
-
 // wakeResumeClaimTTL is how long a --wake resume claim holds off other
 // resumes of the same task (long enough for the resumed session's first
 // hook to record a live pid; a stale claim from a crashed waker expires).
@@ -773,11 +750,24 @@ var wakeResumeClaimTTL = 2 * time.Minute
 // "" and the reason not to resume.
 func claimWakeResume(db *sql.DB, t *flowdb.Task) (string, string) {
 	dir := filepath.Join(harnessStateDir(), "wake-claims")
-	unlock := flockPath(filepath.Join(dir, ".lock"))
+	unlock, err := lockFile(filepath.Join(dir, ".lock"))
+	if err != nil {
+		return "", "wake: not resumed (claim lock: " + err.Error() + ")"
+	}
 	defer unlock()
 	claim := filepath.Join(dir, t.Slug)
 	if fi, err := os.Stat(claim); err == nil && time.Since(fi.ModTime()) < wakeResumeClaimTTL {
 		return "", "wake: not resumed (another wake is already resuming " + t.Slug + ")"
+	}
+	current, err := flowdb.GetTask(db, t.Slug)
+	if err != nil || current == nil || current.Status != "in-progress" || current.ArchivedAt.Valid {
+		return "", "wake: not resumed (task is no longer active)"
+	}
+	*t = *current
+	// A previous harness event can still name the old pid when the new
+	// auto supervisor has started but its first hook hasn't landed yet.
+	if t.AutoRunStatus.String == "running" && t.AutoRunPID.Valid && processAlive(int(t.AutoRunPID.Int64)) {
+		return "", "wake: not resumed (auto run is active)"
 	}
 	st := evalTaskHarnessState(db, t, time.Now())
 	if st.State != StateDown {

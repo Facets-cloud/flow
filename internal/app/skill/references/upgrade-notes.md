@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+- `flow message --wake` resumes Down auto tasks on their pinned harness. Check `flow wake log [<task>]` for held resumes. Closing a task bounces its unread directed mail.
+
 ## v0.1.8
 
 - Background resume reads pending mail immediately before launch. Claude's

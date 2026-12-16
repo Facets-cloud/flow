@@ -104,7 +104,7 @@ func cmdDone(args []string) int {
 		fmt.Fprintf(os.Stderr, "error: mark done: %v\n", err)
 		return 1
 	}
-	if err := flowdb.CleanupTaskBus(db, task.Slug); err != nil {
+	if err := cleanupClosedTaskBus(db, task.Slug); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: %v\n", err) // best-effort hygiene
 	}
 	fmt.Printf("Marked %s as done\n", task.Slug)

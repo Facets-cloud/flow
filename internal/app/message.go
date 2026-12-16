@@ -185,6 +185,12 @@ func cmdMessage(args []string) int {
 
 	toAssignee, toSlug, err := parseBusAddress(db, addr)
 	if err != nil {
+		if _, slug, ok := strings.Cut(addr, "/"); wake && ok && slug != "" {
+			logWakeAttempt(db, flowdb.WakeAttempt{
+				At: time.Now(), Sender: s.identity(), SenderTask: s.TaskSlug,
+				Recipient: slug, Outcome: "rejected", Reason: err.Error(),
+			})
+		}
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 2
 	}
@@ -217,7 +223,7 @@ func cmdMessage(args []string) int {
 	m := &flowdb.BusMessage{
 		ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
 		FromAssignee: s.Assignee, FromTaskSlug: s.TaskSlug, SenderSessionID: s.SessionID,
-		ToAssignee: toAssignee, ToTaskSlug: toSlug, Body: body, Urgent: urgent,
+		ToAssignee: toAssignee, ToTaskSlug: toSlug, RequireOpenTask: toSlug != "", Body: body, Urgent: urgent,
 		ReplyTo: replyTo, Options: options, FYI: fyi,
 	}
 	if err := insertWithAttachments(db, m, srcs); err != nil {
@@ -237,7 +243,7 @@ func cmdMessage(args []string) int {
 	} else {
 		fmt.Printf("messaged session %s/%s [%s] — %s\n", toAssignee, toSlug, m.ID, wakeOutcome(m.ID))
 		if wake {
-			fmt.Println(wakeResume(db, toSlug))
+			fmt.Println(wakeResume(db, m))
 		}
 	}
 	_ = flowdb.SweepBus(db, time.Now())

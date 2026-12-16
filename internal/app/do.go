@@ -71,6 +71,10 @@ func openConcurrentDB(path string) (*sql.DB, error) {
 // needed (race-free via atomic UPDATE ... WHERE session_id IS ?), and
 // spawns an iTerm tab to resume it. See spec §6 for the full protocol.
 func cmdDo(args []string) int {
+	return doTask(args, false)
+}
+
+func doTask(args []string, wakeOnly bool) int {
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "error: do requires a task ref")
 		return 2
@@ -218,7 +222,7 @@ func cmdDo(args []string) int {
 	// opening a tab. Checked BEFORE the spawn machinery (parallel to the
 	// --auto branch). bg can't combine with --auto (different spawn
 	// shapes) or --here (binds the current session, no spawn).
-	if *bgFlag || spawner.IsBackground() {
+	if *bgFlag || (!wakeOnly && spawner.IsBackground()) {
 		if *auto {
 			fmt.Fprintln(os.Stderr, "error: $FLOW_TERM=bg cannot be combined with --auto (both spawn their own session; pick one)")
 			return 2
@@ -315,8 +319,13 @@ func cmdDo(args []string) int {
 
 	// Re-read inside the tx so we see the freshest status.
 	var curStatus string
-	if err := tx.QueryRow(`SELECT status FROM tasks WHERE slug = ?`, task.Slug).Scan(&curStatus); err != nil {
+	var archivedAt sql.NullString
+	if err := tx.QueryRow(`SELECT status, archived_at FROM tasks WHERE slug = ?`, task.Slug).Scan(&curStatus, &archivedAt); err != nil {
 		fmt.Fprintf(os.Stderr, "error: re-read task: %v\n", err)
+		return 1
+	}
+	if wakeOnly && (curStatus != "in-progress" || archivedAt.Valid) {
+		fmt.Fprintf(os.Stderr, "error: task %q is no longer active\n", task.Slug)
 		return 1
 	}
 	if curStatus == "done" {

@@ -96,7 +96,7 @@ func setArchivedAt(args []string, archive bool) int {
 		return 1
 	}
 	if archive && kind == "task" {
-		if err := flowdb.CleanupTaskBus(db, slug); err != nil {
+		if err := cleanupClosedTaskBus(db, slug); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: %v\n", err) // best-effort hygiene
 		}
 	}
@@ -148,7 +148,7 @@ func deleteTaskOrProject(ref string) int {
 				slug, task.AutoRunPID.Int64)
 			return 1
 		}
-		if err := flowdb.CleanupTaskBus(db, slug); err != nil {
+		if err := cleanupClosedTaskBus(db, slug); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: %v\n", err) // best-effort hygiene
 		}
 		children, err := flowdb.DeleteTask(db, slug)
