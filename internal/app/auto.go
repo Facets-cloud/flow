@@ -241,16 +241,16 @@ func finalizeAutoRun(db *sql.DB, slug, status string) (owned bool, err error) {
 	return n > 0, err
 }
 
-// finalizeAutoRunUnlessDone is finalizeAutoRun(db, slug, "dead") gated on
-// the task still not being done, in the same statement. owned=false means
-// either a newer run owns the row or a `flow done` landed first; the caller
-// re-reads the task to tell which.
-func finalizeAutoRunUnlessDone(db *sql.DB, slug string) (owned bool, err error) {
+// finalizeAutoRunUnlessDone is finalizeAutoRun(db, slug, status) gated on
+// the task still not being done, in the same statement. status is "dead"
+// or autoRunIdle. owned=false means either a newer run owns the row or a
+// `flow done` landed first; the caller re-reads the task to tell which.
+func finalizeAutoRunUnlessDone(db *sql.DB, slug, status string) (owned bool, err error) {
 	now := flowdb.NowISO()
 	res, err := db.Exec(
-		`UPDATE tasks SET auto_run_status='dead', auto_run_finished=?, auto_run_pid=NULL, updated_at=?
+		`UPDATE tasks SET auto_run_status=?, auto_run_finished=?, auto_run_pid=NULL, updated_at=?
 		 WHERE slug=? AND status != 'done' AND (auto_run_pid=? OR auto_run_pid IS NULL)`,
-		now, now, slug, supervisorPID(),
+		status, now, now, slug, supervisorPID(),
 	)
 	if err != nil {
 		return false, err
@@ -389,11 +389,18 @@ func cmdAutoExec(args []string) int {
 	// the finalize came first (done then sees a finalized row and sweeps
 	// inline). No window where a done is neither swept nor counted.
 	status := "dead"
+	// A parented child whose turn ended normally after it reported to its
+	// parent is between dispatches (a driver re-runs it with --with per
+	// item), not crashed: finalize it idle, which sends no dead notice and
+	// reads Waiting in `flow status` instead of Down.
+	if !isDone && runErr == nil && autoRunEndedReported(db, task) {
+		status = autoRunIdle
+	}
 	var owned bool
 	var ferr error
 	finalized := false
 	if !isDone {
-		owned, ferr = finalizeAutoRunUnlessDone(db, slug)
+		owned, ferr = finalizeAutoRunUnlessDone(db, slug, status)
 		if ferr != nil || owned {
 			finalized = true
 		} else if late, lerr := flowdb.GetTask(db, slug); lerr == nil && late.Status == "done" {
@@ -505,4 +512,42 @@ func buildAutoBootstrapPrompt(slug, kind, playbookSlug, parentSlug string) strin
 			"- When the brief's \"Done when\" criteria are met and your changes are verified, run: flow done %s. That flips the task to done and triggers the close-out sweep (KB + project update) — it is how this autonomous run is recorded as successful. Do this yourself; no human will.\n",
 		slug, slug,
 	)
+}
+
+// autoRunIdle is the auto_run_status of a parented run that ended cleanly
+// after reporting to its parent without closing itself: it waits for the
+// parent to re-dispatch it (or close it). Not a crash.
+const autoRunIdle = "idle"
+
+// autoRunEndedReported reports whether t's auto run (started at
+// t.AutoRunStarted) ended the way a re-dispatched child ends a pass: its
+// last turn, started in this run, ended normally (a hook-recorded turn-end
+// with no API error), and during the run it sent a message to its parent
+// task. A run killed mid-turn, a turn that failed, or a child that stopped
+// without reporting all return false and stay dead (and alert).
+func autoRunEndedReported(db *sql.DB, t *flowdb.Task) bool {
+	if !t.ParentSlug.Valid || t.ParentSlug.String == "" || !t.SessionID.Valid {
+		return false
+	}
+	started := parseTS(t.AutoRunStarted.String)
+	if started.IsZero() {
+		return false
+	}
+	r := replayHarnessEvents(readHarnessEvents(t.SessionID.String))
+	if r.inTurn || r.last.Kind != evTurnEnd || r.turnErr != "" || r.turnStartAt.Before(started) {
+		return false
+	}
+	rows, err := db.Query(`SELECT created_at FROM bus_messages
+		WHERE from_task_slug=? AND to_task_slug=? AND kind='message'`, t.Slug, t.ParentSlug.String)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var at string
+		if rows.Scan(&at) == nil && !parseTS(at).Before(started) {
+			return true
+		}
+	}
+	return false
 }

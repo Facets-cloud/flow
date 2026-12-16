@@ -45,7 +45,10 @@ has its own task, brief, transcript and close-out sweep.
 - **Lead with what changed.** When child mail arrives or the user comes
   back ("status", "what happened"), open with done / blocked / dead
   children before anything else. A dead child arrives as a crash notice
-  from flow: check its log and re-run or take it over.
+  from flow: check its log and re-run or take it over. A child you
+  re-dispatch per item (`--with`) that reports to you and ends its turn
+  without `flow done` ends `idle`, not dead: no crash notice, and it reads
+  Waiting until you re-dispatch or close it.
 - **Needs from you.** End any turn that needs the user with a numbered
   list they can answer in one line:
   ```

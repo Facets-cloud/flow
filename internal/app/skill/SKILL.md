@@ -389,7 +389,8 @@ spawns its own). It CAN take `--with`/`--with-file`. Lifecycle surfaces on
 the task: `flow show task` shows `auto_run: running (pid …) | completed |
 dead` + a log under `tasks/<slug>/auto-runs/`; `flow list tasks` has an
 `AUTO` column. `dead` = crashed/exited without closing (check the log);
-`completed` = finished and closed itself. After launch, report it and
+`completed` = finished and closed itself; `idle` = a child that reported to
+its parent and ended cleanly without closing (awaits re-dispatch). After launch, report it and
 stop — do NOT poll, tail the log, or peek at its separate session.
 
 **After `flow do` succeeds** it already spawned the tab. Report "opened
