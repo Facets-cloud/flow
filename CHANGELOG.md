@@ -7,6 +7,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.9] — 2026-12-16
+
+### Fixed
+
+- **Claude sessions in work_dirs with spaces or other punctuation.** The
+  `~/.claude/projects/<dir>` name now follows Claude Code's rule — every
+  character outside ASCII letters and digits becomes `-` — instead of only
+  `/`, `.` and `_`. Session validation, transcripts, last-model detection
+  and stats now find sessions whose work_dir contains a space, `+`, `@`,
+  parentheses and the like. Paths without such characters are unaffected.
+
 ## [0.1.8] — 2026-12-11
 
 ### Added
