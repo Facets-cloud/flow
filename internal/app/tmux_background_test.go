@@ -1,8 +1,11 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -26,6 +29,27 @@ func TestTmuxBackgroundLifecycle(t *testing.T) {
 			t.Setenv("FLOW_TMUX_SOCKET", "flow-test")
 			seedTask(t, "hosted")
 			db := openFlowDB(t)
+			if tc.name == "antigravity" {
+				task, err := flowdb.GetTask(db, "hosted")
+				if err != nil {
+					t.Fatal(err)
+				}
+				settings := filepath.Join(os.Getenv("HOME"), ".gemini", "antigravity-cli", "settings.json")
+				if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				workDir, err := filepath.EvalSymlinks(task.WorkDir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				data, err := json.Marshal(map[string][]string{"trustedWorkspaces": {workDir}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(settings, data, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			origCodex, origAgy := codex.ProbeRunner, antigravity.ProbeRunner
 			codex.ProbeRunner = func(string, harness.LaunchOpts) ([]byte, error) {
 				return []byte(`{"type":"thread.started","thread_id":"` + sid + `"}`), nil
@@ -82,6 +106,21 @@ func TestTmuxBackgroundLifecycle(t *testing.T) {
 			if state := evalTaskHarnessState(db, task, time.Now()); state.State != StateDown {
 				t.Fatalf("dead pane reported %s", state.State)
 			}
+			if tc.name == "antigravity" {
+				oldPS := antigravity.PSRunner
+				t.Cleanup(func() { antigravity.PSRunner = oldPS })
+				checks := 0
+				antigravity.PSRunner = func() ([]byte, error) {
+					checks++
+					if checks == 1 {
+						return []byte("1234 agy --conversation " + sid + "\n"), nil
+					}
+					return nil, nil
+				}
+				if rc := cmdDo([]string{"hosted", "--bg"}); rc != 0 || starts != 2 {
+					t.Fatalf("resume during pane teardown exited %d, starts=%d", rc, starts)
+				}
+			}
 		})
 	}
 }
@@ -95,6 +134,28 @@ func TestTmuxBackgroundMissingBinary(t *testing.T) {
 	stderr := captureStderr(t)
 	rc := cmdDo([]string{"hosted", "--bg", "--harness", "codex"})
 	if output := stderr(); rc == 0 || !strings.Contains(output, "tmux is not installed") {
+		t.Fatalf("exit = %d, stderr = %q", rc, output)
+	}
+}
+
+func TestTmuxBackgroundAntigravityUntrusted(t *testing.T) {
+	setupFlowRoot(t)
+	seedTask(t, "hosted")
+	oldRun, oldProbe := runHostTmux, antigravity.ProbeRunner
+	t.Cleanup(func() { runHostTmux, antigravity.ProbeRunner = oldRun, oldProbe })
+	runHostTmux = func(_ string, args ...string) (string, error) {
+		if args[0] == "new-session" {
+			t.Fatal("created a tmux pane for an untrusted workspace")
+		}
+		return "", nil
+	}
+	antigravity.ProbeRunner = func(string, harness.LaunchOpts) ([]byte, error) {
+		t.Fatal("minted a conversation for an untrusted workspace")
+		return nil, nil
+	}
+	stderr := captureStderr(t)
+	rc := cmdDo([]string{"hosted", "--bg", "--harness", "antigravity"})
+	if output := stderr(); rc == 0 || !strings.Contains(output, "workspace is not trusted") {
 		t.Fatalf("exit = %d, stderr = %q", rc, output)
 	}
 }

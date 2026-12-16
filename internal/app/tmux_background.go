@@ -64,6 +64,27 @@ var runHostTmux = func(socket string, args ...string) (string, error) {
 	return string(out), nil
 }
 
+// tmux can lose its pane before the harness has exited. Give a previously
+// hosted session a short grace period, but never start while its ID is live.
+func checkTmuxResume(task *flowdb.Task, h harness.Harness) error {
+	sid := strings.ToLower(task.SessionID.String)
+	wasHosted := getTmuxHost(task) != nil
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		live, err := h.LiveSessionIDs()
+		if err != nil {
+			return fmt.Errorf("verify %s session is down: %w", h.Name(), err)
+		}
+		if live[sid] == 0 {
+			return nil
+		}
+		if !wasHosted || !time.Now().Before(deadline) {
+			return fmt.Errorf("task %q already has a live %s session; close its tab before hosting it", task.Slug, h.Name())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func tmuxSocket() string {
 	if socket := os.Getenv("FLOW_TMUX_SOCKET"); socket != "" {
 		return socket

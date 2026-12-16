@@ -7,6 +7,7 @@ import (
 	"flag"
 	"flow/internal/flowdb"
 	"flow/internal/harness"
+	"flow/internal/harness/antigravity"
 	"flow/internal/spawner"
 	"fmt"
 	"os"
@@ -284,13 +285,8 @@ func doTask(args []string, wakeOnly bool) int {
 			return 1
 		}
 		if task.SessionID.Valid && !*fresh {
-			live, err := h.LiveSessionIDs()
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "error: verify %s session is down: %v\n", h.Name(), err)
-				return 1
-			}
-			if live[strings.ToLower(task.SessionID.String)] > 0 {
-				fmt.Fprintf(os.Stderr, "error: task %q already has a live %s session; close its tab before hosting it\n", task.Slug, h.Name())
+			if err := checkTmuxResume(task, h); err != nil {
+				fmt.Fprintf(os.Stderr, "error: %v\n", err)
 				return 1
 			}
 		}
@@ -299,11 +295,16 @@ func doTask(args []string, wakeOnly bool) int {
 			hostCwd, _ = resumeTarget(h, task, task.SessionID.String)
 		}
 		applyWorkspaceTrust(h, hostCwd, &hostTrustOpts)
-		if h.Name() == harness.NameCodex {
-			if err := checkCodexBgTrust(hostCwd, hostTrustOpts); err != nil {
-				fmt.Fprintf(os.Stderr, "error: Codex background trust for %s: %v\n", hostCwd, err)
-				return 1
-			}
+		var trustErr error
+		switch h.Name() {
+		case harness.NameCodex:
+			trustErr = checkCodexBgTrust(hostCwd, hostTrustOpts)
+		case harness.NameAntigravity:
+			trustErr = antigravity.CheckBackgroundTrust(hostCwd)
+		}
+		if trustErr != nil {
+			fmt.Fprintf(os.Stderr, "error: %s background trust for %s: %v\n", h.Name(), hostCwd, trustErr)
+			return 1
 		}
 		if !task.SessionID.Valid || *fresh {
 			playbookSlug, first := bgPlaybookContext(db, task)
