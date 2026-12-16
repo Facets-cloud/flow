@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+- Codex and Antigravity tasks support `flow do --bg` in a Flow-owned tmux server. Run `flow do <task>` to attach to its live pane. Explicit wake resumes a Down task on the same conversation. Codex checks workspace and hook trust before hosting.
+
 - `flow message --wake` resumes Down auto tasks on their pinned harness. Check `flow wake log [<task>]` for wake outcomes. Closing a task bounces its unread directed mail.
 
 ## v0.1.8

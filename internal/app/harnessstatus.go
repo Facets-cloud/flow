@@ -296,7 +296,8 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		pid, pidAt = int(t.AutoRunPID.Int64), parseTS(t.AutoRunStarted.String)
 	}
 	noEvents := r.last.Kind == ""
-	if pid == 0 && s.SessionID != "" {
+	host := getTmuxHost(t)
+	if host == nil && pid == 0 && s.SessionID != "" {
 		// No hook has recorded a pid (the session predates the recorder):
 		// look the session id up in the process table / Claude's registry.
 		pid = harnessFindPID(s.SessionID)
@@ -305,7 +306,11 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		}
 	}
 	reusedBy := ""
-	if pid > 0 {
+	if host != nil {
+		alive := host.alive()
+		pid = host.PID
+		s.PID, s.Alive = pid, &alive
+	} else if pid > 0 {
 		s.PID = pid
 		alive := harnessAlive(pid)
 		if alive && !pidAt.IsZero() {

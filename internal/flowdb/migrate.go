@@ -55,6 +55,16 @@ var migrations = []Migration{
 	{Version: 3, Name: "task-session-history", Up: migrateTaskSessionHistory},
 	{Version: 4, Name: "schema-meta-shape", Up: migrateSchemaMetaShape},
 	{Version: 5, Name: "wake-log", Up: migrateWakeLog},
+	{Version: 6, Name: "session-host", Up: migrateSessionHost},
+}
+
+func migrateSessionHost(q querier) error {
+	exists, err := columnExists(q, "tasks", "session_host")
+	if err != nil || exists {
+		return err
+	}
+	_, err = q.Exec(`ALTER TABLE tasks ADD COLUMN session_host TEXT`)
+	return err
 }
 
 func migrateWakeLog(q querier) error {

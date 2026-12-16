@@ -303,10 +303,8 @@ As of 11 November 2026, on the current alpha.
   hubs shipped in six alphas over nine days. 97% of all the mail my flow has
   ever carried is from this fortnight. The core (names, sessions, notes) has
   seven months behind it.
-- **macOS and Linux.** Linux merged this week
-  ([#127](https://github.com/Facets-cloud/flow/pull/127)); the first Linux
-  build is pending, and until it is cut the Linux install command 404s.
-  No Windows.
+- **macOS and Linux.** The v0.1.9 release ships Linux builds for amd64 and arm64.
+  Windows is unsupported.
 
 ## Try it in ten minutes
 
