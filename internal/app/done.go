@@ -91,11 +91,13 @@ func cmdDone(args []string) int {
 	// conditional finalize (finalizeAutoRunUnlessDone): if the run is
 	// still 'running' here, that finalize has not happened, will now see
 	// status='done', and the supervisor takes the done path (and sweeps).
-	err = db.QueryRow(
-		`UPDATE tasks SET status='done', status_changed_at=?, updated_at=? WHERE slug=? AND status != 'done'
+	err = closeTaskAndBounce(db, task.Slug, func(tx *sql.Tx) error {
+		return tx.QueryRow(
+			`UPDATE tasks SET status='done', status_changed_at=?, updated_at=? WHERE slug=? AND status != 'done'
 		 RETURNING auto_run_status, auto_run_pid`,
-		now, now, task.Slug,
-	).Scan(&task.AutoRunStatus, &task.AutoRunPID)
+			now, now, task.Slug,
+		).Scan(&task.AutoRunStatus, &task.AutoRunPID)
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		fmt.Printf("%s is already done; close-out sweep skipped (it ran, or is running, for the first done)\n", task.Slug)
 		return 0
@@ -103,9 +105,6 @@ func cmdDone(args []string) int {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: mark done: %v\n", err)
 		return 1
-	}
-	if err := cleanupClosedTaskBus(db, task.Slug); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: %v\n", err) // best-effort hygiene
 	}
 	fmt.Printf("Marked %s as done\n", task.Slug)
 

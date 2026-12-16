@@ -1,6 +1,7 @@
 package app
 
 import (
+	"database/sql"
 	"errors"
 	"flow/internal/flowdb"
 	"fmt"
@@ -91,14 +92,17 @@ func setArchivedAt(args []string, archive bool) int {
 		q = fmt.Sprintf("UPDATE %s SET archived_at = NULL, updated_at = ? WHERE slug = ?", table)
 		qargs = []any{now, slug}
 	}
-	if _, err := db.Exec(q, qargs...); err != nil {
+	if archive && kind == "task" {
+		err = closeTaskAndBounce(db, slug, func(tx *sql.Tx) error {
+			_, err := tx.Exec(q, qargs...)
+			return err
+		})
+	} else {
+		_, err = db.Exec(q, qargs...)
+	}
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1
-	}
-	if archive && kind == "task" {
-		if err := cleanupClosedTaskBus(db, slug); err != nil {
-			fmt.Fprintf(os.Stderr, "warning: %v\n", err) // best-effort hygiene
-		}
 	}
 	fmt.Printf("%s %s %s\n", pastVerb, kind, slug)
 	return 0
@@ -148,10 +152,12 @@ func deleteTaskOrProject(ref string) int {
 				slug, task.AutoRunPID.Int64)
 			return 1
 		}
-		if err := cleanupClosedTaskBus(db, slug); err != nil {
-			fmt.Fprintf(os.Stderr, "warning: %v\n", err) // best-effort hygiene
-		}
-		children, err := flowdb.DeleteTask(db, slug)
+		var children int64
+		err = closeTaskAndBounce(db, slug, func(tx *sql.Tx) error {
+			var err error
+			children, err = flowdb.DeleteTaskTx(tx, slug)
+			return err
+		})
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			return 1

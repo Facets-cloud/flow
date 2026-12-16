@@ -6,35 +6,33 @@ import (
 	"strings"
 )
 
-// BounceUnreadTaskMail replaces unread originals with notices in a single
-// transaction. A concurrent pop wins if it acks first. A failed insert
-// rolls back the deletion, leaving the original mail available to retry.
-func BounceUnreadTaskMail(db *sql.DB, slug string, newID func() string) ([]*BusMessage, error) {
-	tx, err := db.Begin()
+// BounceUnreadTaskMail stores notices before CleanupTaskBus removes unread
+// originals. The caller owns the write transaction and dispatches after commit.
+func BounceUnreadTaskMail(tx *sql.Tx, slug string, newID func() string) ([]*BusMessage, error) {
+	rows, err := tx.Query(`SELECT id, from_assignee, COALESCE(from_task_slug,''), body,
+		COALESCE(peer,''), COALESCE(origin_ref,'')
+		FROM bus_messages WHERE to_task_slug=? AND status='pending' AND kind='message'
+		AND (from_assignee!='flow' OR from_task_slug IS NOT NULL OR origin_ref IS NOT NULL)
+		ORDER BY created_at, rowid`, slug)
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	rows, err := tx.Query(`DELETE FROM bus_messages WHERE to_task_slug=? AND status='pending'
-		RETURNING id, kind, from_assignee, COALESCE(from_task_slug,''), body`, slug)
-	if err != nil {
-		return nil, err
-	}
-	type address struct{ assignee, task string }
+	defer rows.Close()
+
+	type address struct{ assignee, task, peer, replyTo string }
 	lines := map[address][]string{}
 	var senders []address
 	total := 0
 	for rows.Next() {
-		var id, kind, body string
+		var id, body, originRef string
 		var from address
-		if err := rows.Scan(&id, &kind, &from.assignee, &from.task, &body); err != nil {
-			rows.Close()
+		if err := rows.Scan(&id, &from.assignee, &from.task, &body, &from.peer, &originRef); err != nil {
 			return nil, err
 		}
-		// Broadcasts are subscriptions, and synthetic notices must never
-		// generate a second bounce when their recipient closes.
-		if kind != "message" || (from.assignee == "flow" && from.task == "") {
-			continue
+		if from.peer != "" && originRef != "" {
+			// A peer alias is shared by multiple remote tasks. Route each
+			// notice using its original thread rather than grouping by alias.
+			from.replyTo = id
 		}
 		if _, exists := lines[from]; !exists {
 			senders = append(senders, from)
@@ -45,29 +43,38 @@ func BounceUnreadTaskMail(db *sql.DB, slug string, newID func() string) ([]*BusM
 		total++
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
 		return nil, err
 	}
 	rows.Close()
+
 	var notices []*BusMessage
 	for _, from := range senders {
-		to := from
-		if to.task != "" {
+		m := &BusMessage{
+			ID: newID(), CreatedAt: NowISO(), Kind: "message", FromAssignee: "flow",
+			ToAssignee: from.assignee, ToTaskSlug: from.task, Body: strings.Join(lines[from], "\n"),
+		}
+		switch {
+		case from.replyTo != "":
+			m.ToAssignee, m.ToTaskSlug = from.peer, ""
+			m.Peer, m.ReplyTo, m.Delivery = from.peer, from.replyTo, DeliveryDispatched
+			// Keep the consumed inbound row as the reply anchor and dedupe key.
+			if _, err := tx.Exec(`UPDATE bus_messages SET status='acked', acked_at=?, acked_by='flow' WHERE id=?`,
+				NowISO(), from.replyTo); err != nil {
+				return nil, err
+			}
+		case from.task != "":
 			var active bool
 			err := tx.QueryRow(`SELECT EXISTS(
-				SELECT 1 FROM tasks WHERE slug=? AND status!='done' AND archived_at IS NULL)`, to.task).Scan(&active)
+				SELECT 1 FROM tasks WHERE slug=? AND status!='done' AND archived_at IS NULL)`, from.task).Scan(&active)
 			if err != nil {
 				return nil, err
 			}
-			if !active || to.task == slug {
-				to = address{assignee: BusUser}
+			if !active || from.task == slug {
+				m.ToAssignee, m.ToTaskSlug = BusUser, ""
 			}
 		}
-		notices = append(notices, &BusMessage{
-			ID: newID(), CreatedAt: NowISO(), Kind: "message", FromAssignee: "flow",
-			ToAssignee: to.assignee, ToTaskSlug: to.task, Body: strings.Join(lines[from], "\n"),
-			FYI: to.task == "",
-		})
+		m.FYI = m.ToTaskSlug == "" && !m.IsPeerOutbound()
+		notices = append(notices, m)
 	}
 	if total > 0 {
 		notices = append(notices, &BusMessage{
@@ -80,9 +87,6 @@ func BounceUnreadTaskMail(db *sql.DB, slug string, newID func() string) ([]*BusM
 		if err := insertBusMessage(tx, m); err != nil {
 			return nil, err
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
 	}
 	return notices, nil
 }

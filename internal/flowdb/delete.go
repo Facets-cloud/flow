@@ -19,6 +19,18 @@ func DeleteTask(db *sql.DB, slug string) (detachedChildren int64, err error) {
 		return 0, fmt.Errorf("delete task %s: %w", slug, err)
 	}
 	defer tx.Rollback()
+	detachedChildren, err = DeleteTaskTx(tx, slug)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("delete task %s: %w", slug, err)
+	}
+	return detachedChildren, nil
+}
+
+// DeleteTaskTx removes a task inside the caller's close-out transaction.
+func DeleteTaskTx(tx *sql.Tx, slug string) (detachedChildren int64, err error) {
 	res, err := tx.Exec(`UPDATE tasks SET parent_slug=NULL WHERE parent_slug=?`, slug)
 	if err != nil {
 		return 0, fmt.Errorf("delete task %s: detach children: %w", slug, err)
@@ -36,9 +48,6 @@ func DeleteTask(db *sql.DB, slug string) (detachedChildren int64, err error) {
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return 0, fmt.Errorf("delete task %s: no such task", slug)
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("delete task %s: %w", slug, err)
 	}
 	return detachedChildren, nil
 }

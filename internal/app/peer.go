@@ -584,7 +584,7 @@ func cmdPeerDeliver(args []string) int {
 	}
 	if routeTo != "" {
 		// Task mail: delivered into that session, never a human ping.
-		m.ToTaskSlug = routeTo
+		m.ToTaskSlug, m.RequireOpenTask = routeTo, true
 		m.Options, m.FYI = nil, false
 	}
 	if err := insertWithAttachments(db, m, srcs); err != nil {

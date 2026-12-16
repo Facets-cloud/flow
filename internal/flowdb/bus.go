@@ -185,6 +185,9 @@ type queryRower interface {
 	QueryRow(query string, args ...any) *sql.Row
 }
 
+// ErrBusRecipientClosed means a guarded insert no longer has an open task.
+var ErrBusRecipientClosed = errors.New("closed before the message could be queued")
+
 func insertBusMessage(db queryRower, m *BusMessage) error {
 	options, err := optionsJSON(m.Options)
 	if err != nil {
@@ -215,7 +218,7 @@ func insertBusMessage(db queryRower, m *BusMessage) error {
 		NullIfEmpty(m.Peer), NullIfEmpty(m.OriginRef), NullIfEmpty(m.Delivery), attachments,
 		boolInt(candidate), boolInt(forced), m.FromTaskSlug, BusUser, boolInt(m.RequireOpenTask), m.ToTaskSlug).Scan(&ping)
 	if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("task %q closed before the message could be queued", m.ToTaskSlug)
+		return fmt.Errorf("task %q %w", m.ToTaskSlug, ErrBusRecipientClosed)
 	}
 	m.Ping = ping == 1
 	return err
@@ -809,7 +812,7 @@ func repeatPlaceholder(n int) string {
 // sent to a human that are still pending — closing a task doesn't
 // un-ask a question the user hasn't seen; those clear on pop/ack — and
 // already-consumed rows, which age out via the normal 90d sweep.
-func CleanupTaskBus(db *sql.DB, taskSlug string) error {
+func CleanupTaskBus(db querier, taskSlug string) error {
 	for _, stmt := range []struct {
 		q    string
 		args []any
@@ -874,14 +877,19 @@ const busRollable = `(kind='broadcast'
 
 // SweepBus applies retention: rollable rows roll by count (the newest
 // busKeepRolled are kept, older ones deleted). Cheap enough to run
-// opportunistically on any bus write.
+// opportunistically on any bus write. Keep inbound reply anchors until a
+// dispatched peer reply has read them.
 func SweepBus(db *sql.DB, now time.Time) error {
 	_ = now
 	if _, err := db.Exec(`DELETE FROM bus_messages
         WHERE `+busRollable+`
         AND id NOT IN (SELECT id FROM bus_messages
                        WHERE `+busRollable+`
-                       ORDER BY created_at DESC, rowid DESC LIMIT ?)`, busKeepRolled); err != nil {
+                       ORDER BY created_at DESC, rowid DESC LIMIT ?)
+        AND (origin_ref IS NULL OR NOT EXISTS (
+            SELECT 1 FROM bus_messages reply
+            WHERE reply.reply_to=bus_messages.id AND reply.peer=bus_messages.peer
+              AND reply.origin_ref IS NULL AND reply.delivery='dispatched'))`, busKeepRolled); err != nil {
 		return fmt.Errorf("sweep messages: %w", err)
 	}
 	// Prune delta-gate marks for messages that have rolled off, so the

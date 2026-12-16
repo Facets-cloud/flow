@@ -2,6 +2,7 @@ package app
 
 import (
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -175,12 +176,16 @@ func humanReply(id, text string) int {
 	} else {
 		reply = &flowdb.BusMessage{
 			ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
-			FromAssignee: busUser, ToAssignee: m.FromAssignee, ToTaskSlug: m.FromTaskSlug,
+			FromAssignee: busUser, ToAssignee: m.FromAssignee, ToTaskSlug: m.FromTaskSlug, RequireOpenTask: true,
 			Body: text, ReplyTo: m.ID,
 		}
 	}
 	c := flowdb.Consumer{By: "connector", Identity: "connector:" + name}
 	newly, err := flowdb.AnswerHumanMessage(db, m.ID, c, reply)
+	if errors.Is(err, flowdb.ErrBusRecipientClosed) {
+		reply, undeliverable = nil, err.Error()
+		newly, err = flowdb.AnswerHumanMessage(db, m.ID, c, nil)
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1

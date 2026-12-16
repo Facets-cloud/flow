@@ -6,13 +6,32 @@ import (
 	"flow/internal/flowdb"
 )
 
-func cleanupClosedTaskBus(db *sql.DB, slug string) error {
-	notices, err := flowdb.BounceUnreadTaskMail(db, slug, newBusID)
+// The task mutation takes the write lock before collecting unread mail.
+func closeTaskAndBounce(db *sql.DB, slug string, closeTask func(*sql.Tx) error) error {
+	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
-	for _, m := range notices {
-		maybeDispatch(m)
+	defer tx.Rollback()
+	if err := closeTask(tx); err != nil {
+		return err
 	}
-	return flowdb.CleanupTaskBus(db, slug)
+	notices, err := flowdb.BounceUnreadTaskMail(tx, slug, newBusID)
+	if err != nil {
+		return err
+	}
+	if err := flowdb.CleanupTaskBus(tx, slug); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	for _, m := range notices {
+		if m.IsPeerOutbound() {
+			dispatchPeer(db, m)
+		} else {
+			maybeDispatch(m)
+		}
+	}
+	return nil
 }

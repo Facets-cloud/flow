@@ -2,6 +2,7 @@ package app
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -193,19 +194,19 @@ func notifyParentOfDeadChild(db *sql.DB, child *flowdb.Task) {
 	parent := child.ParentSlug.String
 	body := fmt.Sprintf("auto child %s ended dead without closing itself; check `flow show task %s` "+
 		"and its auto-run log, then re-run or take it over", child.Slug, child.Slug)
-	toSlug := parent
-	if p, err := flowdb.GetTask(db, parent); err != nil || p == nil || deliverableTask(p) != nil {
-		toSlug = ""
-		body = fmt.Sprintf("FYI: auto child %s of closed task %s ended dead without closing itself; "+
-			"check `flow show task %s` and its auto-run log", child.Slug, parent, child.Slug)
-	}
 	m := &flowdb.BusMessage{
 		ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
 		FromAssignee: busUser, FromTaskSlug: child.Slug,
-		ToAssignee: busUser, ToTaskSlug: toSlug,
-		Body: body, FYI: toSlug == "", // an FYI to the human never pings a connector
+		ToAssignee: busUser, ToTaskSlug: parent, RequireOpenTask: true, Body: body,
 	}
-	if err := flowdb.InsertBusMessage(db, m); err != nil {
+	err := flowdb.InsertBusMessage(db, m)
+	if errors.Is(err, flowdb.ErrBusRecipientClosed) {
+		m.ToTaskSlug, m.RequireOpenTask, m.FYI = "", false, true
+		m.Body = fmt.Sprintf("FYI: auto child %s of closed task %s ended dead without closing itself; "+
+			"check `flow show task %s` and its auto-run log", child.Slug, parent, child.Slug)
+		err = flowdb.InsertBusMessage(db, m)
+	}
+	if err != nil {
 		return
 	}
 	_ = flowdb.SweepBus(db, time.Now())

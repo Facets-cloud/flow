@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -227,6 +228,11 @@ func cmdMessage(args []string) int {
 		ReplyTo: replyTo, Options: options, FYI: fyi,
 	}
 	if err := insertWithAttachments(db, m, srcs); err != nil {
+		if wake && toSlug != "" && errors.Is(err, flowdb.ErrBusRecipientClosed) {
+			logWakeAttempt(db, flowdb.WakeAttempt{
+				At: time.Now(), Sender: s.identity(), Recipient: toSlug, Outcome: "rejected", Reason: err.Error(),
+			})
+		}
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1
 	}

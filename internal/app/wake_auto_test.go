@@ -92,3 +92,52 @@ func TestCloseBouncesUnreadBySender(t *testing.T) {
 		})
 	}
 }
+
+func TestFailedTaskDeleteKeepsUnreadMail(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	mkBusTask(t, db, "sender", "sender-session")
+	mkBusTask(t, db, "closing", "closing-session")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "sender-session")
+	if cmdMessage([]string{"user/closing", "unread news"}) != 0 {
+		t.Fatal("message failed")
+	}
+	if _, err := db.Exec(`CREATE TRIGGER prevent_task_delete BEFORE DELETE ON tasks
+		WHEN OLD.slug='closing' BEGIN SELECT RAISE(ABORT, 'delete failed'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if cmdArchive([]string{"--delete", "closing"}) != 1 {
+		t.Fatal("delete should fail")
+	}
+	if n, err := flowdb.PendingCountForTask(db, "closing"); n != 1 || err != nil {
+		t.Fatalf("pending after failed deletion = %d, %v; want one original", n, err)
+	}
+	if rows, err := flowdb.PendingForHuman(db, busUser); len(rows) != 0 || err != nil {
+		t.Fatalf("failed deletion sent human mail: %+v, %v", rows, err)
+	}
+}
+
+func TestWakeLogsRejectedGuardedInsert(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	defer db.Close()
+	mkBusTask(t, db, "closing", "closing-session")
+	// Model a recipient closing between the address lookup and the guarded
+	// insert. IGNORE produces the same empty RETURNING result as the guard.
+	if _, err := db.Exec(`CREATE TRIGGER close_on_send BEFORE INSERT ON bus_messages
+		WHEN NEW.to_task_slug='closing' BEGIN
+			UPDATE tasks SET status='done' WHERE slug='closing';
+			SELECT RAISE(IGNORE);
+		END`); err != nil {
+		t.Fatal(err)
+	}
+	if cmdMessage([]string{"user/closing", "news", "--wake"}) != 1 {
+		t.Fatal("message should fail")
+	}
+	log, err := flowdb.ListWakeAttempts(db, "closing")
+	if err != nil || len(log) != 1 || log[0].Outcome != "rejected" ||
+		!strings.Contains(log[0].Reason, "closed before the message could be queued") {
+		t.Fatalf("wake log = %+v, %v; want one rejected attempt", log, err)
+	}
+}
