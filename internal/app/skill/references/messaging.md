@@ -316,3 +316,5 @@ Unanswered questions to the human never expire — whether still unread or
 handed to a relay and awaiting the answer. Task close-out (`flow done` /
 `flow archive`) removes the task's undeliverable rows, its watches, and
 its nudge stamp.
+
+`flow message --wake` can resume a Down auto task. See `flow wake log [<task>]` for attempted wakes. Unread directed mail bounces when a task closes.

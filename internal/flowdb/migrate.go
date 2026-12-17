@@ -54,6 +54,20 @@ var migrations = []Migration{
 	{Version: 2, Name: "model-effort", Up: migrateModelEffort},
 	{Version: 3, Name: "task-session-history", Up: migrateTaskSessionHistory},
 	{Version: 4, Name: "schema-meta-shape", Up: migrateSchemaMetaShape},
+	{Version: 5, Name: "wake-log", Up: migrateWakeLog},
+}
+
+func migrateWakeLog(q querier) error {
+	_, err := q.Exec(`CREATE TABLE IF NOT EXISTS wake_log (
+		id INTEGER PRIMARY KEY,
+		at TEXT NOT NULL,
+		sender TEXT NOT NULL,
+		recipient TEXT NOT NULL,
+		outcome TEXT NOT NULL,
+		reason TEXT NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_wake_log_recipient ON wake_log(recipient);`)
+	return err
 }
 
 // migrateSchemaMetaShape (v4) makes sure schema_meta is flow's table. The

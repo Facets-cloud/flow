@@ -105,21 +105,29 @@ func lockHarnessEvents(dir string) func() {
 // flockPath takes an exclusive flock on path, creating it (0600) and its
 // directory (0700). Fails open.
 func flockPath(path string) func() {
-	if os.MkdirAll(filepath.Dir(path), 0o700) != nil {
-		return func() {}
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	unlock, err := lockFile(path)
 	if err != nil {
 		return func() {}
 	}
+	return unlock
+}
+
+func lockFile(path string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
 		f.Close()
-		return func() {}
+		return nil, err
 	}
 	return func() {
 		_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
 		f.Close()
-	}
+	}, nil
 }
 
 // ensureEventsDir creates the events dir 0700 (tightening an existing one).

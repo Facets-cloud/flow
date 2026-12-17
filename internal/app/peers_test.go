@@ -626,3 +626,35 @@ func TestPeersDocs(t *testing.T) {
 		}
 	}
 }
+
+func TestCloseBouncesPeerMailAsReply(t *testing.T) {
+	marks := peerHub(t, "0")
+	db := openFlowDB(t)
+	defer db.Close()
+	spawned := stubDispatchLauncher(t, nil)
+	for _, m := range []*flowdb.BusMessage{
+		{ID: "remote-in", FromAssignee: "bob", Peer: "bob", OriginRef: "remote-ref", Body: "peer news"},
+		{ID: "local-in", FromAssignee: "bob", Body: "local news"},
+	} {
+		m.CreatedAt, m.Kind, m.ToAssignee, m.ToTaskSlug = flowdb.NowISO(), "message", busUser, "t"
+		if err := flowdb.InsertBusMessage(db, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if cmdArchive([]string{"t"}) != 0 {
+		t.Fatal("archive failed")
+	}
+	if len(*spawned) != 1 {
+		t.Fatalf("dispatches = %v, want one peer reply", *spawned)
+	}
+	dispatch(t, (*spawned)[0])
+	p := readMark(t, marks, 0)
+	if p["kind"] != "reply" || p["reply_to_ref"] != "remote-ref" ||
+		p["body"] != "undeliverable: t closed before reading remote-in: peer news" {
+		t.Fatalf("peer reply = %v", p)
+	}
+	rows, err := flowdb.PendingForHuman(db, "bob")
+	if err != nil || len(rows) != 1 || !strings.Contains(rows[0].Body, "local-in: local news") {
+		t.Fatalf("local notices = %+v, %v", rows, err)
+	}
+}

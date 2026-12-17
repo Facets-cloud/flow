@@ -647,22 +647,25 @@ func TestWakeResumeClaimsOncePerTask(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
-		go func() { defer wg.Done(); _ = wakeResume(db, "wake-race") }()
+		go func() {
+			defer wg.Done()
+			_ = wakeResume(db, &flowdb.BusMessage{ToTaskSlug: "wake-race", FromAssignee: busUser})
+		}()
 	}
 	wg.Wait()
 	if resumed != 1 {
 		t.Fatalf("8 concurrent wakes resumed %d times, want 1", resumed)
 	}
-	if msg := wakeResume(db, "wake-race"); !strings.Contains(msg, "already resuming") || resumed != 1 {
+	if msg := wakeResume(db, &flowdb.BusMessage{ToTaskSlug: "wake-race", FromAssignee: busUser}); !strings.Contains(msg, "already resuming") || resumed != 1 {
 		t.Fatalf("fresh claim not honoured: %q (resumed=%d)", msg, resumed)
 	}
 	wakeResumeClaimTTL = 0 // the claim is now stale
 	rc = 1
-	if msg := wakeResume(db, "wake-race"); !strings.Contains(msg, "resume failed") || resumed != 2 {
+	if msg := wakeResume(db, &flowdb.BusMessage{ToTaskSlug: "wake-race", FromAssignee: busUser}); !strings.Contains(msg, "resume failed") || resumed != 2 {
 		t.Fatalf("stale claim blocked a resume: %q (resumed=%d)", msg, resumed)
 	}
 	wakeResumeClaimTTL, rc = time.Hour, 0
-	if msg := wakeResume(db, "wake-race"); !strings.Contains(msg, "resumed wake-race") || resumed != 3 {
+	if msg := wakeResume(db, &flowdb.BusMessage{ToTaskSlug: "wake-race", FromAssignee: busUser}); !strings.Contains(msg, "resumed wake-race") || resumed != 3 {
 		t.Fatalf("a failed resume kept its claim: %q (resumed=%d)", msg, resumed)
 	}
 }
