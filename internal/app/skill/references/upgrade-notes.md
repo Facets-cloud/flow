@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+## v0.1.10
+
 - Mail can wake an idle Antigravity task in an unattached Flow-owned tmux pane when its input is empty. An occupied or busy pane receives mail through the existing hooks.
 
 - Codex and Antigravity tasks support `flow do --bg` in a Flow-owned tmux server. Run `flow do <task>` to attach to its live pane. Explicit wake resumes a Down task on the same conversation. Both harnesses check workspace trust before hosting. Codex also checks hook trust.

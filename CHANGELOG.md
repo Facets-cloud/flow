@@ -7,6 +7,34 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.10] — 2026-12-17
+
+### Added
+
+- **`flow message --wake` resumes Down auto tasks on any harness.** A Down
+  auto task is resumed as an auto run on its pinned harness (Codex
+  included) with the news injected; interactive tasks still resume via
+  `flow do --bg`. Every attempt is recorded; read it with
+  `flow wake log [<task>] [--json]`. (#241)
+- **`flow do --bg` for Codex and Antigravity.** These harnesses are hosted
+  on a flow-owned tmux server (`tmux -L flow`, override with
+  `FLOW_TMUX_SOCKET`). `flow do <task>` attaches to a live pane, a second
+  `--bg` reports "Already in background", and `flow status` reads the pane.
+  Workspace trust (and, for Codex, flow's hook approval) is checked before a
+  pane is started. Requires tmux. (#242)
+- **Mail wakes idle Antigravity sessions in flow's tmux.** Mail is pasted
+  into a detached, idle, empty Antigravity prompt and acknowledged only
+  when the prompt hook sees it; anything else falls back to hook delivery.
+  (#245)
+
+### Changed
+
+- **Closing a task bounces its unread mail.** `flow done`, archive and
+  delete return unread directed mail to each sender ("undeliverable") and
+  send the user one summary, in the same transaction as the close. Messages
+  addressed to a done or archived task are now refused instead of queued.
+  (#241)
+
 ## [0.1.9] — 2026-12-16
 
 ### Fixed
