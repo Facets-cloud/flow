@@ -2,13 +2,16 @@ package app
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"flag"
 	"flow/internal/flowdb"
 	"flow/internal/harness"
+	"flow/internal/harness/antigravity"
 	"flow/internal/spawner"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -86,7 +89,7 @@ func doTask(args []string, wakeOnly bool) int {
 	force := fs.Bool("force", false, "open even if the task's harness session is already running elsewhere")
 	here := fs.Bool("here", false, "bind THIS harness session to the task (no new tab); requires a supported harness session")
 	auto := fs.Bool("auto", false, "run headlessly in the background (no tab, no human); the session self-completes via `flow done`. Implies --dangerously-skip-permissions")
-	bgFlag := fs.Bool("bg", false, "spawn or resume the task as a terminal-free background agent (claude --bg), same as $FLOW_TERM=bg; you stay in charge of it, unlike --auto")
+	bgFlag := fs.Bool("bg", false, "spawn or resume in the background (native for Claude and prx, tmux for Codex and Antigravity); same as $FLOW_TERM=bg")
 	withInstr := fs.String("with", "", "inject `<instruction>` as the first user message after the bootstrap/resume")
 	withFile := fs.String("with-file", "", "inject 'read instructions at <path>' (mutually exclusive with --with)")
 	model, effort := modelFlags(fs)
@@ -193,6 +196,46 @@ func doTask(args []string, wakeOnly bool) int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1
 	}
+	bg := *bgFlag || (!wakeOnly && spawner.IsBackground())
+	tmuxBG := bg && usesTmuxHost(h)
+	if usesTmuxHost(h) || getTmuxHost(task) != nil {
+		unlock, err := lockFile(filepath.Join(harnessStateDir(), "launch-locks", task.Slug+".lock"))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: lock task launch: %v\n", err)
+			return 1
+		}
+		defer unlock()
+		task, err = flowdb.GetTask(db, task.Slug)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: re-read task: %v\n", err)
+			return 1
+		}
+		h, repin, err = harnessForExplicitSpawn(task, *harnessName, *fresh)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			return 1
+		}
+		tmuxBG = bg && usesTmuxHost(h)
+		if host := getTmuxHost(task); host != nil && host.alive() {
+			if bg && !*auto {
+				fmt.Printf("Already in background: %s (session %s)\n", task.Slug, host.Thread)
+				return 0
+			}
+			if *auto {
+				fmt.Fprintf(os.Stderr, "error: task %q is already hosted in tmux\n", task.Slug)
+				return 1
+			}
+			var project *flowdb.Project
+			if task.ProjectSlug.Valid {
+				project, _ = flowdb.GetProject(db, task.ProjectSlug.String)
+			}
+			if err := attachTmuxHost(project, task, host); err != nil {
+				fmt.Fprintf(os.Stderr, "error: attach to %s: %v\n", task.Slug, err)
+				return 1
+			}
+			return 0
+		}
+	}
 	if repin {
 		warnOldSessionStillLive(task)
 	}
@@ -222,22 +265,63 @@ func doTask(args []string, wakeOnly bool) int {
 	// opening a tab. Checked BEFORE the spawn machinery (parallel to the
 	// --auto branch). bg can't combine with --auto (different spawn
 	// shapes) or --here (binds the current session, no spawn).
-	if *bgFlag || (!wakeOnly && spawner.IsBackground()) {
-		if *auto {
-			fmt.Fprintln(os.Stderr, "error: $FLOW_TERM=bg cannot be combined with --auto (both spawn their own session; pick one)")
-			return 2
-		}
+	if bg && *auto {
+		fmt.Fprintln(os.Stderr, "error: $FLOW_TERM=bg cannot be combined with --auto (both spawn their own session; pick one)")
+		return 2
+	}
+	if bg && !tmuxBG {
 		return cmdDoBackground(db, task, h, bgLaunch{
 			fresh: *fresh, repin: repin, explicitHarness: *harnessName != "", skipPerms: *dangerSkip, inject: injectionText,
 			model: *model, effort: *effort,
 		})
 	}
 
+	var hostCwd string
+	var hostTrustOpts harness.LaunchOpts
+	var hostPrompt string
+	if tmuxBG {
+		if _, err := runHostTmux(tmuxSocket(), "list-sessions"); errors.Is(err, exec.ErrNotFound) {
+			fmt.Fprintln(os.Stderr, "error: tmux is not installed; install tmux to use --bg with "+string(h.Name()))
+			return 1
+		}
+		if task.SessionID.Valid && !*fresh {
+			if err := checkTmuxResume(task, h); err != nil {
+				fmt.Fprintf(os.Stderr, "error: %v\n", err)
+				return 1
+			}
+		}
+		hostCwd = task.WorkDir
+		if task.SessionID.Valid && !*fresh {
+			hostCwd, _ = resumeTarget(h, task, task.SessionID.String)
+		}
+		applyWorkspaceTrust(h, hostCwd, &hostTrustOpts)
+		var trustErr error
+		switch h.Name() {
+		case harness.NameCodex:
+			trustErr = checkCodexBgTrust(hostCwd, hostTrustOpts)
+		case harness.NameAntigravity:
+			trustErr = antigravity.CheckBackgroundTrust(hostCwd)
+		}
+		if trustErr != nil {
+			fmt.Fprintf(os.Stderr, "error: %s background trust for %s: %v\n", h.Name(), hostCwd, trustErr)
+			return 1
+		}
+		if !task.SessionID.Valid || *fresh {
+			playbookSlug, first := bgPlaybookContext(db, task)
+			hostPrompt = buildBootstrapPromptForKindV2(task.Slug, task.Kind, playbookSlug, first)
+		} else {
+			hostPrompt = buildBgResumeKickoff(task.Slug, pendingWakeBatch(db, task.Slug))
+		}
+		if injectionText != "" {
+			hostPrompt = strings.TrimSpace(hostPrompt + "\n\n" + injectionText)
+		}
+	}
+
 	// The focus-an-existing-tab behavior only makes sense for the
 	// interactive path. For --auto there is no tab to focus; the
 	// equivalent "already in flight" guard is the auto_run_status check
 	// below, so skip this block entirely when *auto.
-	if !*force && !*auto && task.SessionID.Valid && task.SessionID.String != "" {
+	if !tmuxBG && !*force && !*auto && task.SessionID.Valid && task.SessionID.String != "" {
 		if live, err := h.LiveSessionIDs(); err == nil {
 			if n := live[strings.ToLower(task.SessionID.String)]; n > 0 {
 				if n > 1 {
@@ -284,7 +368,7 @@ func doTask(args []string, wakeOnly bool) int {
 	preMinted := ""
 	if (!task.SessionID.Valid || task.SessionID.String == "" || *fresh) &&
 		(task.Status != "done" || injectionText != "") {
-		mintOpts := harness.LaunchOpts{Model: task.Model.String, Effort: task.Effort.String}
+		mintOpts := harness.LaunchOpts{Model: task.Model.String, Effort: task.Effort.String, TrustDir: hostTrustOpts.TrustDir}
 		if *model != "" {
 			mintOpts.Model = *model
 		}
@@ -354,6 +438,10 @@ func doTask(args []string, wakeOnly bool) int {
 	if err := tx.QueryRow(`SELECT session_id, harness, session_started, model, effort FROM tasks WHERE slug=?`, task.Slug).
 		Scan(&curSessionID, &curHarness, &curSessionStarted, &task.Model, &task.Effort); err != nil {
 		fmt.Fprintf(os.Stderr, "error: re-read session_id: %v\n", err)
+		return 1
+	}
+	if tmuxBG && (curSessionID != task.SessionID || curHarness != task.Harness) {
+		fmt.Fprintln(os.Stderr, "error: the task binding changed during background launch; retry")
 		return 1
 	}
 	// Another command may have stored model/effort after checkModelFlags.
@@ -444,7 +532,7 @@ func doTask(args []string, wakeOnly bool) int {
 		if _, err := tx.Exec(
 			`UPDATE tasks SET status='in-progress',
 			 status_changed_at = CASE WHEN status != 'in-progress' THEN ? ELSE status_changed_at END,
-			 session_id=?, session_started=?,
+			 session_id=?, session_started=?, session_host=NULL,
 			 `+harnessSQL+`,
 			 updated_at=?
 			 WHERE slug=? AND `+statusFilter,
@@ -473,6 +561,44 @@ func doTask(args []string, wakeOnly bool) int {
 		return 1
 	}
 	task = fresh2
+	var startedHost *tmuxHost
+	if tmuxBG {
+		opts := hostTrustOpts
+		opts.SkipPermissions = *dangerSkip
+		applyTaskModel(task, &opts)
+		var command string
+		if needsBootstrap {
+			command = h.LaunchCmd(sessionID, hostPrompt, opts)
+		} else {
+			opts.Inject = hostPrompt
+			command = h.ResumeCmd(sessionID, opts)
+		}
+		startedHost, err = startTmuxHost(task, hostCwd, command)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: start background pane: %v\n", err)
+			return 1
+		}
+		defer func() {
+			if !committed && startedHost.alive() {
+				_, _ = runHostTmux(startedHost.Socket, "kill-session", "-t", startedHost.Session)
+			}
+		}()
+		record, err := json.Marshal(startedHost)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: encode background host: %v\n", err)
+			return 1
+		}
+		if _, err := tx.Exec("UPDATE tasks SET session_host=?, session_last_resumed=CASE WHEN ? THEN session_last_resumed ELSE ? END WHERE slug=?",
+			string(record), needsBootstrap, now, task.Slug); err != nil {
+			fmt.Fprintf(os.Stderr, "error: record background host: %v\n", err)
+			return 1
+		}
+	} else if task.SessionHost.Valid {
+		if _, err := tx.Exec("UPDATE tasks SET session_host=NULL WHERE slug=?", task.Slug); err != nil {
+			fmt.Fprintf(os.Stderr, "error: clear background host: %v\n", err)
+			return 1
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		fmt.Fprintf(os.Stderr, "error: commit: %v\n", err)
 		return 1
@@ -481,6 +607,12 @@ func doTask(args []string, wakeOnly bool) int {
 
 	if *fresh && curSessionID.Valid {
 		printFreshReplaced(task.Slug, curHarness.String, curSessionID.String, string(h.Name()), repin)
+	}
+
+	if startedHost != nil {
+		bumpWorkdirUsed(db, task.WorkDir)
+		fmt.Printf("Hosted %s in background (tmux %s · session %s)\n", task.Slug, startedHost.Socket, sessionID)
+		return 0
 	}
 
 	// --auto: instead of spawning an interactive tab, launch a detached
