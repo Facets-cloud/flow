@@ -29,7 +29,7 @@ import (
 //	   │ idle                                   │ busy
 //	   ▼                                        ▼
 //	WAKE record (bus_wake_nudged) ─► push       nothing: the session's own
-//	(Claude socket / Codex queue)               hooks announce it — PreToolUse
+//	(Claude socket / Codex queue / Antigravity tmux)               hooks announce it — PreToolUse
 //	   │ push failed → release the wake record  on the next tool call, the
 //	   ▼                                        Stop check at turn end
 //	mark busy (the notice starts a turn)
@@ -94,6 +94,9 @@ var wakeAdapterFor = func(t *flowdb.Task) harness.Waker {
 	h, err := harnessForTask(t)
 	if err != nil {
 		return nil
+	}
+	if host := getTmuxHost(t); h.Name() == harness.NameAntigravity && host != nil {
+		return agyTmuxWaker{slug: t.Slug, host: *host}
 	}
 	w, _ := h.(harness.Waker)
 	return w
@@ -364,7 +367,9 @@ func wakeTask(db *sql.DB, slug string) wakeResult {
 		_ = flowdb.ReleaseWakeNudge(db, slug, ids)
 		return stored("push failed: " + err.Error())
 	}
-	_ = flowdb.SetSessionState(db, slug, flowdb.SessionBusy, time.Now())
+	if _, ok := w.(agyTmuxWaker); !ok {
+		_ = flowdb.SetSessionState(db, slug, flowdb.SessionBusy, time.Now())
+	}
 	r.Woke, r.Reason = true, detail
 	return r
 }
@@ -444,7 +449,9 @@ func pushWakeFile(slug, path string) (resultErr error) {
 	if err != nil {
 		return err
 	}
-	_ = flowdb.SetSessionState(db, task.Slug, flowdb.SessionBusy, time.Now())
+	if _, ok := w.(agyTmuxWaker); !ok {
+		_ = flowdb.SetSessionState(db, task.Slug, flowdb.SessionBusy, time.Now())
+	}
 	if detail != "" {
 		fmt.Fprintln(os.Stderr, detail)
 	}
