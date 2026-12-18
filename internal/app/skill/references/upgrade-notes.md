@@ -13,6 +13,7 @@
 
 - `flow message` to a done or archived task now errors instead of queuing.
 - Use `flow remind in 30m --with "<instruction>"` for a one-shot task wake. Done tasks reopen when the reminder rings.
+- Use `flow remind when '<cmd>' --matches '<regex>' --with '<instruction>'` to wake when a successful shell check matches.
 
 ## v0.1.11
 
