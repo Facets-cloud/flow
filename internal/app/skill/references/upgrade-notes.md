@@ -12,6 +12,7 @@
 ## Unreleased
 
 - `flow message` to a done or archived task now errors instead of queuing.
+- Antigravity trusts the exact workspace Flow creates for a task before launching it.
 
 ## v0.1.10
 

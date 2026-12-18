@@ -1,11 +1,8 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -29,32 +26,14 @@ func TestTmuxBackgroundLifecycle(t *testing.T) {
 			t.Setenv("FLOW_TMUX_SOCKET", "flow-test")
 			seedTask(t, "hosted")
 			db := openFlowDB(t)
-			if tc.name == "antigravity" {
-				task, err := flowdb.GetTask(db, "hosted")
-				if err != nil {
-					t.Fatal(err)
-				}
-				settings := filepath.Join(os.Getenv("HOME"), ".gemini", "antigravity-cli", "settings.json")
-				if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
-					t.Fatal(err)
-				}
-				workDir, err := filepath.EvalSymlinks(task.WorkDir)
-				if err != nil {
-					t.Fatal(err)
-				}
-				data, err := json.Marshal(map[string][]string{"trustedWorkspaces": {workDir}})
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(settings, data, 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
 			origCodex, origAgy := codex.ProbeRunner, antigravity.ProbeRunner
 			codex.ProbeRunner = func(string, harness.LaunchOpts) ([]byte, error) {
 				return []byte(`{"type":"thread.started","thread_id":"` + sid + `"}`), nil
 			}
-			antigravity.ProbeRunner = func(string, harness.LaunchOpts) ([]byte, error) {
+			antigravity.ProbeRunner = func(cwd string, _ harness.LaunchOpts) ([]byte, error) {
+				if err := antigravity.CheckBackgroundTrust(cwd); err != nil {
+					t.Fatalf("workspace not trusted before mint: %v", err)
+				}
 				return []byte(`{"conversation_id":"` + sid + `"}`), nil
 			}
 			oldRun, oldTrust, oldWrite := runHostTmux, checkCodexBgTrust, tmux.WriteScript
@@ -140,7 +119,9 @@ func TestTmuxBackgroundMissingBinary(t *testing.T) {
 
 func TestTmuxBackgroundAntigravityUntrusted(t *testing.T) {
 	setupFlowRoot(t)
-	seedTask(t, "hosted")
+	if rc := cmdAdd([]string{"task", "hosted", "--work-dir", t.TempDir()}); rc != 0 {
+		t.Fatalf("add rc=%d", rc)
+	}
 	oldRun, oldProbe := runHostTmux, antigravity.ProbeRunner
 	t.Cleanup(func() { runHostTmux, antigravity.ProbeRunner = oldRun, oldProbe })
 	runHostTmux = func(_ string, args ...string) (string, error) {
