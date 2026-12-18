@@ -62,8 +62,15 @@ func (w agyTmuxWaker) view() (agyPaneView, error) {
 	}
 	f := strings.Fields(raw)
 	identity := fmt.Sprintf("%s %s %d 0 %d", w.host.Session, w.host.Pane, w.host.PID, w.host.ServerPID)
-	if len(f) != 12 || strings.Join(f[:5], " ") != identity || strings.Join(f[9:], " ") != "0 0 0" {
-		return v, harness.ErrWakeUnavailable
+	switch {
+	case len(f) != 12 || strings.Join(f[:5], " ") != identity:
+		return v, errors.New("Antigravity pane identity no longer matches")
+	case f[11] != "0":
+		return v, errors.New("Antigravity tmux session has an attached client")
+	case f[9] != "0":
+		return v, errors.New("Antigravity pane is in tmux mode")
+	case f[10] != "0":
+		return v, errors.New("Antigravity pane is on the alternate screen")
 	}
 	v.x, _ = strconv.Atoi(f[5])
 	v.y, _ = strconv.Atoi(f[6])
@@ -133,7 +140,7 @@ func (w agyTmuxWaker) inputCommand(v agyPaneView, command string) error {
 	out, err := runHostTmux(w.host.Socket, "if-shell", "-F", "-t", w.host.Pane,
 		condition, command, "display-message -p declined")
 	if err == nil && strings.TrimSpace(out) != "" {
-		err = harness.ErrWakeUnavailable
+		err = errors.New("Antigravity pane state or cursor changed before input")
 	}
 	return err
 }

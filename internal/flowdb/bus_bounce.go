@@ -10,7 +10,7 @@ import (
 // originals. The caller owns the write transaction and dispatches after commit.
 func BounceUnreadTaskMail(tx *sql.Tx, slug string, newID func() string) ([]*BusMessage, error) {
 	rows, err := tx.Query(`SELECT id, from_assignee, COALESCE(from_task_slug,''), body,
-		COALESCE(peer,''), COALESCE(origin_ref,'')
+		COALESCE(peer,''), COALESCE(origin_ref,''), urgent
 		FROM bus_messages WHERE to_task_slug=? AND status='pending' AND kind='message'
 		AND (from_assignee!='flow' OR from_task_slug IS NOT NULL OR origin_ref IS NOT NULL)
 		ORDER BY created_at, rowid`, slug)
@@ -23,10 +23,12 @@ func BounceUnreadTaskMail(tx *sql.Tx, slug string, newID func() string) ([]*BusM
 	lines := map[address][]string{}
 	var senders []address
 	total := 0
+	anyUrgent := false
 	for rows.Next() {
 		var id, body, originRef string
 		var from address
-		if err := rows.Scan(&id, &from.assignee, &from.task, &body, &from.peer, &originRef); err != nil {
+		var urgent bool
+		if err := rows.Scan(&id, &from.assignee, &from.task, &body, &from.peer, &originRef, &urgent); err != nil {
 			return nil, err
 		}
 		if from.peer != "" && originRef != "" {
@@ -41,6 +43,7 @@ func BounceUnreadTaskMail(tx *sql.Tx, slug string, newID func() string) ([]*BusM
 		preview = preview[:min(len(preview), 80)]
 		lines[from] = append(lines[from], fmt.Sprintf("undeliverable: %s closed before reading %s: %s", slug, id, string(preview)))
 		total++
+		anyUrgent = anyUrgent || urgent
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -79,7 +82,7 @@ func BounceUnreadTaskMail(tx *sql.Tx, slug string, newID func() string) ([]*BusM
 	if total > 0 {
 		notices = append(notices, &BusMessage{
 			ID: newID(), CreatedAt: NowISO(), Kind: "message", FromAssignee: "flow",
-			ToAssignee: BusUser, Urgent: true,
+			ToAssignee: BusUser, Urgent: anyUrgent, FYI: !anyUrgent,
 			Body: fmt.Sprintf("undeliverable: %s closed with %d unread message(s) from %d sender(s)", slug, total, len(senders)),
 		})
 	}

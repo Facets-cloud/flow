@@ -196,6 +196,7 @@ Message bus (directed + broadcast, CLI-only — see flow skill §4.18):
                                       file in, repeatable: 25 MiB/file, 100 MiB, 20 files.)
   flow wake log [<task>] [--json]                 (audit explicit wake attempts)
   flow wake <slug> --notice-file <file>           (explicit push to the task's live harness)
+  flow wake log --notice-file <file>             (explicit push to a task named "log")
   flow broadcast "<one-liner>"       (fan out to whoever watches this task/project/assignee; alias: post)
   flow inbox [--as <assignee>] [--json]           (what's pending; --as user = the human's queue)
   flow inbox pop [--wait] [--timeout <s>] [--as <assignee>] [--json]
