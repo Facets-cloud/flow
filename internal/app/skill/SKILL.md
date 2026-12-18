@@ -161,7 +161,8 @@ Sessions
                                Implies --dangerously-skip-permissions. Cannot combine with --here.)
   flow auto "<name>" --brief <file|-> [--slug <s>] [--priority p] [--work-dir <p>] [--mkdir] [--harness h]
                               (add task + write brief + do --auto in one shot; see §4.4a)
-  flow done             <ref>
+  flow done             [--stop] <ref>
+  flow stop             <task>  (stop a verified session and keep its task open)
 
 Playbook runs
   flow run playbook <slug> [--with "<instr>" | --with-file <path>]
@@ -517,10 +518,10 @@ without prompting closure is a silent loss of durable knowledge.
    even on "great, I finished that".
 2. If no progress note was just saved, offer one (AskUserQuestion "Yes,
    save a note first" / "No, just mark done" → §4.5 recipe on Yes).
-3. Run `flow done <ref>`. Do NOT close the tab or kill the session — `flow
-   done` leaves both intact so a future reopen can resume (session_id
-   stays on the row). The sweep runs after the status flip; relay any
-   NUDGE block it prints verbatim.
+3. Run `flow done <ref>`. Do NOT close the tab or kill the session.
+   Flow runs the sweep after the status flip and preserves the binding.
+   Relay any NUDGE block verbatim.
+   Use `flow done --stop <ref>` only when explicitly asked to stop after the sweep.
 
 **Recognizing natural close-out moments (passive).** Alongside §4.10/§4.11,
 watch for work wrapping up even when the user never says "done", and

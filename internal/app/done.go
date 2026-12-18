@@ -7,35 +7,27 @@ import (
 	"flow/internal/harness"
 	"fmt"
 	"os"
+	"strings"
 )
 
-// cmdDone marks a task done. Per spec §5.3 this is a single UPDATE that
-// does NOT touch the iTerm tab, kill the Claude session, or clear
-// session_id — the session can still be resumed via `flow do` after
-// manually reopening the task if the user ever needs to.
-//
-// After the status flip, if the task has a session_id, done synchronously
-// spawns a single headless `claude -p` session that loads the flow skill,
-// reads the task's transcript, and runs a two-part close-out sweep:
-//  1. KB scoop per §4.10 → ~/.flow/kb/*.md.
-//  2. If the task is attached to a project, optionally write one
-//     project-level update at
-//     ~/.flow/projects/<slug>/updates/<date>-<title>.md capturing
-//     decisions/learnings worth carrying forward to sibling-task
-//     sessions. Substance gating is delegated to the LLM — empty or
-//     purely-mechanical sessions yield no file.
-//
-// The CLI prints "updating kbs, project updates..." while it waits.
-// A failed sweep (missing claude binary, non-zero exit) only emits a
-// warning — the status flip is the contract; the sweep is best-effort.
+// cmdDone closes the task, bounces unread mail, and runs the close-out
+// sweep. Stopping the bound session after the sweep is opt-in.
 func cmdDone(args []string) int {
-	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "error: done requires a task ref")
+	fs := flagSet("done")
+	stop := fs.Bool("stop", false, "stop the verified session after the close-out sweep")
+	var query string
+	parse := parseFlagsWithRefHelp
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		query = args[0]
+		parse = parseFlagsAfterName
+	}
+	if err := parse(fs, args); err != nil {
 		return 2
 	}
-	query := args[0]
-	fs := flagSet("done")
-	if err := parseFlagsAfterName(fs, args); err != nil {
+	if query == "" && fs.NArg() == 1 {
+		query = fs.Arg(0)
+	} else if query == "" || fs.NArg() != 0 {
+		fmt.Fprintln(os.Stderr, "usage: flow done [--stop] <task>")
 		return 2
 	}
 
@@ -118,12 +110,35 @@ func cmdDone(args []string) int {
 		} else if closeoutDeferred(h, task) {
 			fmt.Println("close-out sweep deferred: the auto-run supervisor runs it after the harness exits")
 		} else {
+			// Pin the session before the sweep so a later resume cannot
+			// retarget this close-out to a different process.
+			var target sessionStopTarget
+			var stopTask *flowdb.Task
+			var stopErr error
+			if *stop {
+				stopTask, stopErr = ResolveTask(db, task.Slug, false)
+				if stopErr == nil && !isAutoStopTarget(stopTask) {
+					if stopTask.Status != "done" || stopTask.StatusChangedAt.String != now ||
+						stopTask.SessionID != task.SessionID || stopTask.SessionHost != task.SessionHost ||
+						stopTask.SessionLastResumed != task.SessionLastResumed {
+						stopErr = fmt.Errorf("%s changed during close-out", task.Slug)
+					} else {
+						target, stopErr = prepareSessionStop(stopTask)
+					}
+				}
+			}
 			fmt.Print("updating kbs, project updates...")
 			if err := runCloseoutSweep(h, task); err != nil {
 				fmt.Println()
 				fmt.Fprintf(os.Stderr, "warning: close-out sweep failed: %v\n", err)
 			} else {
 				fmt.Println(" done")
+			}
+			if stopErr == nil && target.ID.PID > 1 {
+				stopErr = stopPinnedSession(db, stopTask, target, true)
+			}
+			if stopErr != nil {
+				fmt.Fprintf(os.Stderr, "warning: %s is done but its session could not be stopped: %v\n", task.Slug, stopErr)
 			}
 		}
 	}

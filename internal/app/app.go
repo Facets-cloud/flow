@@ -24,6 +24,9 @@ func Run(args []string) int {
 	if hasHelpFlag(args) {
 		return runCommand(cmd, rest)
 	}
+	if cmd == deferredStopCommand && len(rest) == 0 {
+		return cmdDeferredStop()
+	}
 
 	// Auto-upgrade the skill + SessionStart hook if the binary version
 	// has changed since the last install. Skipped for `init`, `skill`,
@@ -85,6 +88,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdUpgrade(rest)
 	case "run":
 		return cmdRun(rest)
+	case "stop":
+		return cmdStop(rest)
 	case "done":
 		return cmdDone(rest)
 	case "show":
@@ -163,7 +168,8 @@ Sessions:
   flow auto "<name>" --brief <file|-> [--slug <s>] [--priority h|m|l] [--work-dir <path>] [--mkdir] [--harness claude|codex|prx|antigravity] [--model <m>] [--effort <e>]
                          (one-shot: add task + write brief + do --auto; from a driver session the child
                           gets it as parent and is auto-watched; refused inside an auto run)
-  flow done              <ref>
+  flow done              [--stop] <ref>
+  flow stop              <task>
   flow hook session-start                      (SessionStart hook handler — Claude: the flow plugin's hooks.json)
 
 Read:
