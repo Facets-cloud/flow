@@ -367,7 +367,7 @@ func doTask(args []string, wakeOnly bool) int {
 		if *effort != "" {
 			mintOpts.Effort = *effort
 		}
-		id, err := h.NewSessionID(task.WorkDir, mintOpts)
+		id, err := mintTaskSession(h, task.WorkDir, mintOpts)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: allocate session id: %v\n", err)
 			return 1
@@ -473,7 +473,7 @@ func doTask(args []string, wakeOnly bool) int {
 		// model too).
 		var mintOpts harness.LaunchOpts
 		applyTaskModel(task, &mintOpts)
-		id, err := h.NewSessionID(task.WorkDir, mintOpts)
+		id, err := mintTaskSession(h, task.WorkDir, mintOpts)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: allocate session id: %v\n", err)
 			return 1
