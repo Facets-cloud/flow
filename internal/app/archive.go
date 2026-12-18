@@ -98,7 +98,7 @@ func setArchivedAt(args []string, archive bool) int {
 			if err != nil {
 				return err
 			}
-			return flowdb.DeleteTaskAlarms(tx, slug)
+			return flowdb.DeleteTaskReminders(tx, slug)
 		})
 	} else {
 		_, err = db.Exec(q, qargs...)
