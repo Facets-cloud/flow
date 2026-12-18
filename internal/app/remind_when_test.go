@@ -124,3 +124,13 @@ func TestReminderWhenExpiryRingsOnce(t *testing.T) {
 	assertCheckMail(t, db, "(last: waiting)")
 	assertNoReminders(t)
 }
+
+func TestReminderWhenRejectsFailedPipeline(t *testing.T) {
+	setupFlowRoot(t)
+	stubReminderClock(t)
+	mkBusTask(t, openFlowDB(t), "check", "")
+	if got := Run([]string{"remind", "when", "false | cat", "--matches", "^DONE$", "--with", "check again", "--task", "check"}); got != 1 {
+		t.Fatalf("expected pipeline failure to refuse reminder with exit 1, got %d", got)
+	}
+	assertNoReminders(t)
+}

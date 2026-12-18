@@ -12,6 +12,9 @@ type ReminderCheck struct {
 	Every       int64  `json:"every_s"`
 	ExpiresAt   string `json:"expires_at"`
 	Path        string `json:"-"`
+	Home        string `json:"-"`
+	User        string `json:"-"`
+	Lang        string `json:"-"`
 	Fails       int    `json:"fails"`
 	LastError   string `json:"last_error"`
 	LastOutput  string `json:"last_output"`
@@ -24,11 +27,11 @@ func InsertReminderCheck(db *sql.DB, r Reminder) (int64, error) {
 	var id int64
 	err := db.QueryRow(`INSERT INTO reminders
 		(kind, task_slug, instruction, ring_at, set_by, created_at, check_cmd, match_re,
-		 every_s, expires_at, path_env, last_checked_at, last_output)
-		SELECT 'when', slug, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+		 every_s, expires_at, path_env, home_env, user_env, lang_env, last_checked_at, last_output)
+		SELECT 'when', slug, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 		FROM tasks WHERE slug=? AND archived_at IS NULL RETURNING id`,
 		r.Instruction, r.RingAt, r.SetBy, r.CreatedAt, c.Command, c.Pattern,
-		c.Every, c.ExpiresAt, c.Path, c.LastChecked, c.LastOutput, r.TaskSlug).Scan(&id)
+		c.Every, c.ExpiresAt, c.Path, c.Home, c.User, c.Lang, c.LastChecked, c.LastOutput, r.TaskSlug).Scan(&id)
 	if err == sql.ErrNoRows {
 		return 0, fmt.Errorf("task %q is missing or archived", r.TaskSlug)
 	}
