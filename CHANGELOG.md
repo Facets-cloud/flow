@@ -7,6 +7,39 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.11] — 2026-12-18
+
+### Added
+
+- **`flow stop <task>` stops a verified session.** The task keeps its
+  status and session ID so the same conversation can resume. Use
+  `flow done --stop <task>` to close the task and stop its session after
+  the sweep. Plain `flow done` leaves the session running. (#246)
+
+### Changed
+
+- **Antigravity trusts flow-created task workspaces.** Flow registers the
+  exact workspace path before launch so Antigravity can start without
+  asking you to trust that folder. (#243)
+- **`flow --help` lists more supported flags.** The top-level help covers
+  task assignment, session kickoff instructions, PNG stats output, and
+  list filters and formatting. Re-lands #215 by Yahya Kayaal
+  (@kayaal34). (#250)
+
+### Fixed
+
+- **`flow do --auto` takes precedence over background and in-session
+  options.** Auto runs start even with `--bg`, `--here`, or
+  `FLOW_TERM=bg`, including under launchd and Praxis. Re-lands #233
+  by Vishnu (@vishnukv-facets). (#249)
+- **`--help` and `-h` print usage on positional-first commands.** Help
+  requests no longer create a task named help or trigger database and
+  upgrade housekeeping. (#248)
+- **Wake diagnostics and background trust checks are clearer.** The wake
+  log keeps recent attempts and records Antigravity decline reasons.
+  Codex recognizes either spelling of a symlinked workspace path, and
+  mail bounce summaries are FYI unless a bounced message was urgent. (#247)
+
 ## [0.1.10] — 2026-12-17
 
 ### Added
