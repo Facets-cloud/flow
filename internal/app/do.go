@@ -114,6 +114,11 @@ func doTask(args []string, wakeOnly bool) int {
 		return rc
 	}
 
+	if *auto {
+		*here = false
+		*bgFlag = false
+	}
+
 	injectionText, rc := loadInjectionText(fs, *withInstr, *withFile)
 	if rc != 0 {
 		return rc
@@ -127,10 +132,6 @@ func doTask(args []string, wakeOnly bool) int {
 		return 2
 	}
 
-	if *auto && *here {
-		fmt.Fprintln(os.Stderr, "error: --auto cannot be used with --here (--auto launches its own detached session; --here binds the current one)")
-		return 2
-	}
 	if *bgFlag && *here {
 		fmt.Fprintln(os.Stderr, "error: --bg cannot be used with --here (--bg launches a background session; --here binds the current one)")
 		return 2

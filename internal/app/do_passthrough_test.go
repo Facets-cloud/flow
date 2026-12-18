@@ -128,9 +128,13 @@ func TestAutoTakesPrecedenceOverBackground(t *testing.T) {
 	}{
 		{"ambient", "bg", []string{"bg-auto", "--auto"}},
 		{"explicit", "", []string{"bg-auto", "--auto", "--bg"}},
+		{"here", "", []string{"bg-auto", "--auto", "--here"}},
+		{"here and bg", "", []string{"bg-auto", "--auto", "--here", "--bg"}},
+		{"here and harness", "", []string{"--auto", "--harness", "codex", "bg-auto", "--here"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			setupFlowRoot(t)
+			stubCodexProbe(t, "019ff4b1-6162-7263-974f-f5f1866ad0ff")
 			t.Setenv("FLOW_TERM", tc.term)
 			oldBG := spawner.BackgroundOverride
 			spawner.BackgroundOverride = nil
