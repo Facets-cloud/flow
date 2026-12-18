@@ -871,7 +871,7 @@ func listRunsCmd(args []string) int {
 	status := fs.String("status", "", "backlog|in-progress|done")
 	includeArchived := fs.Bool("include-archived", false, "include archived")
 	opts := addListFlags(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlagsWithRefHelp(fs, args); err != nil {
 		return 2
 	}
 	fmtKind, err := listfmt.ParseFormat(*opts.format)

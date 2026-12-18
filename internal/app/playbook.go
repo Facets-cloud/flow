@@ -47,7 +47,7 @@ func addPlaybook(args []string) int {
 	project := fs.String("project", "", "parent project slug (optional)")
 	workDir := fs.String("work-dir", "", "absolute path to the playbook's work directory (required)")
 	mkdir := fs.Bool("mkdir", false, "create --work-dir if it does not exist")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 

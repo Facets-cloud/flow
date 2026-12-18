@@ -330,7 +330,7 @@ func cmdConnector(args []string) int {
 }
 
 func cmdConnectorAdd(args []string) int {
-	if len(args) != 1 {
+	if len(args) != 1 || startsWithHelp(args) {
 		fmt.Fprintln(os.Stderr, "usage: flow connector add <dir|sample>")
 		return 2
 	}
@@ -484,7 +484,7 @@ func cmdConnectorList(args []string) int {
 }
 
 func cmdConnectorRemove(args []string) int {
-	if len(args) != 1 {
+	if len(args) != 1 || startsWithHelp(args) {
 		fmt.Fprintln(os.Stderr, "usage: flow connector remove <name>")
 		return 2
 	}
@@ -532,7 +532,7 @@ func cmdConnectorRemove(args []string) int {
 // connectors/config.json (the user's routing, not the connector's).
 func cmdConnectorPriority(args []string) int {
 	const usage = "usage: flow connector priority <name> <n>|--clear   (n ≥ 1; lower n is pinged first)"
-	if len(args) != 2 {
+	if len(args) != 2 || startsWithHelp(args) || isHelpFlag(args[1]) {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
@@ -588,7 +588,7 @@ func cmdConnectorPriority(args []string) int {
 
 // cmdConnectorEscalate sets the global escalation delay (or off).
 func cmdConnectorEscalate(args []string) int {
-	if len(args) != 1 {
+	if len(args) != 1 || startsWithHelp(args) {
 		fmt.Fprintln(os.Stderr, "usage: flow connector escalate <dur>|off   (e.g. 10m; max 24h)")
 		return 2
 	}
@@ -624,7 +624,7 @@ func cmdConnectorEscalate(args []string) int {
 }
 
 func cmdConnectorTest(args []string) int {
-	if len(args) > 1 {
+	if len(args) > 1 || startsWithHelp(args) {
 		fmt.Fprintln(os.Stderr, "usage: flow connector test [<name>]")
 		return 2
 	}
@@ -676,7 +676,7 @@ var dispatchSleep = time.Sleep
 //	    tier (same fail-walk); repeat until seen or tiers run out. Each
 //	    wait logs "<id> escalate armed <dur> → <next tier>" before it.
 func cmdConnectorDispatch(args []string) int {
-	if len(args) != 1 {
+	if len(args) != 1 || startsWithHelp(args) {
 		fmt.Fprintln(os.Stderr, "usage: flow connector dispatch <message-id>")
 		return 2
 	}

@@ -30,7 +30,7 @@ func cmdHuman(args []string) int {
 	}
 	switch args[0] {
 	case "reply":
-		if len(args) != 3 || strings.TrimSpace(args[2]) == "" {
+		if len(args) != 3 || startsWithHelp(args[1:]) || strings.TrimSpace(args[2]) == "" {
 			fmt.Fprintln(os.Stderr, `usage: flow human reply <id> "<text>"`)
 			return 2
 		}
@@ -40,7 +40,7 @@ func cmdHuman(args []string) int {
 		}
 		return humanReply(args[1], strings.TrimSpace(args[2]))
 	case "seen":
-		if len(args) != 2 {
+		if len(args) != 2 || startsWithHelp(args[1:]) {
 			fmt.Fprintln(os.Stderr, "usage: flow human seen <id>")
 			return 2
 		}

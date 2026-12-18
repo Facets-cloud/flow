@@ -309,7 +309,7 @@ func cmdAutoExec(args []string) int {
 	fs := flagSet("__auto-exec")
 	withInstr := fs.String("with", "", "one-off instruction to append to the autonomous prompt")
 	lastMsg := fs.String("last-message", "", "file the harness writes the run's final message to")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 

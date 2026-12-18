@@ -19,6 +19,11 @@ func Run(args []string) int {
 		return 0
 	}
 	cmd, rest := args[0], args[1:]
+	// Help can be requested without an initialized store. Skip the command
+	// housekeeping so a help lookup cannot consume notices or run upgrades.
+	if hasHelpFlag(args) {
+		return runCommand(cmd, rest)
+	}
 
 	// Auto-upgrade the skill + SessionStart hook if the binary version
 	// has changed since the last install. Skipped for `init`, `skill`,

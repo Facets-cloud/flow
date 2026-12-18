@@ -14,7 +14,7 @@ import (
 // Per spec §5.5. Bumps updated_at after a clean editor exit.
 func cmdEdit(args []string) int {
 	fs := flagSet("edit")
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlagsWithRefHelp(fs, args); err != nil {
 		return 2
 	}
 	if fs.NArg() == 0 {
