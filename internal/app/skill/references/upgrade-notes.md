@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+- `flow message` to a done or archived task now errors instead of queuing.
+
 ## v0.1.10
 
 - Mail can wake an idle Antigravity task in an unattached Flow-owned tmux pane when its input is empty. An occupied or busy pane receives mail through the existing hooks.

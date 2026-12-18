@@ -307,12 +307,13 @@ func afterBusInsert(db *sql.DB, m *flowdb.BusMessage) {
 		wakeResults[m.ID] = wakeResult{Slug: m.ToTaskSlug, Reason: "FYI stored for the next session activity"}
 		return
 	}
-	wakeResults[m.ID] = wakeTask(db, m.ToTaskSlug)
+	wakeResults[m.ID] = wakeTask(db, m)
 }
 
 // wakeTask pushes a notice into slug's session if every gate passes.
 // Never fails the caller; the result says what happened.
-func wakeTask(db *sql.DB, slug string) wakeResult {
+func wakeTask(db *sql.DB, m *flowdb.BusMessage) wakeResult {
+	slug := m.ToTaskSlug
 	r := wakeResult{Slug: slug}
 	stored := func(why string) wakeResult { r.Reason = why; return r }
 	if !wakeActive() {
@@ -338,13 +339,22 @@ func wakeTask(db *sql.DB, slug string) wakeResult {
 	if w == nil {
 		return stored("harness has no wake channel")
 	}
+	declined := func(why string) wakeResult {
+		if _, ok := w.(agyTmuxWaker); ok {
+			sender := busSender{Assignee: m.FromAssignee, TaskSlug: m.FromTaskSlug}
+			logWakeAttempt(db, flowdb.WakeAttempt{
+				At: time.Now(), Sender: sender.identity(), Recipient: slug, Outcome: "declined", Reason: why,
+			})
+		}
+		return stored(why)
+	}
 	req := harness.WakeRequest{SessionID: t.SessionID.String, StateDir: wakeStateDir(), Timeout: wakePushTimeout}
 	if !w.WakeLive(req) {
-		return stored("no live push channel (a fallback waiter or its hooks deliver)")
+		return declined("no live push channel (a fallback waiter or its hooks deliver)")
 	}
 	const busyWhy = "session busy (its hooks deliver at the next tool call or turn end)"
 	if !sessionIdleNow(db, slug, t.SessionID.String, w) {
-		return stored(busyWhy)
+		return declined(busyWhy)
 	}
 	won, err := flowdb.ClaimWakeNudge(db, slug, time.Time{}, false, time.Now())
 	if err != nil {
@@ -365,7 +375,7 @@ func wakeTask(db *sql.DB, slug string) wakeResult {
 			ids[i] = m.ID
 		}
 		_ = flowdb.ReleaseWakeNudge(db, slug, ids)
-		return stored("push failed: " + err.Error())
+		return declined("push failed: " + err.Error())
 	}
 	if _, ok := w.(agyTmuxWaker); !ok {
 		_ = flowdb.SetSessionState(db, slug, flowdb.SessionBusy, time.Now())

@@ -16,6 +16,10 @@ import (
 // config and hook hashes before opening an unattended TUI. The stdio probe
 // starts no thread or turn and does not approve or rewrite any config.
 func CheckBackgroundTrust(cwd string, opts harness.LaunchOpts) error {
+	rawDir, err := filepath.Abs(cwd)
+	if err != nil {
+		return err
+	}
 	dir, err := filepath.EvalSymlinks(cwd)
 	if err != nil {
 		return err
@@ -90,6 +94,9 @@ func CheckBackgroundTrust(cwd string, opts harness.LaunchOpts) error {
 	}
 	trusted := config.Config.Projects[dir].TrustLevel
 	if trusted == "" {
+		trusted = config.Config.Projects[rawDir].TrustLevel
+	}
+	if trusted == "" {
 		git := exec.CommandContext(ctx, "git", "rev-parse", "--show-toplevel")
 		git.Dir = dir
 		if root, err := git.Output(); err == nil {
@@ -124,8 +131,8 @@ func CheckBackgroundTrust(cwd string, opts harness.LaunchOpts) error {
 		if hook.TrustStatus != "trusted" && hook.TrustStatus != "managed" {
 			return fmt.Errorf("Codex hooks are untrusted or modified; use /hooks in an interactive Codex session to review them")
 		}
-		start = start || hook.Command == "flow hook session-start"
-		stop = stop || hook.Command == "flow hook stop"
+		start = start || hook.Command == harness.SessionStartHookCommand
+		stop = stop || hook.Command == harness.StopHookCommand
 	}
 	if !start || !stop {
 		return fmt.Errorf("flow's Codex hooks are missing or disabled; install the flow skill and enable its hooks")

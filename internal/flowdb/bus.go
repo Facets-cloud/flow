@@ -892,6 +892,10 @@ func SweepBus(db *sql.DB, now time.Time) error {
               AND reply.origin_ref IS NULL AND reply.delivery='dispatched'))`, busKeepRolled); err != nil {
 		return fmt.Errorf("sweep messages: %w", err)
 	}
+	if _, err := db.Exec(`DELETE FROM wake_log
+        WHERE id NOT IN (SELECT id FROM wake_log ORDER BY at DESC, id DESC LIMIT ?)`, busKeepRolled); err != nil {
+		return fmt.Errorf("sweep wake log: %w", err)
+	}
 	// Prune delta-gate marks for messages that have rolled off, so the
 	// bus_surfaced table stays bounded by the live message set.
 	if _, err := db.Exec(

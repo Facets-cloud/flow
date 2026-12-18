@@ -41,7 +41,7 @@ func skillFiles() fs.FS {
 // (settings.json / hooks.json depending on harness) records as the
 // SessionStart hook handler. Stable — changing this string would
 // orphan existing installations.
-const hookCommand = "flow hook session-start"
+const hookCommand = harness.SessionStartHookCommand
 
 // userPromptSubmitHookCommand is the exact string settings.json records
 // as the UserPromptSubmit hook handler. In bound sessions the command
@@ -52,7 +52,7 @@ const userPromptSubmitHookCommand = "flow hook user-prompt-submit"
 // stopHookCommand is the exact string settings.json records for the
 // bus post-nudge at turn end. Stable — changing it would orphan
 // existing installations.
-const stopHookCommand = "flow hook stop"
+const stopHookCommand = harness.StopHookCommand
 
 // preToolUseHookCommand is the exact string settings.json records for
 // the delta-gated pre-tool-call inbox nudge. In bound sessions it
