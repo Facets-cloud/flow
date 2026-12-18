@@ -56,6 +56,20 @@ var migrations = []Migration{
 	{Version: 4, Name: "schema-meta-shape", Up: migrateSchemaMetaShape},
 	{Version: 5, Name: "wake-log", Up: migrateWakeLog},
 	{Version: 6, Name: "session-host", Up: migrateSessionHost},
+	{Version: 7, Name: "alarms", Up: migrateAlarms},
+}
+
+func migrateAlarms(q querier) error {
+	_, err := q.Exec(`CREATE TABLE IF NOT EXISTS alarms (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		task_slug TEXT NOT NULL REFERENCES tasks(slug) ON DELETE CASCADE,
+		instruction TEXT NOT NULL,
+		ring_at TEXT NOT NULL,
+		set_by TEXT NOT NULL,
+		created_at TEXT NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_alarms_ring_at ON alarms(ring_at);`)
+	return err
 }
 
 func migrateSessionHost(q querier) error {

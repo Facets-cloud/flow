@@ -95,7 +95,10 @@ func setArchivedAt(args []string, archive bool) int {
 	if archive && kind == "task" {
 		err = closeTaskAndBounce(db, slug, func(tx *sql.Tx) error {
 			_, err := tx.Exec(q, qargs...)
-			return err
+			if err != nil {
+				return err
+			}
+			return flowdb.DeleteTaskAlarms(tx, slug)
 		})
 	} else {
 		_, err = db.Exec(q, qargs...)
