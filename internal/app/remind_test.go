@@ -18,6 +18,10 @@ func TestReminderReopensDoneTask(t *testing.T) {
 
 func testReminderWake(t *testing.T, status string) {
 	t.Helper()
+	hookSessionID, hookPrompt, hookPromptKnown = "", "", false
+	t.Cleanup(func() {
+		hookSessionID, hookPrompt, hookPromptKnown = "", "", false
+	})
 	setupFlowRoot(t)
 	stubReminderClock(t)
 	t.Setenv(wakeOffEnv, "1")
