@@ -7,12 +7,14 @@ import (
 )
 
 type Reminder struct {
-	ID          int64  `json:"id"`
-	TaskSlug    string `json:"task_slug"`
-	Instruction string `json:"instruction"`
-	RingAt      string `json:"ring_at"`
-	SetBy       string `json:"set_by"`
-	CreatedAt   string `json:"created_at"`
+	ID          int64          `json:"id"`
+	TaskSlug    string         `json:"task_slug"`
+	Instruction string         `json:"instruction"`
+	RingAt      string         `json:"ring_at"`
+	SetBy       string         `json:"set_by"`
+	CreatedAt   string         `json:"created_at"`
+	Kind        string         `json:"kind"`
+	Check       *ReminderCheck `json:"check,omitempty"`
 }
 
 func InsertReminder(db *sql.DB, a Reminder) (int64, error) {
@@ -34,7 +36,9 @@ func ListReminders(db *sql.DB, slug string) ([]Reminder, error) {
 }
 
 func queryReminders(q querier, where string, args ...any) ([]Reminder, error) {
-	rows, err := q.Query(`SELECT id, task_slug, instruction, ring_at, set_by, created_at
+	rows, err := q.Query(`SELECT id, task_slug, instruction, ring_at, set_by, created_at, kind,
+		check_cmd, match_re, every_s, expires_at, path_env, home_env, user_env, lang_env,
+		fails, last_error, last_output, last_checked_at, paused
 		FROM reminders `+where+` ORDER BY ring_at, id`, args...)
 	if err != nil {
 		return nil, err
@@ -43,8 +47,14 @@ func queryReminders(q querier, where string, args ...any) ([]Reminder, error) {
 	reminders := []Reminder{}
 	for rows.Next() {
 		var a Reminder
-		if err := rows.Scan(&a.ID, &a.TaskSlug, &a.Instruction, &a.RingAt, &a.SetBy, &a.CreatedAt); err != nil {
+		var c ReminderCheck
+		if err := rows.Scan(&a.ID, &a.TaskSlug, &a.Instruction, &a.RingAt, &a.SetBy, &a.CreatedAt, &a.Kind,
+			&c.Command, &c.Pattern, &c.Every, &c.ExpiresAt, &c.Path, &c.Home, &c.User, &c.Lang, &c.Fails,
+			&c.LastError, &c.LastOutput, &c.LastChecked, &c.Paused); err != nil {
 			return nil, err
+		}
+		if a.Kind == "when" {
+			a.Check = &c
 		}
 		reminders = append(reminders, a)
 	}
@@ -98,13 +108,9 @@ func QueueDueReminders(db *sql.DB, now time.Time, message func(Reminder) *BusMes
 
 	messages := make([]*BusMessage, 0, len(reminders))
 	for _, a := range reminders {
-		if _, err := tx.Exec(`UPDATE tasks SET status='in-progress', updated_at=?
-			WHERE slug=? AND status='done' AND archived_at IS NULL`, cutoff, a.TaskSlug); err != nil {
-			return nil, err
-		}
 		m := message(a)
-		if err := insertBusMessage(tx, m); err != nil {
-			return nil, fmt.Errorf("queue reminder %d: %w", a.ID, err)
+		if err := queueReminderMessage(tx, a, m, cutoff); err != nil {
+			return nil, err
 		}
 		messages = append(messages, m)
 	}
@@ -115,4 +121,15 @@ func QueueDueReminders(db *sql.DB, now time.Time, message func(Reminder) *BusMes
 		afterInsert(db, m)
 	}
 	return messages, nil
+}
+
+func queueReminderMessage(tx *sql.Tx, r Reminder, m *BusMessage, now string) error {
+	if _, err := tx.Exec(`UPDATE tasks SET status='in-progress', updated_at=?
+		WHERE slug=? AND status='done' AND archived_at IS NULL`, now, r.TaskSlug); err != nil {
+		return err
+	}
+	if err := insertBusMessage(tx, m); err != nil {
+		return fmt.Errorf("queue reminder %d: %w", r.ID, err)
+	}
+	return nil
 }
