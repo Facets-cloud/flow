@@ -37,7 +37,8 @@ func ListReminders(db *sql.DB, slug string) ([]Reminder, error) {
 
 func queryReminders(q querier, where string, args ...any) ([]Reminder, error) {
 	rows, err := q.Query(`SELECT id, task_slug, instruction, ring_at, set_by, created_at, kind,
-		check_cmd, match_re, every_s, expires_at, path_env, fails, last_error, last_output, last_checked_at, paused
+		check_cmd, match_re, every_s, expires_at, path_env, home_env, user_env, lang_env,
+		fails, last_error, last_output, last_checked_at, paused
 		FROM reminders `+where+` ORDER BY ring_at, id`, args...)
 	if err != nil {
 		return nil, err
@@ -48,7 +49,7 @@ func queryReminders(q querier, where string, args ...any) ([]Reminder, error) {
 		var a Reminder
 		var c ReminderCheck
 		if err := rows.Scan(&a.ID, &a.TaskSlug, &a.Instruction, &a.RingAt, &a.SetBy, &a.CreatedAt, &a.Kind,
-			&c.Command, &c.Pattern, &c.Every, &c.ExpiresAt, &c.Path, &c.Fails,
+			&c.Command, &c.Pattern, &c.Every, &c.ExpiresAt, &c.Path, &c.Home, &c.User, &c.Lang, &c.Fails,
 			&c.LastError, &c.LastOutput, &c.LastChecked, &c.Paused); err != nil {
 			return nil, err
 		}

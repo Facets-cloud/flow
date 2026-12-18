@@ -41,16 +41,23 @@ func prepareReminderCheck(now time.Time, command, pattern, every, expires string
 	}
 	return &flowdb.ReminderCheck{
 		Command: command, Pattern: pattern, Every: 1 + int64((interval-1)/time.Second),
-		ExpiresAt: reminderTimestamp(expiry), Path: os.Getenv("PATH"),
+		ExpiresAt: reminderTimestamp(expiry),
+		Path:      os.Getenv("PATH"), Home: os.Getenv("HOME"),
+		User: os.Getenv("USER"), Lang: os.Getenv("LANG"),
 	}, re, nil
 }
 
 func runReminderCheck(c *flowdb.ReminderCheck, dir string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", c.Command)
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", "set -o pipefail; "+c.Command)
 	cmd.Dir = dir
-	cmd.Env = []string{"PATH=" + c.Path}
+	cmd.Env = []string{
+		"PATH=" + c.Path,
+		"HOME=" + c.Home,
+		"USER=" + c.User,
+		"LANG=" + c.Lang,
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
 		if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err == syscall.ESRCH {
