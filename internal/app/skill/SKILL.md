@@ -715,7 +715,7 @@ on a loop". The full workflow — the operational interview, the `owner:<slug>`
 tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 `flow add owner` / `flow owner start` commands → read **references/owners.md**.
 
-To come back later, use `flow remind in 30m --with "<what to do>"` (own task) or add `--task <slug>`. A done task reopens when it rings.
+To come back later, use `flow remind in 30m --with "<what to do>"` (own task) or add `--task <slug>`. Or use `flow remind when '<cmd>' --matches '<re>' --with ...`. Done tasks reopen when reminders ring.
 
 ### 4.18 Message bus (mail — unread/read)
 

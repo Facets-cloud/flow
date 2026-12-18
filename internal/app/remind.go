@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -16,6 +17,7 @@ import (
 )
 
 const reminderUsage = `usage: flow remind (at <time> | in <duration>) (--with <instruction> | --with-file <path>) [--task <slug>]
+       flow remind when <cmd> --matches <regex> (--with <instruction> | --with-file <path>) [--every <duration>] [--expires <when>] [--task <slug>]
        flow remind list [--task <slug>] [--json]
        flow remind rm <id>`
 
@@ -51,14 +53,14 @@ func cmdRemind(args []string) int {
 		}
 		fmt.Printf("removed reminder %d\n", id)
 	default:
-		if len(args) > 0 && (args[0] == "at" || args[0] == "in") {
+		if len(args) > 0 && (args[0] == "at" || args[0] == "in" || args[0] == "when") {
 			return setReminder(args)
 		}
 		if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 			fmt.Println(reminderUsage)
 			return 0
 		}
-		return reminderFlagExit(errors.New("expected at, in, list or rm"))
+		return reminderFlagExit(errors.New("expected at, in, when, list or rm"))
 	}
 	return reminderError(err)
 }
@@ -88,6 +90,13 @@ func setReminder(args []string) int {
 	with := fs.String("with", "", "instruction")
 	file := fs.String("with-file", "", "path to instruction")
 	task := fs.String("task", "", "target task slug")
+	var every, expires, matches string
+	when := args[0] == "when"
+	if when {
+		fs.StringVar(&matches, "matches", "", "required output regex")
+		fs.StringVar(&every, "every", "5m", "interval between checks")
+		fs.StringVar(&expires, "expires", "1d", "duration or local time to stop checking")
+	}
 	if err := fs.Parse(args[2:]); err != nil {
 		return reminderFlagExit(err)
 	}
@@ -104,7 +113,15 @@ func setReminder(args []string) int {
 	}
 
 	now := time.Now()
-	ringAt, err := parseReminderTime(now, args[1], args[0] == "in")
+	var ringAt time.Time
+	var check *flowdb.ReminderCheck
+	var re *regexp.Regexp
+	var err error
+	if when {
+		check, re, err = prepareReminderCheck(now, args[1], matches, every, expires)
+	} else {
+		ringAt, err = parseReminderTime(now, args[1], args[0] == "in")
+	}
 	if err != nil {
 		return reminderFlagExit(err)
 	}
@@ -152,6 +169,24 @@ func setReminder(args []string) int {
 	if err != nil {
 		return reminderError(err)
 	}
+	label := slug
+	if !provided["task"] {
+		label += " (your task)"
+	}
+	var firstLine string
+	if check != nil {
+		output, err := runReminderCheck(check, target.WorkDir)
+		if err != nil {
+			return reminderError(fmt.Errorf("check failed: %w", err))
+		}
+		if re.MatchString(output) {
+			return reminderError(fmt.Errorf("already true ('%s'); act now", reminderOutput(output)))
+		}
+		firstLine, _, _ = strings.Cut(output, "\n")
+		now = time.Now()
+		check.LastChecked = now.UTC().Format(time.RFC3339)
+		check.LastOutput = reminderOutput(output)
+	}
 	root, err := flowRoot()
 	if err != nil {
 		return reminderError(err)
@@ -159,22 +194,28 @@ func setReminder(args []string) int {
 	if err := installReminderClock(root); err != nil {
 		return reminderError(fmt.Errorf("install reminder clock: %w", err))
 	}
-
-	// Store UTC whole seconds so the ring_at index orders different offsets
-	// and partial seconds correctly. Round up to avoid ringing early.
-	if ringAt.Nanosecond() != 0 {
-		ringAt = ringAt.Truncate(time.Second).Add(time.Second)
-	}
-	id, err := flowdb.InsertReminder(db, flowdb.Reminder{
+	reminder := flowdb.Reminder{
 		TaskSlug: slug, Instruction: instruction, SetBy: setter,
-		RingAt: ringAt.UTC().Format(time.RFC3339), CreatedAt: now.UTC().Format(time.RFC3339),
-	})
+		CreatedAt: now.UTC().Format(time.RFC3339), Check: check,
+	}
+	if check != nil {
+		reminder.RingAt = scheduleReminderCheck(check, now)
+		id, err := flowdb.InsertReminderCheck(db, reminder)
+		if err != nil {
+			return reminderError(err)
+		}
+		expiry, _ := time.Parse(time.RFC3339, check.ExpiresAt)
+		fmt.Printf("🔔 I'll remind %s when the check matches (every %s, until %s)  [id %d]\nright now: %s\n",
+			label, reminderCheckInterval(check), expiry.Local().Format("2006-01-02 15:04"), id, firstLine)
+		return 0
+	}
+
+	// Round up to avoid ringing early and store UTC whole seconds for sorting.
+	ringAt = ringAt.Add(time.Second - time.Nanosecond).Truncate(time.Second)
+	reminder.RingAt = ringAt.UTC().Format(time.RFC3339)
+	id, err := flowdb.InsertReminder(db, reminder)
 	if err != nil {
 		return reminderError(err)
-	}
-	label := slug
-	if !provided["task"] {
-		label += " (your task)"
 	}
 	fmt.Printf("🔔 I'll remind %s at %s (in %s): %s  [id %d]\n",
 		label, ringAt.In(now.Location()).Format("15:04"), reminderDuration(ringAt.Sub(now).Round(time.Second)), instruction, id)
@@ -235,6 +276,9 @@ func listReminders(slug string, asJSON bool) error {
 	tomorrow := now.AddDate(0, 0, 1)
 	nextGroup := ""
 	for _, a := range reminders {
+		if a.Check != nil {
+			continue
+		}
 		ringAt, _ := time.Parse(time.RFC3339, a.RingAt)
 		ringAt = ringAt.In(now.Location())
 		group := "Later"
@@ -248,6 +292,16 @@ func listReminders(slug string, asJSON bool) error {
 			nextGroup = group
 		}
 		fmt.Printf("  %d  %s  %s  %s\n", a.ID, a.TaskSlug, ringAt.Format("2006-01-02 15:04"), a.Instruction)
+	}
+	for _, a := range reminders {
+		if a.Check == nil {
+			continue
+		}
+		if nextGroup != "When…" {
+			fmt.Println("When…")
+			nextGroup = "When…"
+		}
+		displayReminderWhen(a, now)
 	}
 	return nil
 }
@@ -277,20 +331,12 @@ func tickReminders() error {
 
 	now := time.Now()
 	messages, err := flowdb.QueueDueReminders(db, now, func(a flowdb.Reminder) *flowdb.BusMessage {
-		body := fmt.Sprintf("🔔 Reminder (from %s): %s", a.SetBy, a.Instruction)
+		reason := ""
 		ringAt, _ := time.Parse(time.RFC3339, a.RingAt)
 		if late := now.Sub(ringAt); late > 2*time.Minute {
-			body += " · late " + reminderDuration(late.Truncate(time.Minute))
+			reason = " · late " + reminderDuration(late.Truncate(time.Minute))
 		}
-		sender := ""
-		if a.SetBy != busUser {
-			sender = a.SetBy
-		}
-		return &flowdb.BusMessage{
-			ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message", Body: body,
-			FromAssignee: busUser, FromTaskSlug: sender, ToAssignee: busUser,
-			ToTaskSlug: a.TaskSlug, RequireOpenTask: true,
-		}
+		return reminderMessage(a, reason)
 	})
 	if err != nil {
 		return err
@@ -298,7 +344,20 @@ func tickReminders() error {
 	for _, m := range messages {
 		fmt.Println(wakeResume(db, m))
 	}
-	return nil
+	return tickReminderChecks(db)
+}
+
+func reminderMessage(r flowdb.Reminder, reason string) *flowdb.BusMessage {
+	sender := ""
+	if r.SetBy != busUser {
+		sender = r.SetBy
+	}
+	return &flowdb.BusMessage{
+		ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
+		Body:         fmt.Sprintf("🔔 Reminder (from %s): %s%s", r.SetBy, r.Instruction, reason),
+		FromAssignee: busUser, FromTaskSlug: sender, ToAssignee: busUser,
+		ToTaskSlug: r.TaskSlug, RequireOpenTask: true,
+	}
 }
 
 func reminderDuration(d time.Duration) string {
