@@ -716,6 +716,8 @@ tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 `flow add owner` / `flow owner start` commands → read **references/owners.md**.
 ### 4.18 Message bus (mail — unread/read)
 
+To come back later, use `flow remind in 30m --with "<what to do>"` (own task) or add `--task <slug>`. A done task reopens when it rings.
+
 Mail between sessions and the human. A message is **unread** until
 consumed, then **read**. Two purposes — pick the verb by intent:
 

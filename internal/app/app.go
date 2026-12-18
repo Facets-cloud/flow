@@ -120,6 +120,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdHook(rest)
 	case "message", "msg":
 		return cmdMessage(rest)
+	case "remind":
+		return cmdRemind(rest)
 	case "wake":
 		return cmdWake(rest)
 	case "connector":
@@ -208,6 +210,9 @@ Message bus (directed + broadcast, CLI-only — see flow skill §4.18):
                                       --body "<text>". --options = answer choices, --fyi = never
                                       ping; both only for mail to the human. --attach copies a
                                       file in, repeatable: 25 MiB/file, 100 MiB, 20 files.)
+  flow remind (at <time> | in <duration>) (--with <instruction> | --with-file <path>) [--task <slug>]
+  flow remind list [--task <slug>] [--json]
+  flow remind rm <id>
   flow wake log [<task>] [--json]                 (audit explicit wake attempts)
   flow wake <slug> --notice-file <file>           (explicit push to the task's live harness)
   flow wake log --notice-file <file>             (explicit push to a task named "log")
