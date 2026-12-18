@@ -114,6 +114,11 @@ func doTask(args []string, wakeOnly bool) int {
 		return rc
 	}
 
+	if *auto {
+		*here = false
+		*bgFlag = false
+	}
+
 	injectionText, rc := loadInjectionText(fs, *withInstr, *withFile)
 	if rc != 0 {
 		return rc
@@ -127,14 +132,6 @@ func doTask(args []string, wakeOnly bool) int {
 		return 2
 	}
 
-	if *auto && *here {
-		fmt.Fprintln(os.Stderr, "error: --auto cannot be used with --here (--auto launches its own detached session; --here binds the current one)")
-		return 2
-	}
-	if *bgFlag && *auto {
-		fmt.Fprintln(os.Stderr, "error: --bg cannot be combined with --auto (both spawn their own session; pick one)")
-		return 2
-	}
 	if *bgFlag && *here {
 		fmt.Fprintln(os.Stderr, "error: --bg cannot be used with --here (--bg launches a background session; --here binds the current one)")
 		return 2
@@ -196,7 +193,8 @@ func doTask(args []string, wakeOnly bool) int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1
 	}
-	bg := *bgFlag || (!wakeOnly && spawner.IsBackground())
+	// Auto runs use their own detached launcher, regardless of background settings.
+	bg := !*auto && (*bgFlag || (!wakeOnly && spawner.IsBackground()))
 	tmuxBG := bg && usesTmuxHost(h)
 	if usesTmuxHost(h) || getTmuxHost(task) != nil {
 		unlock, err := lockFile(filepath.Join(harnessStateDir(), "launch-locks", task.Slug+".lock"))
@@ -217,7 +215,7 @@ func doTask(args []string, wakeOnly bool) int {
 		}
 		tmuxBG = bg && usesTmuxHost(h)
 		if host := getTmuxHost(task); host != nil && host.alive() {
-			if bg && !*auto {
+			if bg {
 				fmt.Printf("Already in background: %s (session %s)\n", task.Slug, host.Thread)
 				return 0
 			}
@@ -262,13 +260,7 @@ func doTask(args []string, wakeOnly bool) int {
 
 	// Background-agent mode (--bg or $FLOW_TERM=bg): spawn a terminal-free
 	// background session via the harness's BackgroundLauncher instead of
-	// opening a tab. Checked BEFORE the spawn machinery (parallel to the
-	// --auto branch). bg can't combine with --auto (different spawn
-	// shapes) or --here (binds the current session, no spawn).
-	if bg && *auto {
-		fmt.Fprintln(os.Stderr, "error: $FLOW_TERM=bg cannot be combined with --auto (both spawn their own session; pick one)")
-		return 2
-	}
+	// opening a tab.
 	if bg && !tmuxBG {
 		return cmdDoBackground(db, task, h, bgLaunch{
 			fresh: *fresh, repin: repin, explicitHarness: *harnessName != "", skipPerms: *dangerSkip, inject: injectionText,
