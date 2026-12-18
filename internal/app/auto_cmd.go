@@ -20,7 +20,7 @@ import (
 //	  ├─ write brief.md     (replaces the stub)
 //	  └─ flow do --auto     (detached headless run)
 func cmdAuto(args []string) int {
-	if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "-") {
+	if len(args) == 0 || args[0] == "" || (strings.HasPrefix(args[0], "-") && !isHelpFlag(args[0])) {
 		fmt.Fprintln(os.Stderr, "error: auto requires a task name: flow auto \"<name>\" --brief <file|->")
 		return 2
 	}
@@ -33,7 +33,7 @@ func cmdAuto(args []string) int {
 	mkdir := fs.Bool("mkdir", false, "same as flow add task --mkdir")
 	harnessName := fs.String("harness", "", "harness for the child session (one of: "+registeredHarnessNames()+")")
 	model, effort := modelFlags(fs)
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 	if fs.NArg() > 0 {

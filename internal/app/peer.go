@@ -101,6 +101,9 @@ func cmdPeerAdd(args []string) int {
 	var name, via, at string
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; a {
+		case "-h", "--help", "-help", "--h":
+			fmt.Fprintln(os.Stderr, usage)
+			return 0
 		case "--via", "--at":
 			if i+1 >= len(args) {
 				fmt.Fprintf(os.Stderr, "error: %s needs a value\n%s\n", a, usage)
@@ -191,7 +194,7 @@ func cmdPeerList(args []string) int {
 // peerArg opens the bus and loads the named peer (rc != 0 on failure,
 // message already printed). The caller closes db when rc == 0.
 func peerArg(args []string, verb string) (*sql.DB, *flowdb.Peer, int) {
-	if len(args) != 1 {
+	if len(args) != 1 || startsWithHelp(args) {
 		fmt.Fprintf(os.Stderr, "usage: flow peer %s <name>\n", verb)
 		return nil, nil, 2
 	}

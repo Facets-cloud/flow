@@ -35,7 +35,7 @@ func cmdDone(args []string) int {
 	}
 	query := args[0]
 	fs := flagSet("done")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 

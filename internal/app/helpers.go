@@ -7,6 +7,7 @@ import (
 	"flow/internal/flowdb"
 	"fmt"
 	"os"
+	"strings"
 )
 
 // flagSet creates a named flag.FlagSet that prints errors instead of exiting.
@@ -59,4 +60,76 @@ func rejectLeftoverArgs(cmd string, rest []string) int {
 		"error: flow %s: unexpected argument(s) %q — flow forwards nothing to the harness after `--`; use flow's own flags (e.g. --bg for a background agent, --model/--effort, --dangerously-skip-permissions)\n",
 		cmd, rest)
 	return 2
+}
+
+func isHelpFlag(arg string) bool {
+	switch arg {
+	case "-h", "--h", "-help", "--help":
+		return true
+	}
+	return false
+}
+
+// hasHelpFlag is used only to skip command housekeeping. Each command's
+// parser still decides whether a token is help or a flag value.
+func hasHelpFlag(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			break
+		}
+		if isHelpFlag(arg) {
+			return true
+		}
+	}
+	return false
+}
+
+func startsWithHelp(args []string) bool {
+	return len(args) > 0 && isHelpFlag(args[0])
+}
+
+// parseFlagsAfterName lets a required name or ref be followed by flags.
+// A leading help flag goes straight to the flag set to print usage.
+func parseFlagsAfterName(fs *flag.FlagSet, args []string) error {
+	if startsWithHelp(args) {
+		return fs.Parse(args)
+	}
+	return fs.Parse(args[1:])
+}
+
+// parseFlagsWithRefHelp preserves the initial parse for commands that take
+// an optional leading set of flags and a ref. Also recognize help after
+// the ref, without changing the meaning of other trailing arguments.
+func parseFlagsWithRefHelp(fs *flag.FlagSet, args []string) error {
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 1 && isHelpFlag(fs.Arg(1)) &&
+		!consumedFlagTerminator(fs, args[:len(args)-fs.NArg()]) {
+		fs.Usage()
+		return flag.ErrHelp
+	}
+	return nil
+}
+
+// consumedFlagTerminator walks only the prefix parsed by flag.FlagSet, so a
+// literal "--" used as a flag value does not count as a terminator.
+func consumedFlagTerminator(fs *flag.FlagSet, prefix []string) bool {
+	for i := 0; i < len(prefix); i++ {
+		arg := prefix[i]
+		if arg == "--" {
+			return true
+		}
+		name := strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")
+		if strings.Contains(name, "=") {
+			continue
+		}
+		f := fs.Lookup(name)
+		if f != nil {
+			if value, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !value.IsBoolFlag() {
+				i++
+			}
+		}
+	}
+	return false
 }

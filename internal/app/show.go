@@ -108,7 +108,7 @@ func showTaskCmd(args []string) int {
 // current Claude session.
 func showProjectCmd(args []string) int {
 	fs := flagSet("show project")
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlagsWithRefHelp(fs, args); err != nil {
 		return 2
 	}
 	ref := ""
@@ -168,7 +168,7 @@ func showProjectCmd(args []string) int {
 // showPlaybookCmd implements `flow show playbook [<ref>]`.
 func showPlaybookCmd(args []string) int {
 	fs := flagSet("show playbook")
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlagsWithRefHelp(fs, args); err != nil {
 		return 2
 	}
 	ref := ""
