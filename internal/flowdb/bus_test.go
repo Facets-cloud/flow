@@ -2,6 +2,7 @@ package flowdb
 
 import (
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -324,5 +325,34 @@ func TestDeleteBusMessage(t *testing.T) {
 	}
 	if m, _ := GetBusMessageByID(db, "kep00001"); m == nil {
 		t.Errorf("unrelated row deleted")
+	}
+}
+
+func TestSweepBusKeepsNewestWakeAttempts(t *testing.T) {
+	db := openBusTestDB(t)
+	now := time.Now().UTC()
+	for i := 0; i < busKeepRolled+1; i++ {
+		if err := RecordWakeAttempt(db, WakeAttempt{At: now, Reason: fmt.Sprint(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := RecordWakeAttempt(db, WakeAttempt{At: now.Add(-time.Second), Reason: "older timestamp"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := SweepBus(db, now); err != nil {
+		t.Fatal(err)
+	}
+	attempts, err := ListWakeAttempts(db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(attempts) != busKeepRolled {
+		t.Fatalf("retained %d attempts, want %d", len(attempts), busKeepRolled)
+	}
+	for i, attempt := range attempts {
+		if want := fmt.Sprint(i + 1); attempt.Reason != want {
+			t.Fatalf("attempt %d has reason %q, want %q", i, attempt.Reason, want)
+		}
 	}
 }

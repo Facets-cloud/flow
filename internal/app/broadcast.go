@@ -21,14 +21,14 @@ import (
 // No watchers = nothing delivered (the durable record of milestones is
 // still a task update file).
 func cmdBroadcast(args []string) int {
-	if len(args) < 1 || strings.HasPrefix(args[0], "-") {
+	if len(args) < 1 || (strings.HasPrefix(args[0], "-") && !isHelpFlag(args[0])) {
 		fmt.Fprintln(os.Stderr, `usage: flow broadcast "<one-liner>" [--from <task-slug>]`)
 		return 2
 	}
 	body := strings.TrimSpace(args[0])
 	fs := flagSet("broadcast")
 	from := fs.String("from", "", "broadcast as this task slug (default: the bound task)")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 	if body == "" {

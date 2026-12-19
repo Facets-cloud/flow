@@ -112,6 +112,14 @@ an intent, follow the matching recipe instead of re-asking via §1a.
 - **Status is 3 values:** `backlog`, `in-progress`, `done` (no `blocked`).
   Waiting on someone → set `waiting_on` (§4.6). Set aside permanently →
   `archive`.
+- **Session STATE** (`flow status [<slug>]`, also in `flow show task` and
+  `flow list tasks`) is what the task's session is doing now, from hooks:
+  `Working` (turn running) · `Waiting` (turn over, a wait reported: an ask,
+  `waiting_on`, running children, or the user's own turn) · `Idle` (turn
+  over, nothing reported) · `Stuck` (no progress: model or tool silent past
+  its limit, or mail unread while idle) · `Down` (no process, task not done)
+  · `Done` · `Backlog`. A supervisor nudges on held states: going idle
+  without reporting a wait reads as stopping short — say what you wait on.
 
 ## 3. First-run detection & setup
 
@@ -145,7 +153,7 @@ Sessions
                               [--with "<instruction>" | --with-file <path>]
                               [--model <m>] [--effort <e>]  (kept on task; also auto/run; not --here)
   flow do --here        <ref> [--force]   (bind THIS harness session to the task — no new tab)
-  flow do --bg          <ref>   (claude/prx background agent, no tab; same as FLOW_TERM=bg. No
+  flow do --bg          <ref>   (background, no tab; Codex/Antigravity use tmux. Same as FLOW_TERM=bg. No
                                `-- <args>` passthrough: anything after `--` is an error)
   flow do --auto        <ref> [--with "<instruction>" | --with-file <path>]
                               (run headlessly in the background — no tab, no human; the
@@ -153,7 +161,8 @@ Sessions
                                Implies --dangerously-skip-permissions. Cannot combine with --here.)
   flow auto "<name>" --brief <file|-> [--slug <s>] [--priority p] [--work-dir <p>] [--mkdir] [--harness h]
                               (add task + write brief + do --auto in one shot; see §4.4a)
-  flow done             <ref>
+  flow done             [--stop] <ref>
+  flow stop             <task>  (stop a verified session and keep its task open)
 
 Playbook runs
   flow run playbook <slug> [--with "<instr>" | --with-file <path>]
@@ -173,6 +182,7 @@ Owners (autonomous ownership — see §4.17)
   (scheduled ticks run headlessly; `flow owner tick` is the on-demand / guided-first-run path)
 
 Read
+  flow status       [<ref>...] [--json]   one session STATE per task (§2)
   flow show task    [<ref>]     (no arg → reverse-lookup via the active harness session id)
   flow show project [<ref>]     (no arg → project of the bound task)
   flow show playbook    [<ref>]
@@ -508,10 +518,10 @@ without prompting closure is a silent loss of durable knowledge.
    even on "great, I finished that".
 2. If no progress note was just saved, offer one (AskUserQuestion "Yes,
    save a note first" / "No, just mark done" → §4.5 recipe on Yes).
-3. Run `flow done <ref>`. Do NOT close the tab or kill the session — `flow
-   done` leaves both intact so a future reopen can resume (session_id
-   stays on the row). The sweep runs after the status flip; relay any
-   NUDGE block it prints verbatim.
+3. Run `flow done <ref>`. Do NOT close the tab or kill the session.
+   Flow runs the sweep after the status flip and preserves the binding.
+   Relay any NUDGE block verbatim.
+   Use `flow done --stop <ref>` only when explicitly asked to stop after the sweep.
 
 **Recognizing natural close-out moments (passive).** Alongside §4.10/§4.11,
 watch for work wrapping up even when the user never says "done", and
@@ -735,15 +745,13 @@ Bodies ≤500 chars, lead with the ask, name a task slug for context.
 
 **Consuming.** `flow inbox` lists unread; `--all` lists everything
 retained; `flow inbox read <id>` shows/acks one; `flow inbox pop` consumes
-the oldest. Never touch the human's mail (pop skips it). **Mail reaches a
-bound session by itself** (harness wake): idle → flow pushes a notice
-(starts a turn); busy → a notice before your next tool call or at turn
-end (prx, Antigravity: no push, so only those). Arm NO listener (no Monitor, no background `pop --wait`). On a
-flow-bus notice: one-shot `flow inbox pop` in the foreground, repeat until
-empty, act on each. Wake off (`FLOW_NO_WAKE=1`) → only a BOUND session
-(never unbound) arms the Monitor fallback in references/messaging.md. `flow watch <task|project|assignee>` subscribes
-you; tasks you create from a bound session are auto-watched. Hooks NEVER
-consume.
+the oldest. Leave human mail to the human. **Mail reaches a bound session
+automatically** (idle: push; busy: tool or Stop hook). Act on inline mail
+directly. Pop in the foreground only when the notice asks (overflow or
+count-only). Arm NO listener. With `FLOW_NO_WAKE=1`, only a BOUND session
+(never unbound) uses Claude's Monitor fallback. Subscribe with `flow watch <task|project|assignee>`.
+Tasks you create from this session are auto-watched. Tasks tagged
+`bus:no-auto-wake` use explicit wake or inbox reads.
 
 Full workflow, address grammar, etiquette → read **references/messaging.md**.
 

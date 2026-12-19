@@ -303,10 +303,8 @@ As of 11 November 2026, on the current alpha.
   hubs shipped in six alphas over nine days. 97% of all the mail my flow has
   ever carried is from this fortnight. The core (names, sessions, notes) has
   seven months behind it.
-- **macOS and Linux.** Linux merged this week
-  ([#127](https://github.com/Facets-cloud/flow/pull/127)); the first Linux
-  build is pending, and until it is cut the Linux install command 404s.
-  No Windows.
+- **macOS and Linux.** The v0.1.9 release ships Linux builds for amd64 and arm64.
+  Windows is unsupported.
 
 ## Try it in ten minutes
 
@@ -399,6 +397,16 @@ The contract to write your own is in
 [`internal/app/skill/references/connectors.md`](internal/app/skill/references/connectors.md).
 Each connector gets its own secret, so an agent can never answer for you.
 
+### Task mail and wakes
+
+The `bus:no-auto-wake` task tag disables automatic mail wakes only:
+pushes, the Claude rewake waiter and retries, Stop blocks, PreToolUse
+notices, SessionStart and UserPromptSubmit inbox counts, and the
+unread-mail-while-idle Stuck nudge. Mail stays pending for
+`flow inbox pop`. Anyone can still wake the task explicitly with
+`flow wake <slug> --notice-file <file>`, which pushes the file's text
+through the task's live harness Waker.
+
 ### Peer hubs
 
 Two flow homes can message each other through a connector with the peer
@@ -420,3 +428,10 @@ May; the CLI surface still moves. If you try it and bounce, open an issue and
 say at which step. We read them.
 
 MIT.
+
+`flow show task <slug>` displays the task's harness and last observed model,
+reading at most 512 KiB from the bound Claude or Codex session tail. If no
+recent model is found, it shows the configured model or `unknown`. JSON keeps
+the configured `model` and adds `observed_model`. A bound legacy task
+with no stored harness uses the historical Claude default. Add `--harness`
+to `flow list tasks` to include the harness in table, JSON, or TSV output.

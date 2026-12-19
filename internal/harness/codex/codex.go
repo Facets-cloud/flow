@@ -108,7 +108,8 @@ func (c *codex) DefersCloseoutInAutoRun() bool { return true }
 const hookTrustBypass = "--dangerously-bypass-hook-trust"
 
 // trustArgv returns the per-launch config override that marks dir as a
-// trusted project (`-c projects."<dir>".trust_level="trusted"`), or nil.
+// trusted project, or nil. Codex splits override keys on dots even inside
+// quotes, so put the path in a TOML table on the value side.
 // The caller (flow's app layer) only sets LaunchOpts.TrustDir for
 // flow-created work dirs, never user repos. Nothing is persisted to
 // config.toml. A path that can't sit inside a TOML quoted key without
@@ -118,7 +119,7 @@ func trustArgv(dir string) []string {
 	if dir == "" || strings.ContainsAny(dir, "\"\\\n") {
 		return nil
 	}
-	return []string{"-c", `projects."` + dir + `".trust_level="trusted"`}
+	return []string{"-c", `projects={"` + dir + `"={trust_level="trusted"}}`}
 }
 
 // trustShell is trustArgv rendered for the interactive shell command.

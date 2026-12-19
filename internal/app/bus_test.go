@@ -567,8 +567,9 @@ func TestHookStopNudgesPostOnlyWithWatchers(t *testing.T) {
 	}
 }
 
-func TestHooksInformButNeverConsume(t *testing.T) {
+func TestHooksCountOnlyOptOut(t *testing.T) {
 	setupFlowRoot(t)
+	t.Setenv(wakeInlineEnv, "off")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-b")
 	db := openFlowDB(t)
 	mkBusTask(t, db, "task-b", "sid-b")
@@ -648,17 +649,16 @@ func TestHookPreToolUseDeltaGates(t *testing.T) {
 
 	insertTaskMessage(t, db, "ptmsg001", "task-pt", "stop, do not deploy", false)
 
-	// First tool call surfaces the message (with an excerpt) but does not
-	// consume it.
+	// The first tool call delivers and acknowledges the message.
 	ctx := preToolUseOnce(t)
 	if !strings.Contains(ctx, "new message") || !strings.Contains(ctx, "stop, do not deploy") {
 		t.Errorf("first pre-tool-use should surface the message: %s", ctx)
 	}
-	if !strings.Contains(ctx, "ptmsg001") || !strings.Contains(ctx, "flow inbox pop") {
-		t.Errorf("surface should name the id and the consume path: %s", ctx)
+	if !strings.Contains(ctx, "ptmsg001") || strings.Contains(ctx, "flow inbox pop") {
+		t.Errorf("inline delivery should name the id and dispense with pop: %s", ctx)
 	}
-	if rows, _ := flowdb.PendingForTask(db, "task-pt"); len(rows) != 1 || rows[0].Status != "pending" {
-		t.Errorf("pre-tool-use consumed mail — must stay pending: %+v", rows)
+	if rows, _ := flowdb.PendingForTask(db, "task-pt"); len(rows) != 0 {
+		t.Errorf("pre-tool-use left delivered mail pending: %+v", rows)
 	}
 
 	// Every subsequent tool call with nothing new stays silent — the
@@ -696,7 +696,7 @@ func TestHookPreToolUseSurfacesBroadcasts(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// First tool call surfaces the broadcast (with excerpt + id) inform-only.
+	// The first tool call delivers and acknowledges the broadcast.
 	ctx := preToolUseOnce(t)
 	if !strings.Contains(ctx, "new message") || !strings.Contains(ctx, "fyi: imports done") {
 		t.Errorf("broadcast should surface at the pre-tool-use nudge: %s", ctx)
@@ -704,8 +704,8 @@ func TestHookPreToolUseSurfacesBroadcasts(t *testing.T) {
 	if !strings.Contains(ctx, "bc000001") {
 		t.Errorf("surface should name the broadcast id: %s", ctx)
 	}
-	if rows, _ := flowdb.PendingForTask(db, "task-pb"); len(rows) != 1 || rows[0].Status != "pending" {
-		t.Errorf("pre-tool-use consumed the broadcast — must stay pending: %+v", rows)
+	if rows, _ := flowdb.PendingForTask(db, "task-pb"); len(rows) != 0 {
+		t.Errorf("pre-tool-use left the delivered broadcast pending: %+v", rows)
 	}
 	// Delta-gated: it does not re-nudge on quiet subsequent calls.
 	if out := preToolUseOnce(t); out != "" {

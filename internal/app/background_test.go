@@ -517,8 +517,7 @@ func resumePrompt(argv []string) string {
 // TestCmdDoBackgroundResumeKicksOff: a bg resume WITHOUT --with must still
 // hand the session a prompt — with none, `claude --bg --resume` sits idle
 // forever and mail queued while no session was live is never read. The
-// kickoff re-loads task context, names the unread count, and drains the
-// inbox. It names the slug (flow show task bgt): flow records the resumed
+// kickoff re-loads task context and delivers queued mail inline. It names the slug (flow show task bgt): flow records the resumed
 // session's (possibly new) id only after ResumeBackground returns, so a
 // no-arg reverse lookup can race and find no bound task.
 func TestCmdDoBackgroundResumeKicksOff(t *testing.T) {
@@ -527,7 +526,7 @@ func TestCmdDoBackgroundResumeKicksOff(t *testing.T) {
 	if p == "" {
 		t.Fatalf("bg resume passed no prompt; argv: %v", argv)
 	}
-	for _, want := range []string{"flow show task bgt", "flow inbox pop", "2 unread"} {
+	for _, want := range []string{"flow show task bgt", "2 new message", "> queued while no session was live"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("kickoff missing %q:\n%s", want, p)
 		}
@@ -543,7 +542,7 @@ func TestCmdDoBackgroundResumeKicksOff(t *testing.T) {
 func TestCmdDoBackgroundResumeWithAppendsAfterKickoff(t *testing.T) {
 	argv := resumeExitedWithMail(t, []string{"--with", "also rebase on main", "bgt"})
 	p := resumePrompt(argv)
-	k := strings.Index(p, "flow inbox pop")
+	k := strings.Index(p, "> queued while no session was live")
 	m := strings.Index(p, harness.InjectionMarker+"\nalso rebase on main")
 	if k < 0 || m < 0 || m < k {
 		t.Errorf("want kickoff, then marker + --with text; got:\n%s", p)
@@ -603,7 +602,7 @@ func TestCmdDoBackgroundResumeWithoutTranscriptSpawnsFresh(t *testing.T) {
 		t.Fatalf("resume=%d spawn=%d, want a fresh spawn and no resume", c.resume, c.spawn)
 	}
 	p := c.lastSpawn[len(c.lastSpawn)-1]
-	if !strings.Contains(p, "execution session for flow task bgt") || !strings.Contains(p, "1 unread") {
+	if !strings.Contains(p, "execution session for flow task bgt") || !strings.Contains(p, "1 new message") {
 		t.Errorf("fresh spawn prompt lacks bootstrap or unread mail:\n%s", p)
 	}
 	task, _ := flowdb.GetTask(db, "bgt")

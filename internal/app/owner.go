@@ -60,7 +60,7 @@ func cmdOwner(args []string) int {
 // owns the returned *sql.DB and must Close it.
 func loadOwnerArg(args []string, name string) (*flowdb.Owner, *sql.DB, int) {
 	fs := flagSet(name)
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlagsWithRefHelp(fs, args); err != nil {
 		return nil, nil, 2
 	}
 	if fs.NArg() < 1 {
@@ -214,7 +214,7 @@ func ownerRetire(args []string) int {
 	slug := args[0]
 	fs := flagSet("owner retire")
 	del := fs.Bool("delete", false, "permanently delete the owner row + its directory (instead of archiving)")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 
@@ -278,7 +278,7 @@ func ownerNext(args []string) int {
 	fs := flagSet("owner next")
 	in := fs.String("in", "", "set next tick this far from now (e.g. 15m, 2h)")
 	at := fs.String("at", "", "set next tick at an absolute time (RFC3339, or YYYY-MM-DD/today/tomorrow)")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 	if (*in == "") == (*at == "") {
@@ -519,7 +519,7 @@ func addOwner(args []string) int {
 	every := fs.String("every", "", "fallback/max tick interval (heartbeat floor), e.g. 1h, 24h; default 24h — ticks self-pace via `flow owner next`")
 	mkdir := fs.Bool("mkdir", false, "create --work-dir if it does not exist")
 	model, effort := ownerModelFlags(fs)
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 	if rc := checkOwnerModel("", *model, *effort); rc != 0 {

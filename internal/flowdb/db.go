@@ -30,6 +30,7 @@ type Project struct {
 
 // Task mirrors the tasks table. ProjectSlug is nullable for floating tasks.
 type Task struct {
+	SessionHost        sql.NullString // managed host metadata, scoped to SessionID
 	Slug               string
 	Name               string
 	ProjectSlug        sql.NullString
@@ -170,7 +171,7 @@ func ListProjects(db *sql.DB, filter ProjectFilter) ([]*Project, error) {
 
 // ---------- task queries ----------
 
-const TaskCols = "slug, name, project_slug, status, kind, playbook_slug, priority, work_dir, waiting_on, due_date, assignee, status_changed_at, session_id, session_started, session_last_resumed, harness, auto_run_status, auto_run_pid, auto_run_started, auto_run_finished, auto_run_log, parent_slug, model, effort, created_at, updated_at, archived_at"
+const TaskCols = "slug, name, project_slug, status, kind, playbook_slug, priority, work_dir, waiting_on, due_date, assignee, status_changed_at, session_id, session_started, session_last_resumed, harness, auto_run_status, auto_run_pid, auto_run_started, auto_run_finished, auto_run_log, parent_slug, model, effort, created_at, updated_at, archived_at, session_host"
 
 func ScanTask(row interface{ Scan(dest ...any) error }) (*Task, error) {
 	var t Task
@@ -181,7 +182,7 @@ func ScanTask(row interface{ Scan(dest ...any) error }) (*Task, error) {
 		&t.SessionStarted, &t.SessionLastResumed, &t.Harness,
 		&t.AutoRunStatus, &t.AutoRunPID, &t.AutoRunStarted, &t.AutoRunFinished, &t.AutoRunLog,
 		&t.ParentSlug, &t.Model, &t.Effort,
-		&t.CreatedAt, &t.UpdatedAt, &t.ArchivedAt,
+		&t.CreatedAt, &t.UpdatedAt, &t.ArchivedAt, &t.SessionHost,
 	)
 	if err != nil {
 		return nil, err

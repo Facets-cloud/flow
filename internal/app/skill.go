@@ -41,7 +41,7 @@ func skillFiles() fs.FS {
 // (settings.json / hooks.json depending on harness) records as the
 // SessionStart hook handler. Stable — changing this string would
 // orphan existing installations.
-const hookCommand = "flow hook session-start"
+const hookCommand = harness.SessionStartHookCommand
 
 // userPromptSubmitHookCommand is the exact string settings.json records
 // as the UserPromptSubmit hook handler. In bound sessions the command
@@ -52,7 +52,7 @@ const userPromptSubmitHookCommand = "flow hook user-prompt-submit"
 // stopHookCommand is the exact string settings.json records for the
 // bus post-nudge at turn end. Stable — changing it would orphan
 // existing installations.
-const stopHookCommand = "flow hook stop"
+const stopHookCommand = harness.StopHookCommand
 
 // preToolUseHookCommand is the exact string settings.json records for
 // the delta-gated pre-tool-call inbox nudge. In bound sessions it
@@ -61,10 +61,14 @@ const stopHookCommand = "flow hook stop"
 // existing installations.
 const preToolUseHookCommand = "flow hook pre-tool-use"
 
-// postToolUseHookCommand is RETIRED (per-tool-call delivery replaced by
-// the `flow inbox pop --wait` listener discipline). The string is kept
-// only so installs that registered it can be cleaned up on upgrade.
+// postToolUseHookCommand records tool-end in the harness event log
+// (harnessevents.go). Per-tool-call bus delivery stays retired. Stable.
 const postToolUseHookCommand = "flow hook post-tool-use"
+
+// stopFailureHookCommand records a turn an API error ended (Claude's
+// StopFailure). Claude-only, plugin-only: no harness or settings.json
+// ever carried it, so it has no legacy copy to strip. Stable.
+const stopFailureHookCommand = "flow hook stop-failure"
 
 // readSkillVersion returns the version string recorded in h's
 // skill-version sidecar, or "" if missing/unreadable. Each harness has
@@ -135,6 +139,8 @@ func flowHooks() []flowHook {
 			harness.Harness.InstallStopHook, harness.Harness.UninstallStopHook},
 		{"PreToolUse", preToolUseHookCommand, "delta-gated inbox nudge before each tool call",
 			harness.Harness.InstallPreToolUseHook, harness.Harness.UninstallPreToolUseHook},
+		{"PostToolUse", postToolUseHookCommand, "records tool-end for the harness state",
+			harness.Harness.InstallPostToolUseHook, harness.Harness.UninstallPostToolUseHook},
 	}
 }
 
@@ -148,7 +154,7 @@ func flowHooks() []flowHook {
 func pluginCommand(cmd string) string { return hookSrcEnv + "=" + hookSrcPlugin + " " + cmd }
 
 // pluginHooks is the hook set the Claude plugin's hooks.json carries:
-// every flowHooks entry plus the asyncRewake waiter on SessionStart and
+// every flowHooks entry, the StopFailure recorder, plus the asyncRewake waiter on SessionStart and
 // Stop, each through pluginCommand. Generated from flowHooks so the plugin
 // and the legacy settings install can't drift apart.
 func pluginHooks() []harness.PluginHook {
@@ -156,6 +162,7 @@ func pluginHooks() []harness.PluginHook {
 	for _, fh := range flowHooks() {
 		out = append(out, harness.PluginHook{Event: fh.event, Command: pluginCommand(fh.command)})
 	}
+	out = append(out, harness.PluginHook{Event: "StopFailure", Command: pluginCommand(stopFailureHookCommand)})
 	for _, ev := range []string{"SessionStart", "Stop"} {
 		out = append(out, harness.PluginHook{Event: ev, Command: pluginCommand(rewakeHookCommand),
 			Rewake: true, RewakeMessage: rewakeMessage})
@@ -188,7 +195,7 @@ func installHooksOpts(h harness.Harness, quiet, stripLegacy bool) {
 			return
 		case quiet:
 		case changed:
-			fmt.Printf("%s: installed flow plugin hooks (SessionStart, UserPromptSubmit, Stop, PreToolUse, wake) — no settings.json changes\n", name)
+			fmt.Printf("%s: installed flow plugin hooks (SessionStart, UserPromptSubmit, Stop, StopFailure, PreToolUse, PostToolUse, wake) — no settings.json changes\n", name)
 		default:
 			fmt.Printf("%s: flow plugin hooks already installed — leaving as is\n", name)
 		}
@@ -207,9 +214,6 @@ func installHooksOpts(h harness.Harness, quiet, stripLegacy bool) {
 			fmt.Printf("%s: kept flow's legacy hooks in ~/.claude/settings.json for now: they are removed automatically the first time the flow plugin loads in a Claude session while no other Claude session is live (force with --strip-legacy)\n", name)
 		}
 		return
-	}
-	if removed, err := h.UninstallPostToolUseHook(postToolUseHookCommand); err == nil && removed && !quiet {
-		fmt.Printf("%s: removed retired PostToolUse hook (bus delivery now rides `flow inbox pop --wait`)\n", name)
 	}
 	for _, fh := range flowHooks() {
 		added, err := fh.install(h, fh.command)
@@ -245,9 +249,7 @@ func installHooksOpts(h harness.Harness, quiet, stripLegacy bool) {
 func migrateLegacyHooks(h harness.Harness, quiet bool) int {
 	name := h.Name()
 	n := 0
-	hooks := append(flowHooks(), flowHook{"PostToolUse", postToolUseHookCommand, "", nil,
-		harness.Harness.UninstallPostToolUseHook})
-	for _, fh := range hooks {
+	for _, fh := range flowHooks() {
 		if removed, err := fh.remove(h, fh.command); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: %s: could not remove %s hook: %v\n", name, fh.event, err)
 		} else if removed {

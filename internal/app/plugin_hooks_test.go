@@ -81,18 +81,22 @@ func TestPluginHooksMatchFlowHooks(t *testing.T) {
 	hooks := readPluginHooks(t, home)
 	wantMatcher := map[string]string{
 		"SessionStart":     "startup|resume|compact|fork",
-		"PreToolUse":       "Bash|Edit|Write|Read|Glob|Grep|Agent|WebFetch|WebSearch",
+		"PreToolUse":       "*",
+		"PostToolUse":      "*",
 		"UserPromptSubmit": "",
 		"Stop":             "",
+		"StopFailure":      "",
 	}
 	type want struct{ event, cmd string }
 	var wants []want
 	for _, fh := range flowHooks() {
 		wants = append(wants, want{fh.event, "FLOW_HOOK_SRC=plugin " + fh.command})
 	}
-	if len(wants) != 4 {
+	if len(wants) != 5 {
 		t.Fatalf("flowHooks has %d entries; update this test's matcher table", len(wants))
 	}
+	// Claude-only: the StopFailure recorder (a turn an API error ended).
+	wants = append(wants, want{"StopFailure", "FLOW_HOOK_SRC=plugin " + stopFailureHookCommand})
 	for _, w := range wants {
 		entries, _ := hooks[w.event].([]any)
 		if got := countMatchingHookEntries(entries, w.cmd); got != 1 {
@@ -129,7 +133,7 @@ func TestPluginHooksMatchFlowHooks(t *testing.T) {
 			t.Errorf("unexpected hook event %q in hooks.json", ev)
 		}
 	}
-	for _, ev := range []string{"UserPromptSubmit", "PreToolUse"} {
+	for _, ev := range []string{"UserPromptSubmit", "PreToolUse", "StopFailure"} {
 		if n := len(hooks[ev].([]any)); n != 1 {
 			t.Errorf("%s: %d entries, want 1", ev, n)
 		}
@@ -531,7 +535,7 @@ func TestHookHandlersHonorGuard(t *testing.T) {
 	if !sessionOnPlugin("sess-h") {
 		t.Error("a losing plugin copy still proves the session is on plugin")
 	}
-	for _, sub := range []string{"user-prompt-submit", "pre-tool-use", "stop"} {
+	for _, sub := range []string{"user-prompt-submit", "pre-tool-use", "stop", "stop-failure"} {
 		if rc := runHookWithStdin(t, p1, sub, "--src", "plugin"); rc != 0 {
 			t.Errorf("%s --src plugin rc=%d", sub, rc)
 		}

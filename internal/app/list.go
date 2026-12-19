@@ -199,6 +199,7 @@ func listTagsCmd(args []string) int {
 
 func listTasksCmd(args []string) int {
 	fs := flagSet("list tasks")
+	showHarness := fs.Bool("harness", false, "show the task harness")
 	status := fs.String("status", "", "backlog|in-progress|done")
 	project := fs.String("project", "", "project slug")
 	priority := fs.String("priority", "", "high|medium|low")
@@ -263,12 +264,16 @@ func listTasksCmd(args []string) int {
 		return 1
 	}
 
-	headers := []string{"STATUS", "PRIORITY", "SLUG", "PROJECT", "AGE", "DUE", "AUTO", "NOTES"}
+	headers := []string{"STATUS", "STATE", "PRIORITY", "SLUG", "PROJECT", "AGE", "DUE", "AUTO", "NOTES"}
 	tsvHeaders := []string{
 		"slug", "status", "priority", "project",
 		"age_days", "due_in_days", "due_label",
 		"stale", "stale_days", "waiting_on", "assignee", "live",
-		"auto_run", "auto_run_pid", "archived", "tags",
+		"auto_run", "auto_run_pid", "archived", "tags", "state", "state_detail",
+	}
+	if *showHarness {
+		headers = append(headers, "HARNESS")
+		tsvHeaders = append(tsvHeaders, "harness")
 	}
 	if len(tasks) == 0 {
 		return emptyResult(fmtKind, "tasks", tsvHeaders)
@@ -361,6 +366,10 @@ func listTasksCmd(args []string) int {
 				r.AutoRunPID = int(t.AutoRunPID.Int64)
 			}
 		}
+		if t.SessionID.Valid && t.SessionID.String != "" && t.Status != "backlog" && !t.ArchivedAt.Valid {
+			st := evalTaskHarnessState(db, t, now)
+			r.State, r.StateDetail = st.State, st.Detail
+		}
 		if tags, ok := tagsByTask[t.Slug]; ok {
 			r.Tags = tags
 			for _, tg := range tags {
@@ -368,6 +377,9 @@ func listTasksCmd(args []string) int {
 					r.Driver = true
 				}
 			}
+		}
+		if *showHarness {
+			r.Harness = taskHarnessLabel(t)
 		}
 		rows = append(rows, r)
 	}
@@ -395,6 +407,11 @@ func listTasksCmd(args []string) int {
 				intOrEmpty(r.AutoRunPID),
 				boolStr(r.Archived),
 				strings.Join(r.Tags, ","),
+				r.State,
+				r.StateDetail,
+			}
+			if *showHarness {
+				tsvRows[i] = append(tsvRows[i], r.Harness)
 			}
 		}
 		_ = listfmt.RenderTSV(os.Stdout, tsvHeaders, tsvRows)
@@ -407,6 +424,7 @@ func listTasksCmd(args []string) int {
 	for i, r := range rows {
 		tableRows[i] = []string{
 			painter.Wrap("["+statusAbbrev(r.Status)+"]", statusColor(r.Status)),
+			painter.Wrap(r.State, harnessStateColor(r.State)),
 			painter.Wrap(priorityShort(r.Priority), priorityColor(r.Priority)),
 			r.Slug,
 			projectCell(r.Project),
@@ -414,6 +432,9 @@ func listTasksCmd(args []string) int {
 			painter.Wrap(r.DueLabel, dueColor(r)),
 			autoCell(painter, r),
 			notesCell(painter, r, opts.waitMax()),
+		}
+		if *showHarness {
+			tableRows[i] = append(tableRows[i], r.Harness)
 		}
 	}
 	tab := &listfmt.Table{
@@ -487,6 +508,27 @@ type taskListRow struct {
 	Tags       []string `json:"tags,omitempty"`
 	Driver     bool     `json:"driver,omitempty"`
 	Parent     string   `json:"parent,omitempty"`
+	Harness    string   `json:"harness,omitempty"`
+	// State is the harness STATE (harnessstatus.go); empty for backlog
+	// tasks and tasks without a session.
+	State       string `json:"state,omitempty"`
+	StateDetail string `json:"state_detail,omitempty"`
+}
+
+// harnessStateColor colors the STATE column: red needs eyes, yellow
+// waits, cyan works.
+func harnessStateColor(state string) string {
+	switch state {
+	case StateStuck, StateDown:
+		return listfmt.Red
+	case StateWaiting:
+		return listfmt.Yellow
+	case StateWorking:
+		return listfmt.Cyan
+	case StateDone:
+		return listfmt.Green
+	}
+	return ""
 }
 
 // autoCell builds the AUTO column in table output: the run status, with
@@ -829,7 +871,7 @@ func listRunsCmd(args []string) int {
 	status := fs.String("status", "", "backlog|in-progress|done")
 	includeArchived := fs.Bool("include-archived", false, "include archived")
 	opts := addListFlags(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlagsWithRefHelp(fs, args); err != nil {
 		return 2
 	}
 	fmtKind, err := listfmt.ParseFormat(*opts.format)

@@ -70,7 +70,7 @@ func cmdUpdateTask(args []string) int {
 	clearTags := fs.Bool("clear-tags", false, "remove all tags from the task")
 	project := fs.String("project", "", "move the task into this project (work_dir is unchanged)")
 	clearProject := fs.Bool("clear-project", false, "detach the task from its project (make it floating)")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 	if *mkdir && *workDir == "" {
@@ -454,7 +454,7 @@ func cmdUpdateProject(args []string) int {
 	mkdir := fs.Bool("mkdir", false, "create --work-dir if it does not exist")
 	terminalGroup := fs.String("terminal-group", "", "where flow do opens this project's task tabs (Rex session label)")
 	clearTerminalGroup := fs.Bool("clear-terminal-group", false, "open task tabs wherever flow do runs from")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 	group := strings.TrimSpace(*terminalGroup)

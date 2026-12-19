@@ -53,6 +53,7 @@ func TestHookSessionStartInteractiveCodexArmsNoListener(t *testing.T) {
 // Mail pending at SessionStart: the count notice must not tell a Codex
 // session that a Monitor loop will deliver it.
 func TestPendingNoticeInteractiveCodexSaysForeground(t *testing.T) {
+	t.Setenv(wakeInlineEnv, "off")
 	setupFlowRoot(t)
 	db := openFlowDB(t)
 	mkBusTask(t, db, "cx", "sid-cx")
@@ -76,6 +77,7 @@ func TestPendingNoticeInteractiveCodexSaysForeground(t *testing.T) {
 }
 
 func TestPreToolUseInteractiveCodexSaysPopInForeground(t *testing.T) {
+	t.Setenv(wakeInlineEnv, "off")
 	setupFlowRoot(t)
 	db := openFlowDB(t)
 	mkBusTask(t, db, "cx", "sid-cx")

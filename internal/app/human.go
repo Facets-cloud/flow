@@ -2,6 +2,7 @@ package app
 
 import (
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -29,7 +30,7 @@ func cmdHuman(args []string) int {
 	}
 	switch args[0] {
 	case "reply":
-		if len(args) != 3 || strings.TrimSpace(args[2]) == "" {
+		if len(args) != 3 || startsWithHelp(args[1:]) || strings.TrimSpace(args[2]) == "" {
 			fmt.Fprintln(os.Stderr, `usage: flow human reply <id> "<text>"`)
 			return 2
 		}
@@ -39,7 +40,7 @@ func cmdHuman(args []string) int {
 		}
 		return humanReply(args[1], strings.TrimSpace(args[2]))
 	case "seen":
-		if len(args) != 2 {
+		if len(args) != 2 || startsWithHelp(args[1:]) {
 			fmt.Fprintln(os.Stderr, "usage: flow human seen <id>")
 			return 2
 		}
@@ -175,12 +176,16 @@ func humanReply(id, text string) int {
 	} else {
 		reply = &flowdb.BusMessage{
 			ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
-			FromAssignee: busUser, ToAssignee: m.FromAssignee, ToTaskSlug: m.FromTaskSlug,
+			FromAssignee: busUser, ToAssignee: m.FromAssignee, ToTaskSlug: m.FromTaskSlug, RequireOpenTask: true,
 			Body: text, ReplyTo: m.ID,
 		}
 	}
 	c := flowdb.Consumer{By: "connector", Identity: "connector:" + name}
 	newly, err := flowdb.AnswerHumanMessage(db, m.ID, c, reply)
+	if errors.Is(err, flowdb.ErrBusRecipientClosed) {
+		reply, undeliverable = nil, err.Error()
+		newly, err = flowdb.AnswerHumanMessage(db, m.ID, c, nil)
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1

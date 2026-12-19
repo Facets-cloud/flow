@@ -121,7 +121,7 @@ func TestCmdDoBackgroundIdleAliveDeliversMailNotice(t *testing.T) {
 	if rc := cmdDo([]string{"bgt"}); rc != 0 {
 		t.Fatalf("rc=%d", rc)
 	}
-	if c.resume != 0 || len(f.pushes) != 1 || !strings.Contains(f.pushes[0].Notice, "flow inbox pop") {
+	if c.resume != 0 || len(f.pushes) != 1 || !strings.Contains(f.pushes[0].Notice, "> queued") {
 		t.Fatalf("resume=%d pushes=%+v, want one inbox notice", c.resume, f.pushes)
 	}
 }

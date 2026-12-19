@@ -108,7 +108,7 @@ func showTaskCmd(args []string) int {
 // current Claude session.
 func showProjectCmd(args []string) int {
 	fs := flagSet("show project")
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlagsWithRefHelp(fs, args); err != nil {
 		return 2
 	}
 	ref := ""
@@ -168,7 +168,7 @@ func showProjectCmd(args []string) int {
 // showPlaybookCmd implements `flow show playbook [<ref>]`.
 func showPlaybookCmd(args []string) int {
 	fs := flagSet("show playbook")
-	if err := fs.Parse(args); err != nil {
+	if err := parseFlagsWithRefHelp(fs, args); err != nil {
 		return 2
 	}
 	ref := ""
@@ -242,6 +242,17 @@ func printTaskMetadata(db *sql.DB, t *flowdb.Task, root string) {
 		fmt.Printf("spun_off:      %s\n", strings.Join(kids, ", "))
 	}
 	fmt.Printf("status:        %s\n", t.Status)
+	if t.SessionID.Valid && t.SessionID.String != "" && t.Status != "backlog" {
+		st := evalTaskHarnessState(db, t, time.Now())
+		line := st.State
+		if st.Since != "" {
+			line += " (" + ago(time.Now(), parseTS(st.Since)) + ")"
+		}
+		if st.Detail != "" {
+			line += " — " + st.Detail
+		}
+		fmt.Printf("state:         %s\n", line)
+	}
 
 	// Staleness marker for in-progress tasks.
 	if t.Status == "in-progress" && !t.ArchivedAt.Valid {
@@ -302,6 +313,8 @@ func printTaskMetadata(db *sql.DB, t *flowdb.Task, root string) {
 		fmt.Printf("tags:          %s\n", strings.Join(parts, " "))
 	}
 
+	fmt.Printf("harness:               %s\n", taskHarnessLabel(t))
+
 	sid := "(not bootstrapped)"
 	if t.SessionID.Valid && t.SessionID.String != "" {
 		sid = t.SessionID.String
@@ -324,9 +337,13 @@ func printTaskMetadata(db *sql.DB, t *flowdb.Task, root string) {
 		slast = t.SessionLastResumed.String
 	}
 	fmt.Printf("session_last_resumed:  %s\n", slast)
-	if t.Model.Valid && t.Model.String != "" {
-		fmt.Printf("model:                 %s\n", t.Model.String)
+	model := "unknown"
+	if observed := lastObservedModel(t); observed != "" {
+		model = observed + " (last observed)"
+	} else if t.Model.Valid && t.Model.String != "" {
+		model = t.Model.String + " (configured)"
 	}
+	fmt.Printf("model:                 %s\n", model)
 	if t.Effort.Valid && t.Effort.String != "" {
 		fmt.Printf("effort:                %s\n", t.Effort.String)
 	}

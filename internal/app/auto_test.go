@@ -88,20 +88,6 @@ func TestCmdDoAutoLaunchesDetached(t *testing.T) {
 	}
 }
 
-// TestCmdDoAutoRejectsHere: --auto cannot combine with --here (--here binds
-// the current session; --auto spawns its own). --with IS allowed (see
-// TestCmdDoAutoWithInjection).
-func TestCmdDoAutoRejectsHere(t *testing.T) {
-	setupFlowRoot(t)
-	seedTask(t, "auto-task")
-	stubITerm(t)
-	stubAutoLauncher(t, 1)
-
-	if rc := cmdDo([]string{"auto-task", "--auto", "--here"}); rc != 2 {
-		t.Errorf("--auto --here rc=%d, want 2", rc)
-	}
-}
-
 // TestCmdDoAutoWithInjection: --auto --with threads the instruction to the
 // detached supervisor so it can append it to the autonomous prompt.
 func TestCmdDoAutoWithInjection(t *testing.T) {

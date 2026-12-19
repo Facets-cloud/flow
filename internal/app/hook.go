@@ -35,7 +35,7 @@ func cmdHook(args []string) int {
 	flowdb.Warnings = io.Discard
 	flowdb.DeferNotices = true
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "error: hook requires a subcommand (session-start|user-prompt-submit|pre-tool-use|stop)")
+		fmt.Fprintln(os.Stderr, "error: hook requires a subcommand (session-start|user-prompt-submit|pre-tool-use|post-tool-use|stop|stop-failure)")
 		return 2
 	}
 	sub, rest := args[0], args[1:]
@@ -58,12 +58,13 @@ func dispatchHook(sub string, rest []string) int {
 	case "pre-tool-use":
 		return cmdHookPreToolUse(rest)
 	case "post-tool-use":
-		// Retired: per-tool-call delivery was removed in favor of the
-		// `flow inbox pop --wait` listener discipline. Kept as a silent
-		// no-op so stale settings.json / hooks.json entries never error.
-		return 0
+		// Records tool-end for the harness event log only (per-tool-call
+		// bus delivery stays retired in favor of the listener discipline).
+		return cmdHookPostToolUse(rest)
 	case "stop":
 		return cmdHookStop(rest)
+	case "stop-failure":
+		return cmdHookStopFailure(rest)
 	default:
 		fmt.Fprintf(os.Stderr, "error: unknown hook subcommand %q\n", sub)
 		return 2
@@ -85,13 +86,20 @@ var (
 // hookPayload is the subset of the JSON that Claude Code and Codex write to
 // a hook's stdin that flow reads.
 type hookPayload struct {
-	SessionID      string `json:"session_id"`
-	Source         string `json:"source"`
-	StopHookActive bool   `json:"stop_hook_active"`
-	Prompt         string `json:"prompt"`
-	HookEventName  string `json:"hook_event_name"`
-	PromptID       string `json:"prompt_id"`
-	ToolUseID      string `json:"tool_use_id"`
+	SessionID      string          `json:"session_id"`
+	AgentID        string          `json:"agent_id"`
+	Source         string          `json:"source"`
+	StopHookActive bool            `json:"stop_hook_active"`
+	Prompt         string          `json:"prompt"`
+	HookEventName  string          `json:"hook_event_name"`
+	PromptID       string          `json:"prompt_id"`
+	ToolUseID      string          `json:"tool_use_id"`
+	ToolName       string          `json:"tool_name"`
+	ToolInput      json.RawMessage `json:"tool_input"`
+	// Error and LastAssistantMessage come with Claude's StopFailure (a
+	// turn ended by an API error instead of Stop).
+	Error                string `json:"error"`
+	LastAssistantMessage string `json:"last_assistant_message"`
 }
 
 // hookRawPayload is the hook's raw stdin bytes (nil outside a hook). The
@@ -158,6 +166,9 @@ func cmdHookSessionStart(args []string) int {
 	maybeAutoStripLegacy(hookSrc, currentSessionID())
 	if loses {
 		return 0
+	}
+	if payload.Source != "compact" { // compaction can run mid-turn: not a new session
+		recordHarnessEvent(evSessionStart, payload)
 	}
 	if hookIsAntigravity() {
 		agyRecordProcess(currentSessionID())
@@ -457,6 +468,7 @@ func cmdHookUserPromptSubmit(args []string) int {
 		}
 	}
 	t := lookupBoundTask()
+	recordHarnessEventOrigin(evTurnStart, p, turnOrigin(p.Prompt, isAutoRunSession(t)))
 	if t != nil && !isAutoRunSession(t) {
 		markSessionState(t.Slug, flowdb.SessionBusy)
 	}
@@ -479,6 +491,9 @@ func cmdHookUserPromptSubmit(args []string) int {
 			"offer to close it out. Else proceed silently.",
 		t.Name, t.Slug, role,
 	)
+	if isDriverSession(t) {
+		pageCtx += "\n" + fmt.Sprintf(driverPromptReminder, t.Slug)
+	}
 	return emitHookContext("UserPromptSubmit", restart+anchor+pageCtx)
 }
 
@@ -489,13 +504,8 @@ func cmdHookUserPromptSubmit(args []string) int {
 // change or cancel — the mid-turn "stop, don't do X" case the session-
 // start / prompt-submit / stop nudges surface too late.
 //
-// All the gating lives in busPreToolUseContext: unbound sessions and
-// tool calls with nothing new in the inbox produce "" (a silent no-op),
-// and the bus_surfaced delta-gate (the hook-side record) guarantees the
-// hooks announce a given item at most once, so this never spams the same
-// pending set across a turn's many tool calls. Wake pushes keep their own
-// record (bus_wake_nudged), so a swallowed push can still be announced
-// here once. Inform-only — it never consumes.
+// A subagent may share the parent session ID, but its hook output does
+// not reach the parent. Record tool activity without delivering its mail.
 func cmdHookPreToolUse(args []string) int {
 	fs := flagSet("hook pre-tool-use")
 	src := hookSrcFlag(fs)
@@ -506,11 +516,25 @@ func cmdHookPreToolUse(args []string) int {
 	if hookLoses("pre-tool-use", *src, p) {
 		return 0
 	}
-	ctx := busPreToolUseContext() + upgradeNoticeContext(nil)
-	if ctx == "" {
+	switch {
+	case !hookIsAntigravity():
+		recordHarnessEvent(evToolStart, p)
+	case agyPayload.InvocationNum == nil || *agyPayload.InvocationNum > 0:
+		// agy runs this on PreInvocation: a later model call means the
+		// previous step ended (invocation 0 is the turn start, recorded by
+		// the prompt handler).
+		recordHarnessEvent(evStep, p)
+	}
+	if p.AgentID != "" {
 		return 0
 	}
-	return emitHookContext("PreToolUse", strings.TrimSpace(ctx))
+	return emitBusPreToolUseContext(func(mail string) int {
+		ctx := strings.TrimSpace(mail + upgradeNoticeContext(nil))
+		if ctx == "" {
+			return 0
+		}
+		return emitHookContext("PreToolUse", ctx)
+	})
 }
 
 // markSessionState records a hook-observed turn-state change (silent on
@@ -522,4 +546,40 @@ func markSessionState(slug, state string) {
 	}
 	defer db.Close()
 	_ = flowdb.SetSessionState(db, slug, state, time.Now())
+}
+
+// cmdHookPostToolUse implements `flow hook post-tool-use`: it records the
+// tool-end harness event and says nothing to the harness.
+// cmdHookStopFailure records the end of a turn an API error killed
+// (Claude's StopFailure fires instead of Stop: rate or usage limit,
+// overload, auth, server error). Without it the turn never ends in the
+// event log and the session reads Working, then Stuck on a "model step",
+// for as long as the error lasts — each retry restarting the clock.
+// Claude ignores this hook's output and exit code.
+func cmdHookStopFailure(args []string) int {
+	fs := flagSet("hook stop-failure")
+	src := hookSrcFlag(fs)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	p, ok := readHookPayload()
+	if !ok || hookLoses("stop-failure", *src, p) {
+		return 0
+	}
+	recordHarnessEventOrigin(evTurnEnd, p, turnFailed)
+	return 0
+}
+
+func cmdHookPostToolUse(args []string) int {
+	fs := flagSet("hook post-tool-use")
+	src := hookSrcFlag(fs)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	p, ok := readHookPayload()
+	if !ok || hookLoses("post-tool-use", *src, p) {
+		return 0
+	}
+	recordHarnessEvent(evToolEnd, p)
+	return 0
 }

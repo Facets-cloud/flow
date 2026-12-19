@@ -110,7 +110,7 @@ func ownerTickManual(args []string) int {
 	slug := args[0]
 	fs := flagSet("owner tick")
 	auto := fs.Bool("auto", false, "run the tick headlessly in the background (no tab, no human)")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := parseFlagsAfterName(fs, args); err != nil {
 		return 2
 	}
 

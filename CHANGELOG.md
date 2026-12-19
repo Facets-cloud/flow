@@ -7,6 +7,171 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.11] — 2026-12-18
+
+### Added
+
+- **`flow stop <task>` stops a verified session.** The task keeps its
+  status and session ID so the same conversation can resume. Use
+  `flow done --stop <task>` to close the task and stop its session after
+  the sweep. Plain `flow done` leaves the session running. (#246)
+
+### Changed
+
+- **Antigravity trusts flow-created task workspaces.** Flow registers the
+  exact workspace path before launch so Antigravity can start without
+  asking you to trust that folder. (#243)
+- **`flow --help` lists more supported flags.** The top-level help covers
+  task assignment, session kickoff instructions, PNG stats output, and
+  list filters and formatting. Re-lands #215 by Yahya Kayaal
+  (@kayaal34). (#250)
+
+### Fixed
+
+- **`flow do --auto` takes precedence over background and in-session
+  options.** Auto runs start even with `--bg`, `--here`, or
+  `FLOW_TERM=bg`, including under launchd and Praxis. Re-lands #233
+  by Vishnu (@vishnukv-facets). (#249)
+- **`--help` and `-h` print usage on positional-first commands.** Help
+  requests no longer create a task named help or trigger database and
+  upgrade housekeeping. (#248)
+- **Wake diagnostics and background trust checks are clearer.** The wake
+  log keeps recent attempts and records Antigravity decline reasons.
+  Codex recognizes either spelling of a symlinked workspace path, and
+  mail bounce summaries are FYI unless a bounced message was urgent. (#247)
+
+## [0.1.10] — 2026-12-17
+
+### Added
+
+- **`flow message --wake` resumes Down auto tasks on any harness.** A Down
+  auto task is resumed as an auto run on its pinned harness (Codex
+  included) with the news injected; interactive tasks still resume via
+  `flow do --bg`. Every attempt is recorded; read it with
+  `flow wake log [<task>] [--json]`. (#241)
+- **`flow do --bg` for Codex and Antigravity.** These harnesses are hosted
+  on a flow-owned tmux server (`tmux -L flow`, override with
+  `FLOW_TMUX_SOCKET`). `flow do <task>` attaches to a live pane, a second
+  `--bg` reports "Already in background", and `flow status` reads the pane.
+  Workspace trust (and, for Codex, flow's hook approval) is checked before a
+  pane is started. Requires tmux. (#242)
+- **Mail wakes idle Antigravity sessions in flow's tmux.** Mail is pasted
+  into a detached, idle, empty Antigravity prompt and acknowledged only
+  when the prompt hook sees it; anything else falls back to hook delivery.
+  (#245)
+
+### Changed
+
+- **Closing a task bounces its unread mail.** `flow done`, archive and
+  delete return unread directed mail to each sender ("undeliverable") and
+  send the user one summary, in the same transaction as the close. Messages
+  addressed to a done or archived task are now refused instead of queued.
+  (#241)
+
+## [0.1.9] — 2026-12-16
+
+### Fixed
+
+- **Claude sessions in work_dirs with spaces or other punctuation.** The
+  `~/.claude/projects/<dir>` name now follows Claude Code's rule — every
+  character outside ASCII letters and digits becomes `-` — instead of only
+  `/`, `.` and `_`. Session validation, transcripts, last-model detection
+  and stats now find sessions whose work_dir contains a space, `+`, `@`,
+  parentheses and the like. Paths without such characters are unaffected.
+
+## [0.1.8] — 2026-12-11
+
+### Added
+
+- **Task mail arrives inline in wake notices.** A wake or hook notice now
+  quotes up to five unread messages, with an inbox instruction for any
+  overflow, so the session can act without a separate `flow inbox pop`.
+  Pushed mail is acknowledged when the receiving prompt hook sees its
+  message IDs; the waiter and hook fallbacks stay for missed pushes.
+  `FLOW_WAKE_INLINE=off` restores count-only notices.
+- **`bus:no-auto-wake` tag and `flow wake <slug> --notice-file <file>`.** The
+  tag keeps a task's mail pending with no automatic pushes, rewakes, hook
+  notices or unread-mail Stuck nudges. `flow wake` still pushes an explicit
+  notice through the task's live harness Waker.
+
+### Fixed
+
+- **Background resume reads current mail.** The kickoff for a background
+  resume is built from mail still pending at launch, and a Claude fallback
+  waiter exits when the flow executable is replaced on disk.
+- **Subagent hooks no longer take the parent's mail.** Hook payloads from a
+  subagent (carrying `agent_id`) skip mail delivery.
+- **Codex launch trust for dotted workspace paths.** The per-launch
+  `projects` trust override now encodes the workspace path in the TOML
+  value, because Codex split dotted override keys even when quoted (e.g.
+  `~/.flow/tasks/<slug>/workspace`). Paths containing a quote or backslash
+  still skip the override.
+
+## [0.1.6] — 2026-12-05
+
+### Fixed
+
+- **`flow status` during an API outage or usage limit.** A turn that an API
+  error ends (rate or usage limit, overload, auth, server error) fires
+  Claude's `StopFailure` hook, not `Stop`. Flow did not listen for it, so
+  the turn never ended in the event log. The session read Working for 5
+  minutes after every retry, then Stuck on a "model step". A new
+  `StopFailure` plugin hook (`flow hook stop-failure`) records the failure.
+  The session now reads **Stuck · turn failed: rate_limit (…)** until the
+  next turn starts, and `--json` adds `turn_error` / `turn_error_msg`.
+- **Dead sessions no longer read alive.** A recorded harness pid only counts
+  while it still runs the process the hooks saw. If the process holding it
+  started after the pid was recorded, the pid was reused and the session
+  reads Down ("pid reused by …"). The argv fallback (no pid recorded) now
+  only accepts harness executables (claude / codex / agy / prx), so a
+  `python3 watch.py <session-id>` left running never counts as the
+  session. Claude registry entries are checked against their `procStart`.
+
+## [0.1.5] — 2026-12-04
+
+### Added
+
+- **Driver prompt reminder.** Each user prompt in a driver task gets a short
+  reminder to stay available and delegate work to auto children. A task is
+  recognized by its `Role: driver` brief line or recorded child tasks.
+
+## [0.1.4] — 2026-12-04
+
+### Added
+
+- **Session STATE: `flow status [<slug>...] [--json]`** (alias `flow
+  harness-status`). Each task's session reads as Working / Waiting / Idle /
+  Stuck / Down / Done / Backlog, folded from a per-session hook event log
+  (`$FLOW_ROOT/harness/events/<session>.jsonl`, written by every flow hook),
+  the task row, the bus and one pid check. `flow show task` gains a
+  `state:` line and `flow list tasks` a STATE column (`state` /
+  `state_detail` in JSON/TSV). `--json` adds turn facts for supervisors
+  (turn and last-turn start, turn origin, last user turn, open tool start +
+  a redacted summary: program and subcommand, a path or a host, never the
+  raw tool input); `--record` appends state changes to
+  `$FLOW_ROOT/harness/transitions.jsonl`. Limits are tunable with
+  `FLOW_HARNESS_LIMITS="model=5m,tool=10m,mail=2m"`; recording is off with
+  `FLOW_NO_HARNESS_EVENTS=1`. Only actionable mail counts toward Stuck:
+  unread broadcasts and FYIs (which wait for the next real turn) are
+  reported separately as `mail_fyi_unread`. Event logs are private (0600 files in a 0700
+  directory) and are compacted to a snapshot plus a tail once they pass
+  256 KB, so a replay stays bounded.
+- **`flow message <a>/<task> "..." --wake`** resumes the recipient in the
+  background (`flow do --bg`) when its session is Down, so it reads its
+  mail. A live session is left to the normal wake path.
+
+### Changed
+
+- **The PostToolUse hook is installed again** (Claude, Codex, prx) to
+  record tool ends; per-tool-call bus delivery stays retired. The Claude
+  Pre/PostToolUse matcher is now `*`, so MCP and question tools are seen
+  too.
+
+### Fixed
+
+- **FYI and broadcast messages no longer wake an idle session.** They stay
+  unread for the next real wake instead of starting a turn on their own.
+
 ## [0.1.3] — 2026-12-01
 
 ### Added

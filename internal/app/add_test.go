@@ -5,6 +5,7 @@ import (
 	"flow/internal/flowdb"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -18,6 +19,11 @@ func setupFlowRoot(t *testing.T) string {
 	// Tests can run inside a flow auto run; its marker must not leak in
 	// and flip every bound session into auto-run behavior.
 	t.Setenv(autoRunEnvVar, "")
+	// Liveness never checks a fixture pid against the real process table:
+	// a host process that happens to hold it would read as a pid reuse.
+	oldProcInfo := harnessProcInfo
+	harnessProcInfo = func(int) (procInfo, bool) { return procInfo{}, false }
+	t.Cleanup(func() { harnessProcInfo = oldProcInfo })
 	// Likewise a Codex shell's thread id would turn every session into a
 	// Codex one (no listener, pop --wait refused).
 	t.Setenv("CODEX_THREAD_ID", "")
@@ -312,5 +318,52 @@ func TestCmdAddTaskWithoutDueDate(t *testing.T) {
 	}
 	if task.DueDate.Valid {
 		t.Errorf("expected NULL due_date, got %+v", task.DueDate)
+	}
+}
+
+func TestPositionalHelpDoesNotCreateDatabase(t *testing.T) {
+	for _, command := range [][]string{
+		{"add", "task"},
+		{"add", "project"},
+		{"add", "playbook"},
+		{"add", "owner"},
+		{"auto"},
+		{"done"}, {"edit"}, {"archive"}, {"unarchive"},
+		{"update", "task"}, {"update", "project"},
+		{"run", "playbook"},
+		{"owner", "show"}, {"owner", "start"}, {"owner", "pause"},
+		{"owner", "retire"}, {"owner", "next"}, {"owner", "tick"},
+		{"message"}, {"broadcast"},
+		{"workdir", "add"}, {"workdir", "remove"},
+		{"connector", "add"}, {"connector", "list"}, {"connector", "remove"}, {"connector", "test"},
+		{"connector", "escalate"}, {"connector", "priority"}, {"connector", "dispatch"},
+		{"do"}, {"show", "task"}, {"show", "project"}, {"show", "playbook"}, {"show", "owner"},
+		{"list", "runs"}, {"transcript"}, {"wake"}, {"watch"}, {"inbox", "read"},
+		{"peer", "add"}, {"peer", "show"}, {"peer", "remove"}, {"peer", "block"}, {"peer", "unblock"},
+		{"human", "seen"},
+	} {
+		for _, helpArgs := range [][]string{{"--help"}, {"-h"}, {"x", "--help"}, {"x", "-h"}} {
+			args := append(append([]string{}, command...), helpArgs...)
+			t.Run(strings.Join(args, " "), func(t *testing.T) {
+				root := t.TempDir()
+				t.Setenv("FLOW_ROOT", root)
+				t.Setenv("HOME", t.TempDir())
+				stderr := captureStderr(t)
+
+				var code int
+				stdout := captureStdout(t, func() { code = Run(args) })
+				output := strings.ToLower(stdout + stderr())
+				if code != 0 && code != 2 {
+					t.Errorf("exit code = %d, want 0 or 2", code)
+				}
+				if !strings.Contains(output, "usage of ") && !strings.Contains(output, "usage:") {
+					t.Errorf("expected usage, got %q", output)
+				}
+				entries, err := os.ReadDir(root)
+				if err != nil || len(entries) != 0 {
+					t.Errorf("expected empty FLOW_ROOT, got %v (error: %v)", entries, err)
+				}
+			})
+		}
 	}
 }

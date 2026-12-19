@@ -11,6 +11,68 @@
 
 ## Unreleased
 
+- `flow message` to a done or archived task now errors instead of queuing.
+
+## v0.1.11
+
+- Antigravity trusts the exact workspace Flow creates for a task before launching it.
+- Use `flow stop <task>` to stop a verified session while keeping its task open. Use `flow done --stop <task>` to stop after the sweep. Plain `flow done` keeps the session running.
+
+## v0.1.10
+
+- Mail can wake an idle Antigravity task in an unattached Flow-owned tmux pane when its input is empty. An occupied or busy pane receives mail through the existing hooks.
+
+- Codex and Antigravity tasks support `flow do --bg` in a Flow-owned tmux server. Run `flow do <task>` to attach to its live pane. Explicit wake resumes a Down task on the same conversation. Both harnesses check workspace trust before hosting. Codex also checks hook trust.
+
+- `flow message --wake` resumes Down auto tasks on their pinned harness. Check `flow wake log [<task>]` for wake outcomes. Closing a task bounces its unread directed mail.
+
+## v0.1.8
+
+- Background resume reads pending mail immediately before launch. Claude's
+  fallback waiter exits silently when the Flow executable changes on disk.
+
+- **Task mail arrives inline.** Act on the message bodies in wake and hook
+  notices. Pop only when a notice asks for it. `FLOW_WAKE_INLINE=off`
+  preserves count-only delivery.
+- The `bus:no-auto-wake` task tag disables automatic mail wakes only:
+  pushes, the Claude rewake waiter and retries, Stop blocks, PreToolUse
+  notices, SessionStart and UserPromptSubmit inbox counts, and the
+  unread-mail-while-idle Stuck nudge. Mail stays pending for
+  `flow inbox pop`. Anyone can still wake the task explicitly with
+  `flow wake <slug> --notice-file <file>`, which pushes the file's text
+  through the task's live harness Waker.
+
+## v0.1.6
+
+- **Failed turns read Stuck.** When an API error ends a turn (e.g. a usage
+  limit), `flow status` shows `Stuck · turn failed <ago>: <error> (<message>)`
+  instead of Working. It stays that way until a new turn starts. A
+  supervisor that sees this should wait for the limit to reset before it
+  retries, not nudge right away. A session whose recorded pid was reused
+  reads Down.
+
+## v0.1.5
+
+- **Driver prompt reminder.** On every prompt, tasks whose brief says
+  `Role: driver` or that have child tasks get a one-line reminder to stay
+  available for the user and delegate to auto children. Plain tasks do not.
+
+## v0.1.4
+
+- **Session STATE.** `flow status [<slug>]` (and a `state:` line in `flow
+  show task`, a STATE column in `flow list tasks`) reports each task's
+  session as Working / Waiting / Idle / Stuck / Down / Done / Backlog, from
+  hook events every harness now records (PostToolUse is installed again for
+  this). A supervisor nudges on held states: if you end a turn on purpose,
+  report the wait (an ask, `--waiting`, child tasks) so you read as Waiting,
+  not Idle. `flow message <a>/<task> "..." --wake` resumes a recipient whose
+  session is Down so it reads its mail. `flow status --json` adds turn
+  facts (turn start, origin, open tool + a redacted summary such as `git
+  push` — never the raw tool input) for supervisors.
+- **FYI and broadcast messages no longer wake an idle session**: they wait,
+  unread, for your next turn. Send a plain message when the recipient must
+  act now.
+
 ## v0.1.3
 
 - **Antigravity (`agy`) is a flow harness** (`--harness antigravity`; an
@@ -127,8 +189,10 @@
   `[flow-bus wake]` notice into an idle session, and your own hooks surface
   new mail before your next tool call or at turn end. If you armed an inbox
   Monitor loop (`flow inbox pop --wait`), stop it now (TaskStop) and do not
-  re-arm it. When a flow-bus notice says mail landed, run `flow inbox pop`
-  in the foreground (one-shot), repeat until empty, and act on each.
+  re-arm it. The old instruction to pop after every notice is
+  superseded for inline notices. Act directly on inline mail. When a
+  notice asks you to pop, run `flow inbox pop` in the foreground and
+  repeat until empty.
   Exception: with `FLOW_NO_WAKE=1` set, keep the Monitor recipe in
   references/messaging.md.
 - **Codex: run flow commands bare.** Regular Codex sessions run in the

@@ -19,6 +19,14 @@ func Run(args []string) int {
 		return 0
 	}
 	cmd, rest := args[0], args[1:]
+	// Help can be requested without an initialized store. Skip the command
+	// housekeeping so a help lookup cannot consume notices or run upgrades.
+	if hasHelpFlag(args) {
+		return runCommand(cmd, rest)
+	}
+	if cmd == deferredStopCommand && len(rest) == 0 {
+		return cmdDeferredStop()
+	}
 
 	// Auto-upgrade the skill + SessionStart hook if the binary version
 	// has changed since the last install. Skipped for `init`, `skill`,
@@ -80,6 +88,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdUpgrade(rest)
 	case "run":
 		return cmdRun(rest)
+	case "stop":
+		return cmdStop(rest)
 	case "done":
 		return cmdDone(rest)
 	case "show":
@@ -102,12 +112,16 @@ func runCommand(cmd string, rest []string) int {
 		return cmdSkill(rest)
 	case "transcript":
 		return cmdTranscript(rest)
+	case "status", "harness-status":
+		return cmdHarnessStatus(rest)
 	case "stats":
 		return cmdStats(rest)
 	case "hook":
 		return cmdHook(rest)
 	case "message", "msg":
 		return cmdMessage(rest)
+	case "wake":
+		return cmdWake(rest)
 	case "connector":
 		return cmdConnector(rest)
 	case "human":
@@ -144,25 +158,30 @@ Setup:
 
 Create:
   flow add project "<name>" --work-dir <path> [--slug <s>] [--priority h|m|l] [--mkdir]
-  flow add task    "<name>" [--slug <s>] [--project <slug>] [--work-dir <path>] [--mkdir] [--priority h|m|l] [--due <date>]
+  flow add task    "<name>" [--slug <s>] [--project <slug>] [--work-dir <path>] [--mkdir] [--priority h|m|l] [--due <date>] [--assignee <name>]
                    (from a task-bound session: records that task as parent, inherits its project)
 
 Sessions:
   flow do                <ref> [--harness claude|codex|prx|antigravity] [--fresh] [--dangerously-skip-permissions] [--model <m>] [--effort <e>]
+                         [--with <text>|--with-file <path>]
   flow do --auto         <ref> [--harness claude|codex|prx|antigravity] [--model <m>] [--effort <e>] (run headlessly in the background; self-completes via flow done)
   flow auto "<name>" --brief <file|-> [--slug <s>] [--priority h|m|l] [--work-dir <path>] [--mkdir] [--harness claude|codex|prx|antigravity] [--model <m>] [--effort <e>]
                          (one-shot: add task + write brief + do --auto; from a driver session the child
                           gets it as parent and is auto-watched; refused inside an auto run)
-  flow done              <ref>
+  flow done              [--stop] <ref>
+  flow stop              <task>
   flow hook session-start                      (SessionStart hook handler — Claude: the flow plugin's hooks.json)
 
 Read:
   flow show task       [<ref>] [--json]              (--json: stable machine-readable view — harness, session, live, bg/auto run)
   flow show project    [<ref>]
   flow transcript      [<ref>] [--compact] [--json]  (readable transcript; --json: harness-neutral entries)
-  flow stats           [--since all|<N>d] [--project <slug>] [--card] [--out <path>]
-  flow list tasks    [--status ...] [--project ...] [--priority ...] [--tag <t>] [--since ...] [--include-archived]
+  flow status          [<ref>...] [--json] [--record]  (one STATE per task: Done|Backlog|Down|Stuck|Working|Waiting|Idle; alias harness-status)
+  flow stats           [--since all|<N>d] [--project <slug>] [--card|--png] [--out <path>]
+  flow list tasks    [--status ...] [--project ...] [--priority ...] [--tag <t>] [--since ...] [--include-archived] [--harness]
+                     [--include-done] [--kind regular|playbook_run|all]
   flow list projects [--status ...] [--include-archived]
+  (flow list tasks|projects|playbooks|runs|tags also take [--format table|json|tsv] [--no-color] [--no-truncate])
   flow list tags                                            (every tag in use, with per-tag task counts)
 
 Edit / mutate:
@@ -189,6 +208,9 @@ Message bus (directed + broadcast, CLI-only — see flow skill §4.18):
                                       --body "<text>". --options = answer choices, --fyi = never
                                       ping; both only for mail to the human. --attach copies a
                                       file in, repeatable: 25 MiB/file, 100 MiB, 20 files.)
+  flow wake log [<task>] [--json]                 (audit explicit wake attempts)
+  flow wake <slug> --notice-file <file>           (explicit push to the task's live harness)
+  flow wake log --notice-file <file>             (explicit push to a task named "log")
   flow broadcast "<one-liner>"       (fan out to whoever watches this task/project/assignee; alias: post)
   flow inbox [--as <assignee>] [--json]           (what's pending; --as user = the human's queue)
   flow inbox pop [--wait] [--timeout <s>] [--as <assignee>] [--json]

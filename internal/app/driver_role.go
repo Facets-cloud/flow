@@ -2,6 +2,7 @@ package app
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -43,6 +44,52 @@ func isDriverSlug(slug string) bool {
 	defer db.Close()
 	return isDriverTask(db, slug)
 }
+
+// isDriverSession reports whether the task has an explicit driver brief or
+// owns child tasks. The reserved driver tag remains a supported signal for
+// tasks created before driver roles moved into briefs.
+func isDriverSession(t *flowdb.Task) bool {
+	if t == nil {
+		return false
+	}
+	path, err := flowDBPath()
+	if err != nil {
+		return false
+	}
+	db, err := flowdb.OpenDB(path)
+	if err != nil {
+		return false
+	}
+	defer db.Close()
+	if isDriverTask(db, t.Slug) || hasDriverBriefRole(t.Slug) {
+		return true
+	}
+	kids, err := flowdb.ChildTasks(db, t.Slug)
+	return err == nil && len(kids) > 0
+}
+
+func hasDriverBriefRole(slug string) bool {
+	root, err := flowRoot()
+	if err != nil {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(root, "tasks", slug, "brief.md"))
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(strings.ToLower(line), "role:") {
+			continue
+		}
+		role := strings.TrimSpace(line[len("role:"):])
+		fields := strings.Fields(role)
+		return len(fields) > 0 && strings.EqualFold(strings.Trim(fields[0], "*,`"), "driver")
+	}
+	return false
+}
+
+const driverPromptReminder = "You are the DRIVER for %s. Stay available for user input; delegate work to auto children unless it is very trivial (a quick read/lookup)."
 
 // driverRoleBlock is the context a DRIVER task's session gets, at
 // SessionStart, from `flow do --here`, and when the bound task is tagged
@@ -147,19 +194,19 @@ func notifyParentOfDeadChild(db *sql.DB, child *flowdb.Task) {
 	parent := child.ParentSlug.String
 	body := fmt.Sprintf("auto child %s ended dead without closing itself; check `flow show task %s` "+
 		"and its auto-run log, then re-run or take it over", child.Slug, child.Slug)
-	toSlug := parent
-	if p, err := flowdb.GetTask(db, parent); err != nil || p == nil || deliverableTask(p) != nil {
-		toSlug = ""
-		body = fmt.Sprintf("FYI: auto child %s of closed task %s ended dead without closing itself; "+
-			"check `flow show task %s` and its auto-run log", child.Slug, parent, child.Slug)
-	}
 	m := &flowdb.BusMessage{
 		ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
 		FromAssignee: busUser, FromTaskSlug: child.Slug,
-		ToAssignee: busUser, ToTaskSlug: toSlug,
-		Body: body, FYI: toSlug == "", // an FYI to the human never pings a connector
+		ToAssignee: busUser, ToTaskSlug: parent, RequireOpenTask: true, Body: body,
 	}
-	if err := flowdb.InsertBusMessage(db, m); err != nil {
+	err := flowdb.InsertBusMessage(db, m)
+	if errors.Is(err, flowdb.ErrBusRecipientClosed) {
+		m.ToTaskSlug, m.RequireOpenTask, m.FYI = "", false, true
+		m.Body = fmt.Sprintf("FYI: auto child %s of closed task %s ended dead without closing itself; "+
+			"check `flow show task %s` and its auto-run log", child.Slug, parent, child.Slug)
+		err = flowdb.InsertBusMessage(db, m)
+	}
+	if err != nil {
 		return
 	}
 	_ = flowdb.SweepBus(db, time.Now())
