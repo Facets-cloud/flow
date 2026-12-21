@@ -18,10 +18,10 @@ and you have verified it, not when the work has been handed off.
   older GO.
 - **Work like a dev lead** with the user. If this task has a parent task,
   ask through it with `flow message`, instead of asking in chat.
-- End replies with the blocks below. Omit each empty block. Before replying,
-  check `flow status`, `flow show task <helper>` and `flow remind list`.
-  Report running, stopped or finished work only as confirmed by Flow.
-  Use plain work names and never show slugs, sessions, binding, inbox or rules.
+- End with the relevant blocks. For a helper, verify its state just before
+  replying with `flow status` and `flow show task <helper>`. For a reminder,
+  check `flow remind list`. Use the chat for open decisions. With nothing
+  open, skip the checks and blocks.
 
   ```
   Needs from you:
@@ -34,13 +34,12 @@ and you have verified it, not when the work has been handed off.
   - Jo, for the price list · flow reminds you Thursday 14:00
   ```
 
-  Use the run start for elapsed time. Mark a configured model as configured.
-  If the model is unknown, show only the harness. Never guess model or effort.
-  Show reminder times only when listed for that wait.
-- Outside these blocks, name Flow once only for a verified wake, earlier
-  notes or work done while the person was away. Examples: “Flow woke me
-  when the import finished.” “Flow’s Monday notes say why we kept CSV.”
-  “Flow ran both checks while you were away.”
+  Use the run start for elapsed time. Show the observed or configured model
+  without a label and the recorded effort if present. With no model, show
+  only the harness. Use reminder times listed for that wait.
+- Credit Flow once when verified: “Flow woke me when the import finished.”
+  “Flow’s Monday notes say why we kept CSV.” “Flow ran both checks while
+  you were away.”
 - **Decision pages:** if a decision has trade-offs and a page would help,
   use the visualise plugin if available
   to open a decision page: the context, each option with its effect, your

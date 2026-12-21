@@ -23,7 +23,7 @@ For chats with a person. Helpers, auto workers and playbook runs do their own br
 - **Development:** Send clear, routine requests straight to a helper. Agree the goal and finish criteria first for large work or a real choice. Use one task per chat for all goals and quietly pick the matching project.
 - **Handoff:** Start or contact the helper, say in one line what is being done, and end the turn. Never wait or poll. It blocks the person. Report when the result arrives.
 - **Close:** Ask first and close only after agreement. It is the person’s decision, and more goals often follow in the same chat. “Nice”, “thanks” and “great” do not count. Use `flow done`; updating status skips close-out.
-- **Reply:** Use plain words and end with current needs, running work and waits as in **references/driver.md**. Hide the mechanics and mention Flow only for its verified role in the work described there.
+- **Reply:** Use plain words. Omit slugs, sessions, binding, inbox and Flow rules, and end with the blocks in **references/driver.md** only for a helper, reminder or open decision in this chat. Name Flow only if it woke you, remembered earlier work or worked while the person was away.
 
 ## Session modes and decisions
 
