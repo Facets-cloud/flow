@@ -213,15 +213,23 @@ func sessionStartBody(payload hookPayload) string {
 	// (an instruction, not an enforcement; FLOW_PR_TRAILER=off drops it).
 	pageCtx += prTrailerBlock()
 
+	modeGuide := "Follow Session modes and decisions for unclear brief sections. With a person present, ask using a question tool or chat. In an auto run, decide within the brief and report blockers that require human authority."
+	kbGuide := "the skill’s Knowledge-base facts section."
+	guideStep := "load the `flow` skill — " + flowSkillHow() + ". That skill is your " +
+		"operating manual for this session: it defines the bootstrap contract, " +
+		"the workflows for starting/saving/logging/archiving work, KB scoop " +
+		"discipline, and scope for unattended or playbook work."
+	if isAutoRunSession(bound) && bound.Kind != "playbook_run" {
+		guideStep = helperGuideStep() + "."
+		modeGuide = "Decide within the brief and report blockers that require human authority."
+		kbGuide = "references/templates.md beside the helper guide."
+	}
 	instructions := fmt.Sprintf(
 		"You are running inside a flow execution session for task %q. "+
 			"Before doing anything else in this turn, re-load your task context — "+
 			"the brief and update files may have been edited since your previous "+
 			"session. Do these in order: "+
-			"(1) load the `flow` skill — "+flowSkillHow()+". That skill is your "+
-			"operating manual for this session: it defines the bootstrap contract, "+
-			"the workflows for starting/saving/logging/archiving work, KB scoop "+
-			"discipline, and scope for unattended or playbook work. "+
+			"(1) "+guideStep+" "+
 			"(2) run `flow show task` and read the file at the "+
 			"`brief:` path AND every file listed under `updates:`; "+
 			"(3) if a project is listed on the task, run `flow show project <that-slug>` "+
@@ -229,7 +237,7 @@ func sessionStartBody(payload hookPayload) string {
 			"(4) read "+repoInstructionFiles+" in your work_dir and any nested ones under "+
 			"subdirectories you plan to modify. "+
 			"Only then proceed with the user's request. "+
-			"Follow Session modes and decisions for unclear brief sections. With a person present, ask using a question tool or chat. In an auto run, decide within the brief and report blockers that require human authority. "+
+			modeGuide+" "+
 			"The `kb:` section of `flow show task` lists the knowledge-base files "+
 			"(durable facts about the user, org, products, processes, business). "+
 			"DO NOT read these eagerly on every turn — lazy-load only when the current "+
@@ -237,7 +245,7 @@ func sessionStartBody(payload hookPayload) string {
 			"you don't recognize, a question about who someone is, a request for org context). "+
 			"Throughout the session, if the user shares a durable fact about themselves, "+
 			"the org, products, processes, or business, append it to the matching kb "+
-			"file on the fly — no permission needed — as described in the skill’s Knowledge-base facts section.",
+			"file on the fly — no permission needed — as described in "+kbGuide,
 		slug,
 	)
 

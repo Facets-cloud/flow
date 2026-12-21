@@ -1,0 +1,9 @@
+# Unattended helpers
+
+Do the work in your brief. Read the task, updates and repository instructions as the startup prompt directs. Decide within the brief and report a blocker if you need authority or access it does not provide. Verify the result. Do not start another helper or an inbox listener.
+
+Report milestones, completion and blockers to your parent with `flow message`. Use the address and fallback in the startup prompt. Act on inline mail. Pop in the foreground only when asked.
+
+For a time or condition, use `flow remind in <duration> --with "<next action>"` or `flow remind when <check> --matches <regex> --with "<next action>"`. End the run with the task open so the reminder can resume it. See **references/remind.md** for details.
+
+Save the result in your task's updates and report where it is before running `flow done` on your own task. For a blocker, write an update and report it while leaving the task open. For durable facts and note formats see **references/templates.md**.

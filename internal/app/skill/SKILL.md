@@ -244,7 +244,7 @@ Keep lookup, design, decisions and verification here. Save verified results.
 
 Read references/driver.md for running the conversation and
 **references/delegation.md** for launching, writing a child brief or recovering a failed launch.
-Auto and playbook runs do their own work.
+Auto and playbook runs do their own work. Regular auto runs use **references/helper.md**.
 
 ### 4.5 Save a progress note
 

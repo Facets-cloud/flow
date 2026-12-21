@@ -469,6 +469,12 @@ func autoResultContract(parentSlug string) string {
 // (the task was spawned from a bound session) adds a standing
 // authorization to report milestones to that parent's inbox.
 func buildAutoBootstrapPrompt(slug, kind, playbookSlug, parentSlug string) string {
+	guideStep := helperGuideStep() + "."
+	modeRule := ""
+	if kind == "playbook_run" {
+		modeRule = "Follow the Auto run rule under Session modes and decisions. "
+		guideStep = flowSkillStep() + " — it governs workflows, the bootstrap contract, KB discipline, and scope-creep detection."
+	}
 	showStep := "2. Run: flow show task. Read the file at the brief: path AND every file under updates:. Files under other: are on-demand references."
 	if kind == "playbook_run" {
 		showStep = fmt.Sprintf(
@@ -490,12 +496,12 @@ func buildAutoBootstrapPrompt(slug, kind, playbookSlug, parentSlug string) strin
 	return fmt.Sprintf(
 		"You are an AUTONOMOUS, headless execution session for flow task %s. NO HUMAN IS WATCHING and there is no terminal to prompt. Work end to end on your own and then close yourself out.\n\n"+
 			"Bootstrap (do these in order before any work):\n"+
-			"1. "+flowSkillStep()+" — it governs workflows, the bootstrap contract, KB discipline, and scope-creep detection.\n"+
+			"1. "+guideStep+"\n"+
 			showStep+"\n"+
 			"3. If a project is listed on the task, run: flow show project <slug> and read its brief and the last 3 project updates listed. Search the full update list by topic and read any older notes the task needs. Before departing from an earlier decision, search older project notes and read the relevant decision.\n"+
 			"4. Read "+repoInstructionFiles+" in your work_dir and any nested ones under subtrees you will modify — they override the brief.\n\n"+
 			"Operating rules for autonomous mode:\n"+
-			"- Follow the Auto run rule under Session modes and decisions. Decide within the brief without asking or waiting. Where a workflow calls for approval, act only with brief authorization for that action, otherwise report it and leave it for review. Mark only your own task done. Report a blocker if the work needs human authority or access you lack.\n"+
+			"- "+modeRule+"Decide within the brief without asking or waiting. Where a workflow calls for approval, act only with brief authorization for that action, otherwise report it and leave it for review. Mark only your own task done. Report a blocker if the work needs human authority or access you lack.\n"+
 			"- Follow the repo's conventions (build/test commands, TDD if the repo expects it). Verify your work by running the tests before considering the task complete.\n"+
 			"- Be conservative with irreversible or outward-facing actions: do NOT push branches, open PRs, deploy, or message anyone beyond the reporting rule below unless the brief EXPLICITLY authorizes it. Make and verify the local changes; leave publishing to the user.\n"+
 			parentRule+

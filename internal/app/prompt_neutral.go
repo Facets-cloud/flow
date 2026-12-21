@@ -1,6 +1,7 @@
 package app
 
 import (
+	"path/filepath"
 	"strings"
 
 	"flow/internal/harness/antigravity"
@@ -34,6 +35,21 @@ func flowSkillHow() string {
 		s += " (" + strings.Join(where, "; ") + ")"
 	}
 	return s + " and the references/ files it points to on demand"
+}
+
+// helperGuideStep points to the installed reference without activating the core skill.
+func helperGuideStep() string {
+	var paths []string
+	for _, h := range allHarnesses() {
+		if p, err := h.SkillInstallPath(); err == nil {
+			paths = append(paths, string(h.Name())+": "+filepath.Join(filepath.Dir(p), "references", "helper.md"))
+		}
+	}
+	step := "Read the Flow helper guide references/helper.md in your harness's installed flow skill"
+	if len(paths) > 0 {
+		step += " (" + strings.Join(paths, "; ") + ")"
+	}
+	return step
 }
 
 // repoInstructionFiles names the per-repo instruction files both
