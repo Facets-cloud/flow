@@ -286,7 +286,7 @@ func TestSkillMentionsAutoMode(t *testing.T) {
 		"flow run playbook <slug> --auto",
 		"Autonomous (background)",
 		"self-completes via `flow done`",
-		"cannot be combined with `--here`",
+		"takes precedence over `--here` or `--bg`",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing %q", want)
@@ -346,7 +346,7 @@ func TestSkillHasMidInterviewDriftRule(t *testing.T) {
 func TestSkillHasUpgradeWorkflow(t *testing.T) {
 	got := skillCorpus(t)
 	for _, want := range []string{
-		"### 4.15 Upgrade flow itself",
+		"### 4.15 Upgrade flow",
 		"https://github.com/Facets-cloud/flow",
 		"flow --version",
 		"flow skill update",
@@ -466,7 +466,7 @@ func TestSkillHasExplicitInvocationSection(t *testing.T) {
 	for _, want := range []string{
 		"## 1a. When invoked explicitly with no intent",
 		"DO NOT auto-run any workflow",
-		"do not enter §4.1",
+		"do not enter the Start the day workflow",
 		`What now?`,
 		"Just exploring",
 	} {
@@ -497,8 +497,8 @@ func TestSkillNoCliCoachingInUserFacingLabels(t *testing.T) {
 	}
 	// And the rule itself must be present in §8.
 	for _, want := range []string{
-		"Do not surface flow commands to the user",
-		"users never need to learn the CLI",
+		"Use outcome labels in normal chat and choice labels",
+		"command for a handoff or when the user asks for it",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing CLI-coaching anti-pattern: %q", want)

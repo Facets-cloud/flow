@@ -26,7 +26,7 @@ basics in this order:
    an empty database and 5 knowledge-base files."
 
 2. **Create their first project.** "Let's set up a project — what's the
-   main thing you're working on right now?" Then enter the §5.3
+   main thing you're working on right now?" Then enter the Add a project
    add-project interview. This gets them a project and at least one task
    immediately.
 
@@ -35,7 +35,7 @@ basics in this order:
    "Open it now" / "Later, just save") to ask whether to run
    `flow do <slug>`. Briefly explain in the question: a dedicated
    agent session gets the brief, updates, and repo conventions
-   automatically. If "Open it now", proceed to §4.4. If "Later",
+   automatically. If "Open it now", see "Start or resume work on a task". If "Later",
    stop here.
 
 4. **Mention the knowledge base.** "As we work together, I'll

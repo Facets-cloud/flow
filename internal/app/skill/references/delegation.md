@@ -92,7 +92,7 @@ judgment calls from the user mid-way:
 3. Tell the user in one line: `spawning auto child: <slug>`. Do not ask
    permission first, and keep working on the main thread.
 4. The child reports with `flow message user/<driver>`; harness wake
-   brings each report to you (§4.18): pop in the foreground when a
+   brings each report to you (Message bus): pop in the foreground when a
    flow-bus notice asks for it. Act on inline mail directly. No listener to arm.
 5. When the child says it is done, open the update note it names
    (`flow show task <slug>` lists it), verify the result yourself, then
@@ -119,7 +119,7 @@ switching, and never read usage numbers.
 ```
 
 - **Ask once.** Use the harness's question tool if it has one. Save the
-  answer to `kb/user.md` as a KB scoop entry (§4.10 format), e.g.
+  answer to `kb/user.md` as a KB entry using the format in "Knowledge-base facts", e.g.
   "prefers Codex for auto children". Reuse it after that without asking
   again.
 - The user can override per child ("run this one on Claude"): pass

@@ -148,7 +148,7 @@ all key on `seen_at`, the same as for local mail.
   to agent**. It marks the mail seen, then runs
   `flow auto "Answer <peer>: …" --brief -`. The brief carries the question,
   the human's note, and the instruction to reply with
-  `flow message <peer> --reply-to <id>` and then `flow done`. This is the
+  `flow message <peer> "<answer>" --reply-to <id>` and then `flow done`. This is the
   connector's own logic, not a flow feature.
 
 ## Out of scope (v0)

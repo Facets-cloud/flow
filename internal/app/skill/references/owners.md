@@ -16,7 +16,7 @@ of <repo>", "own <repo>'s bug-fixing", "run this on a loop".
 
 **Creating one — operational interview** (the charter is the *how-to-operate*
 manual). Ask one at a time: (1) **what it owns** (one sentence); (2) **where**
-(work_dir, §6 recipe); (3) **how to observe & act** — what to watch (PRs, CI,
+(see "Work directories"); (3) **how to observe & act** — what to watch (PRs, CI,
 prod health) and do when off-target, bootstrapping from CLAUDE.md / KB /
 workdir registry / `gh`, asking only the gaps; (4) **when to ask vs. act**;
 (5) **fallback interval** `--every` (optional, default 24h) — NOT a fixed
@@ -78,7 +78,7 @@ charter live); `--auto` runs it headless. It's an extra tick, doesn't disturb
 the schedule. **Strongly prefer an interactive FIRST tick:** when an owner
 shows `last tick: (never)`, offer (via AskUserQuestion) to run it
 interactively so the user navigates the agent and tunes the charter before it
-runs unattended (like playbook first-run capture, §4.13). Then let the
+runs unattended (like playbook first-run capture, Run and update playbooks). Then let the
 scheduler take over.
 
 **Event-driven owners (advanced; default is poll-based).** By default an
@@ -105,7 +105,8 @@ This gives both modes from one primitive: cheap spaced **polling** by
 default, an event-driven **focused tick** on demand — without keeping a mind
 alive between events. Give the reminder an expiry that fits the event window.
 
-**Lifecycle:** `start` begins ticking; `pause` stops but keeps state (resume
+**Lifecycle:** `start` marks the first tick due for the next scheduler pass.
+`pause` stops but keeps state (resume
 with `start`); `flow owner retire <slug>` stops it (retired+archived — no
 longer ticks, off the default list, but charter/journal/owned-tasks
 preserved). Retire is reversible: `flow owner start <slug>` reactivates a

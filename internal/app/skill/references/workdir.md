@@ -2,7 +2,7 @@
 
 > Loaded on demand from the flow skill's resident core (SKILL.md).
 
-## 6. The `work_dir` question — rules
+## 6. Work directories
 
 When you're about to ask the user "where does this task live?", run
 these steps BEFORE asking, so the question is informed:

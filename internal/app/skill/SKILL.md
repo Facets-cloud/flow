@@ -54,7 +54,7 @@ said.
 If this skill is invoked without a trigger phrase — for example the
 user typed `/flow` or asked you to load the flow skill but did not
 say what they want done — DO NOT auto-run any workflow. Do not
-silently call `flow list tasks`, do not enter §4.1 "start the day",
+silently call `flow list tasks`, do not enter the Start the day workflow,
 do not propose opening a task, do not start an intake interview.
 The user just asked what this skill is for. Answer that question
 first; let them choose what happens next.
@@ -69,17 +69,17 @@ first; let them choose what happens next.
 2. Use `AskUserQuestion` (header: "What now?") to offer the main
    actions. Pick 3–4 options that fit the current state — for
    example:
-   - "Show me what's on my plate" — runs §4.1 start-the-day.
-   - "Start something new" — runs §4.2 Start a driver.
-   - "Add a project" — runs §4.3 project intake.
+   - "Show me what's on my plate" — runs Start the day.
+   - "Start something new" — runs Start a driver.
+   - "Add a project" — runs Add a project.
    - "Just exploring" — stop and wait.
 3. Dispatch on the user's pick. If "Just exploring" or the user
    skips the question, stop and let them lead.
 
 This section ONLY governs the bare-invocation case. Trigger-phrase
-recipes in §4 ("what should I work on", "add a task", etc.) still
+recipes in Core workflows ("what should I work on", "add a task", etc.) still
 fire on natural-language requests — when the user already expressed
-an intent, follow the matching recipe instead of re-asking via §1a.
+an intent, follow the matching recipe instead of asking again.
 
 ## 2. The model
 
@@ -101,7 +101,7 @@ an intent, follow the matching recipe instead of re-asking via §1a.
   clock, self-pacing via `flow owner next`; `--every` is the fallback
   heartbeat floor). Status `active`/`paused`/`retired`. Managed tasks are
   tagged `owner:<slug>`; a human-decision task is also tagged `question`.
-  See §4.17.
+  See Owners.
 - **Workdirs** is a convenience registry of known local repo paths for
   matching repo intent to disk — NOT the source of truth for a task's
   work_dir (`tasks.work_dir` is).
@@ -110,15 +110,16 @@ an intent, follow the matching recipe instead of re-asking via §1a.
   written by you via `Write`. Not in the DB; permanent — archiving never
   deletes them.
 - **Status is 3 values:** `backlog`, `in-progress`, `done` (no `blocked`).
-  Waiting on someone → set `waiting_on` (§4.6). Set aside permanently →
+  Waiting on someone → set `waiting_on`. See "Waiting on someone". Set aside permanently →
   `archive`.
 - **Session STATE** (`flow status [<slug>]`, also in `flow show task` and
   `flow list tasks`) is what the task's session is doing now, from hooks:
-  `Working` (turn running) · `Waiting` (turn over, a wait reported: an ask,
+  `Working` (turn running) · `Waiting` (open question or a reported wait: an ask,
   `waiting_on`, running children, or the user's own turn) · `Idle` (turn
-  over, nothing reported) · `Stuck` (no progress: model or tool silent past
-  its limit, or mail unread while idle) · `Down` (no process, task not done)
-  · `Done` · `Backlog`. A supervisor nudges on held states: going idle
+  over, nothing reported) · `Stuck` (failed turn, stalled model or tool, or unread mail while idle) ·
+  `Down` (Flow confirmed the process is gone and the task is open)
+  · `Done` · `Backlog`. An active turn can still show its session state
+  after the task becomes done. A supervisor nudges on held states: going idle
   without reporting a wait reads as stopping short — say what you wait on.
 
 ## 3. First-run detection & setup
@@ -146,7 +147,7 @@ Create
                            [--priority high|medium|low] [--due <date>] [--assignee <name>]
                            [--tag <t> ...]
   flow add playbook "<name>" --work-dir <path> [--slug <s>] [--project <slug>] [--mkdir]
-  flow add owner    "<name>" --work-dir <path> --every <dur> [--slug <s>] [--project <slug>] [--mkdir] [--model/--effort]
+  flow add owner    "<name>" --work-dir <path> [--every <dur>] [--slug <s>] [--project <slug>] [--mkdir] [--model/--effort]
 
 Sessions
   flow do               <ref> [--harness claude|codex|prx|antigravity] [--fresh] [--dangerously-skip-permissions] [--force]
@@ -156,11 +157,9 @@ Sessions
   flow do --bg          <ref>   (background, no tab; Codex/Antigravity use tmux. Same as FLOW_TERM=bg. No
                                `-- <args>` passthrough: anything after `--` is an error)
   flow do --auto        <ref> [--with "<instruction>" | --with-file <path>]
-                              (run headlessly in the background — no tab, no human; the
-                               session does the work and self-completes via `flow done`.
-                               Implies --dangerously-skip-permissions. Cannot combine with --here.)
-  flow auto "<name>" --brief <file|-> [--slug <s>] [--priority p] [--work-dir <p>] [--mkdir] [--harness h]
-                              (add task + write brief + do --auto in one shot; see §4.4a)
+                              (unattended; implies skip-permissions; takes precedence over --here and --bg)
+  flow auto "<name>" --brief <file|-> [--slug <s>] [--priority p] [--work-dir <p>] [--mkdir] [--harness h] [--model <m>] [--effort <e>]
+                              (add task + write brief + do --auto in one shot; see Driver tasks and delegation)
   flow done             [--stop] <ref>
   flow stop             <task>  (stop a verified session and keep its task open)
 
@@ -168,13 +167,13 @@ Playbook runs
   flow run playbook <slug> [--with "<instr>" | --with-file <path>]
                                     spawn a fresh run session (new task with kind=playbook_run)
   flow run playbook <slug> --here   bind THIS harness session to the new run (no new tab)
-  flow run playbook <slug> --auto   run the playbook headlessly in the background (no tab, no human)
+  flow run playbook <slug> --auto   run headlessly (cannot combine with --here)
   flow list runs [<playbook-slug>]  list playbook runs (filter by playbook optional)
 
-Owners (autonomous ownership — see §4.17)
+Owners
   flow owner list                   all owners with status + next tick   (alias: flow list owners)
   flow owner show   <slug>          charter + what it owns (in-flight / playbook runs / questions) + next tick   (alias: flow show owner <slug>)
-  flow owner start  <slug> [--model/--effort]  begin ticking — first tick now, then every <dur> (reactivates a paused OR retired owner)
+  flow owner start  <slug>          make the first tick due for the next scheduler pass
   flow owner pause  <slug>          stop ticking, keep all state
   flow owner tick   <slug>          wake the owner NOW, interactively (a tab you drive); --auto = headless now
   flow owner next   <slug> --in <dur> | --at <when>   set the next tick time (how a tick self-paces)
@@ -182,7 +181,7 @@ Owners (autonomous ownership — see §4.17)
   (scheduled ticks run headlessly; `flow owner tick` is the on-demand / guided-first-run path)
 
 Read
-  flow status       [<ref>...] [--json]   one session STATE per task (§2)
+  flow status       [<ref>...] [--json]   one session STATE per task (The model)
   flow show task    [<ref>]     (no arg → reverse-lookup via the active harness session id)
   flow show project [<ref>]     (no arg → project of the bound task)
   flow show playbook    [<ref>]
@@ -271,7 +270,7 @@ working on", "where did I leave off", "give me a status".
 1. Run `flow list projects` and `flow list tasks --status in-progress`.
 2. Run `flow list tasks --status backlog --priority high`.
 3. Read the `waiting_on` and stale markers in the tasks output.
-4. Summarize in 4 sections:
+4. Summarize these items:
    - **In flight** (`in-progress`): 1 bullet per task, include any ⚠
      stale marker and any `[waiting: ...]` note.
    - **High-priority backlog**: 1 bullet per backlog task marked high.
@@ -279,8 +278,9 @@ working on", "where did I leave off", "give me a status".
      user can see the whole block at once.
    - **Stale** (anything with the ⚠ marker): call these out explicitly.
    - **Active playbooks**: any playbook with a run in the past 7 days.
-     Pull from `flow list runs --since 7d` grouped by playbook; show
-     playbook slug + most recent run timestamp. Skip if there are no
+     Pull from `flow list tasks --kind playbook_run --include-done --since 7d` for recent updates.
+     For exact run dates, group `flow list runs --format json` by playbook and
+     use each run’s `created_at` from `flow show task <slug> --json`. Skip if there are no
      runs in the window — don't show an empty header.
 5. Use `AskUserQuestion` to let the user pick which task to work on.
    List each in-progress and high-priority backlog task as an option
@@ -317,7 +317,7 @@ routing or opening), then stop without binding.
    (never invent a folder) with a thin brief;
    skip references/intake-project.md's first-task follow-up.
 3. **Route.** `flow list tasks --project <p>`: route there only when a live
-   driver's goal really matches (say so, offer to open it via §4.4); never override
+   driver's goal really matches (say so, offer to open it via Start or resume work on a task); never override
    an explicit "new" from the user.
 4. **Create.** `flow add task "<short name>" --project <p> --work-dir
    <this session's start dir>` when unbound (no confirm step). Read the stub, then Write the driver brief
@@ -338,7 +338,7 @@ routing or opening), then stop without binding.
    prints `INTAKE TURN` then). Only an explicit yes to the proposed Done
    when ends intake; anything else (edits, questions, silence, "go ahead
    and build") → revise and re-ask. Then write the agreed Done when and
-   plan / delegate (§4.4a).
+   plan / delegate (Driver tasks and delegation).
 
 ### 4.3 Add a project
 
@@ -348,7 +348,7 @@ Project intake is a What/Why/Where/Scope interview (no "Done when" — projects
 are ongoing) with a MANDATORY first-task follow-up afterward. Full recipe →
 read **references/intake-project.md** and follow it. Do not `flow do` a
 project; you `do` tasks, not projects.
-### 4.4 Start / resume work on a task
+### 4.4 Start or resume work on a task
 
 **Triggers — "run `flow do <ref>`":** "resume/pick up/continue/open X",
 "let me work on X" / "let's work on X", "let's do X" / "do X" / "do the
@@ -372,33 +372,34 @@ X", or a bare `flow do --auto X`.
 2. Run `flow do <ref>` (one positional, exact slug match). Add
    `--dangerously-skip-permissions` for skip-permissions, or `--auto` for
    Autonomous (don't add both — `--auto` implies skip).
-3. On "no task matching", ask the user to clarify or offer §4.2.
+3. If a ref has no match or is ambiguous, ask for clarification when
+   interactive. In an auto run, report the blocker. Never guess the ref.
 4. Pass `--fresh` ONLY if the user explicitly asked ("start over", "fresh
    session"). Never on your own.
 5. **Harness selection:** pass `--harness codex` only when the user
    explicitly asks to open an *unbootstrapped* task in the other harness
    ("open auth in Codex" from Claude Code); otherwise flow picks the active
-   harness. Never offer `--harness` for a task that already has a session —
-   its harness is pinned to its transcript.
+   harness. A bound task keeps its harness on resume. To change it, use
+   `--harness` with `--fresh` after the user authorizes a fresh session.
 
 **Autonomous mode (`--auto`):** launches a detached headless run instead
 of a tab, returns immediately, does the work end-to-end and calls `flow
 done` on itself when "Done when" is met (still triggers the close-out
 sweep). It implies `--dangerously-skip-permissions` and
-**cannot be combined with `--here`** (`--here` binds the current session; `--auto`
-spawns its own). It CAN take `--with`/`--with-file`. Lifecycle surfaces on
+takes precedence over `--here` or `--bg`. Pass one mode flag. It CAN take `--with`/`--with-file`. Lifecycle surfaces on
 the task: `flow show task` shows `auto_run: running (pid …) | completed |
 dead` + a log under `tasks/<slug>/auto-runs/`; `flow list tasks` has an
 `AUTO` column. `dead` = crashed/exited without closing (check the log);
 `completed` = finished and closed itself. After launch, report it and
 stop — do NOT poll, tail the log, or peek at its separate session.
 
-**After `flow do` succeeds** it already spawned the tab. Report "opened
-tab: <title>" and stop — no diagnostics (`pgrep`, `osascript`, `tmux ls`),
-no spawning a tab yourself, no re-running `flow do`, no peeking into the
-new session. If it printed `no supported terminal detected` (Linux outside
+**After `flow do` succeeds**, report what it did. It can open or focus
+a tab, start or reuse an attachable session, launch an auto run, or print
+a handoff. Let the launched session do its work. If it printed `no supported terminal detected` (Linux outside
 tmux/zellij/kitty), relay the printed command and the `--here` / `--auto`
-options verbatim. If it errored (rc≠0), relay it and stop — no workarounds.
+options verbatim. If it errored, check the exact subcommand help or the documented repair.
+Retry a corrected command only when it is safe. Before retrying a launch,
+verify that it did not already start.
 
 #### `flow do` edge cases & surgical instructions
 
@@ -420,7 +421,7 @@ follow it: progress note → `flow transcript` handoff file → re-pin with
 `flow do <slug> --harness <h> --fresh --with-file <handoff>`.
 ### 4.4a Driver tasks & delegation (auto children)
 
-Every interactive task is a driver: flow points each bound, human-driven
+Create interactive tasks as drivers: flow points each bound, human-driven
 session at references/driver.md (SessionStart / `do --here`). If your
 brief says `Role: driver`, read references/driver.md. Own the outcome; hand
 self-contained work to `flow auto` children, never harness subagents;
@@ -457,7 +458,7 @@ that…", "record that I…", "document that I just…".
      steps 2 and 3"). Use this when capturing things that should inform
      the playbook itself, not a single run.
    - For an **owner**, notes go under `~/.flow/owners/<slug>/updates/` —
-     this is the owner's cross-tick **journal** (§4.17). Each headless
+     this is the owner's cross-tick **journal** (Owners). Each headless
      tick reads the recent notes here to recover what it dispatched and
      what to check, and appends a new note before exiting. Same `updates/`
      convention as tasks and playbooks.
@@ -483,7 +484,7 @@ will show up in `flow list` and `flow show task` so the user remembers.
 `AskUserQuestion` (header: "Clear waiting?", options:
 "Yes, clear it" / "Wait, not yet"). On "Yes", run
 `flow update task <task> --clear-waiting`. On "Wait, not yet", stop
-and let the user clarify. (This matches the §8 "do not mark done
+and let the user clarify. (This matches the Safety rules "do not mark done
 without confirmation" anti-pattern philosophy — clearing `waiting_on`
 is a state mutation and deserves the same explicit click.)
 
@@ -514,17 +515,16 @@ without prompting closure is a silent loss of durable knowledge.
 
 **Recipe:**
 1. Confirm via AskUserQuestion (header "Mark done?", "Yes, mark it done" /
-   "No, not yet") — per §8, NEVER mark done without an explicit click,
+   "No, not yet") — per Safety rules, NEVER mark done without an explicit click,
    even on "great, I finished that".
 2. If no progress note was just saved, offer one (AskUserQuestion "Yes,
-   save a note first" / "No, just mark done" → §4.5 recipe on Yes).
+   save a note first" / "No, just mark done" → Save a progress note recipe on Yes).
 3. Run `flow done <ref>`. Do NOT close the tab or kill the session.
    Flow runs the sweep after the status flip and preserves the binding.
    Relay any NUDGE block verbatim.
    Use `flow done --stop <ref>` only when explicitly asked to stop after the sweep.
 
-**Recognizing natural close-out moments (passive).** Alongside §4.10/§4.11,
-watch for work wrapping up even when the user never says "done", and
+**Recognizing natural close-out moments (passive).** Watch for work wrapping up even when the user never says "done", and
 proactively offer closure via AskUserQuestion. **Fire when:** wrap-up
 phrasing (above); a milestone landed (PR merged, deploy succeeded, tests
 green, last open question resolved) and the user moved to small-talk /
@@ -548,7 +548,7 @@ Archive/cleanup ("archive X", "clean up my done tasks", "hide finished work")
 and the weekly-review digest ("weekly review", "what did I ship this week",
 "friday review") → read **references/reviews.md** and follow the matching
 recipe. Archive never deletes files on disk — briefs and updates survive.
-### 4.10 Listening for knowledge-base facts (scoop mode)
+### 4.10 Knowledge-base facts
 
 A **passive** workflow — runs alongside every other, continuously, without
 the user asking. The KB is five markdown files under `~/.flow/kb/` (seeded
@@ -580,7 +580,7 @@ becomes one entry per item.
 6. **Privacy** — if the user inits a git repo in `~/.flow/`, remind them to `.gitignore` `kb/`.
 
 **Reading is lazy; writing stays eager.** KB files are NOT loaded at
-session start (the hook and §9 skip them). Read at most the one file you
+session start (the hook and Execution-session bootstrap skip them). Read at most the one file you
 need, on demand, when the question actually needs it — a person/product/
 customer name you don't know (`org`/`products`/`business`), reflecting the
 user's style in a brief/note (`user`), "how do we usually do X?"
@@ -600,12 +600,12 @@ load on demand.
 
 ### 4.11 Scope-creep detection (passive — surface via AskUserQuestion)
 
-A **passive** workflow (like §4.10): watch the session and intervene —
+A **passive** workflow: watch the session and intervene —
 via AskUserQuestion, never a prose "want me to…?" — only when evidence is
 strong, to keep a task's transcript focused instead of letting unrelated
 work pile up under whichever task owns the tab. In a bound session a
 `UserPromptSubmit` hook re-injects a one-line anchor each prompt (naming
-the task, citing §4.11/§4.7) so this and the close-out check stay live;
+the task, citing Scope-creep detection and Mark done) so this and the close-out check stay live;
 the hook only re-anchors — the judgment is yours.
 
 **Fire when the *work itself* (not a single question) moved off the
@@ -619,7 +619,7 @@ nearby infra the brief reasonably implies; the very first turn.
 
 **Recipe:** pause and AskUserQuestion (header "New task?", question names
 the `<current-slug>` and the one-line drift):
-- **Yes, new task** — run §4.2 for the goal you observed (bound session
+- **Yes, new task** — run Start a driver for the goal you observed (bound session
   → offer a new tab), so the follow-on gets its own transcript.
 - **No, stay here** — accept it, update your model of the task's scope,
   don't re-ask on the same thread.
@@ -628,7 +628,7 @@ the `<current-slug>` and the one-line drift):
 
 Note "the bootstrapped task" includes playbook-run tasks.
 
-### 4.12–4.13 Playbooks (add · run · capture-back)
+### 4.12–4.13 Run and update playbooks
 
 Playbooks are reusable, re-runnable definitions; each invocation creates a
 `kind=playbook_run` task with its own session and a frozen **snapshot** of
@@ -639,7 +639,7 @@ follow it:
 - persisting in-run procedural adjustments back to the live playbook brief.
 - first-run capture-back (the first run crystallizes the real procedure).
 
-Never auto-fire or propose scheduling (§8).
+Never auto-fire or propose scheduling (Safety rules).
 ### 4.14 Substantive-unrelated-work check (passive, ongoing)
 
 A **passive workflow** alongside every other: it fires when substantive
@@ -653,7 +653,7 @@ work emerges that doesn't belong to the current task binding.
   `superpowers:writing-plans`, `superpowers:executing-plans`,
   `superpowers:systematic-debugging`, `superpowers:test-driven-development`):
   the invocation is itself the signal.
-- **Bound session**: same triggers as §4.11 (work left the task's scope).
+- **Bound session**: same triggers as Scope-creep detection (work left the task's scope).
 
 **NOT a trigger:** a one-off question answered in one turn; reading
 files / running queries to inform an answer; the very first message
@@ -665,7 +665,7 @@ after session start.
 2. Run `flow list tasks --status in-progress` and
    `flow list tasks --status backlog --priority high` for candidates.
 3. AskUserQuestion with three options:
-   - **Start a driver (Recommended)** → §4.2: goal + project, then bind
+   - **Start a driver (Recommended)**: goal + project, then bind
      this session (unbound) or offer a new tab (bound; the user decides).
    - **Switch to an existing task** → list candidates; on selection spawn
      `flow do <slug>` (new tab). If THIS session is already bound, never
@@ -681,7 +681,7 @@ it. If one already loaded, run this check before its first action.
 hook gets you the first check; you own every later one, especially when
 moving into design / implementation / debugging. Re-evaluate on every turn.
 
-### 4.15 Upgrade flow itself
+### 4.15 Upgrade flow
 
 **Triggers:** "update flow", "upgrade flow", "new flow version", "what
 version am I on", a bare `flow --version`, or a SessionStart
@@ -696,7 +696,9 @@ Tags are free-form single-string labels for cross-cutting identification
 work — add/remove/clear, "what tags does X have", "list my tags", "find tasks
 tagged X" → read **references/tags.md**. ALWAYS `flow list tags` before
 suggesting a new tag (vocabulary discipline); never auto-tag without the user
-naming the tag.
+naming the tag. Add tags with `flow add task "<name>" --tag <tag>` or
+`flow update task <slug> --tag <tag>`. Remove one with
+`flow update task <slug> --remove-tag <tag>`.
 ### 4.16 Bind an in-flight session to a task
 
 **Triggers:** "bind this session to <task>", "track this session under
@@ -755,7 +757,7 @@ consumed, then **read**. Two purposes — pick the verb by intent:
 **Auto mode, one rule:** a parented child reports to `user/<parent>`
 (milestones, done, blocked); parent closed → update note + `flow message
 user "FYI: …" --fyi`; no parent → the human only at done/blocked. Result goes
-in an update note it names; no children (§4.4a).
+in an update note it names. See "Driver tasks and delegation" for the no-grandchildren rule.
 
 Bodies ≤500 chars, lead with the ask, name a task slug for context.
 
@@ -777,7 +779,7 @@ Full workflow, address grammar, etiquette → read **references/messaging.md**.
 you hit a clear flow bug (offer; never file without a yes) → read
 **references/report-issue.md**.
 
-## 6. The `work_dir` question — rules
+## 6. Work directories
 
 Before asking "where does this task live?", run the informed-question
 recipe — `flow workdir list` fuzzy-match → `gh repo list` → floating
@@ -792,8 +794,8 @@ The literal `brief.md` templates — full task brief, thin task brief
 Section headings are fixed; content comes from the interview. A section is
 "deferred" when its body is the literal `*Deferred — fill in at task start.*`
 (or `*Deferred*`) — the bootstrap session detects that and offers the
-deferred-section prompt (§9).
-## 8. Anti-patterns — do NOT do these
+deferred-section prompt (Execution-session bootstrap).
+## 8. Safety rules
 
 **Confirmation method:** every "confirm" below means `AskUserQuestion`,
 not a prose question — the tool gives clickable options; prose forces the
@@ -804,12 +806,9 @@ Y?", stop and use the tool.
   stopping point ("shipped", "PR merged", "deployed", a milestone + small-
   talk), proactively offer `flow done` via AskUserQuestion — it's the only
   trigger for the close-out sweep (KB + project update); missing it loses
-  the session's durable knowledge. See §4.7.
-- **Do not surface flow commands to the user.** You use flow under the
-  hood; users never need to learn the CLI. Never tell them to run/type a
-  `flow ...` command, put one in an AskUserQuestion label, or `see flow
-  --help`. Describe outcomes ("I'll mark it done", "archived", "saved").
-  Exception: relay `flow` binary error messages verbatim.
+  the session's durable knowledge. See Mark done.
+- Use outcome labels in normal chat and choice labels. Show the exact
+  command for a handoff or when the user asks for it. Relay exact CLI errors.
 - **Do not invent context.** "add a task for the budgeting thing" → ASK
   what it is (AskUserQuestion if you can list candidates; plain prose is
   fine for an open-ended "what is this?"). Don't write from prior-session
@@ -825,11 +824,11 @@ Y?", stop and use the tool.
 - **Do not hand-edit `session_id` or any DB field.** Never touch `flow.db`
   directly or tell the user to; the only supported mutations are `flow`
   commands.
-- **Do not retry a `flow` command that errored.** Read it, relay it, ask.
-  Don't loop `flow do X` → "multiple matches" → guess → rerun.
+- On a usage error, check the exact subcommand help. Retry only after
+  correcting the error and checking that a retry is safe.
 - **Do not bundle multiple saves into one `flow add task`.** One task per
   interview (or batch explicitly with consent).
-- **Do not skip §4.2 on "quick adds".** Even "just add a task" → the goal
+- **Do not skip Start a driver on "quick adds".** Even "just add a task" → the goal
   (if unstated) and the project question, non-negotiable.
 - **Do not overwrite an existing `brief.md` blind.** Read the stub first;
   if it holds real content (user edited it), merge and confirm before
@@ -837,7 +836,7 @@ Y?", stop and use the tool.
 - **Do not forget to offer progress notes.** At natural breakpoints,
   proactively AskUserQuestion ("Save note?" Yes/No).
 - **Do not silently continue scope-drifted work** under the bound task
-  (new repo/product/sustained investigation — §4.11 signals). Surface via
+  (new repo/product/sustained investigation — Scope-creep detection signals). Surface via
   AskUserQuestion and offer a new task; unrelated work poisons the
   transcript.
 - **Do not auto-fire `flow run playbook`.** Manual trigger only — needs an
@@ -849,13 +848,13 @@ Y?", stop and use the tool.
   playbook schedules. Use come-back reminders for individual tasks.
 - **Avoid harness timers, monitors, and sleep loops** for waits. Prefer `flow remind`.
 
-## 9. The execution-session bootstrap contract
+## 9. Execution-session bootstrap
 
 When `flow do <task>` spawns a session, it selects the task's pinned harness,
 the explicit first-session `--harness <claude|codex|prx|antigravity>` choice, or the active
 harness (`CODEX_THREAD_ID` → Codex, `PRAXIS_SESSION_ID` → prx, `ANTIGRAVITY_CONVERSATION_ID` →
 Antigravity; otherwise Claude Code by default).
-`--harness` is rejected once a task already has a session. Claude Code and prx accept
+A bound task resumes with its pinned harness. Changing it requires `--fresh`. Claude Code and prx accept
 a flow-minted UUID. Codex first mints a real
 thread with `codex exec --json`, then flow opens `codex resume <thread-id>`;
 Antigravity likewise mints with `agy -p` and opens `agy --conversation <id>`.
@@ -885,7 +884,7 @@ proposing any plan:
      chronological order — skim for blockers and decisions).
 
    **Do NOT read the `kb:` files at bootstrap.** They're lazy-loaded
-   on demand — see §5.10 for when to actually Read them.
+   on demand — see Knowledge-base facts for when to actually Read them.
 
    **If `flow show task` indicates `kind: playbook_run`:** also run
    `flow show playbook <playbook-slug>` first (for context: the playbook's
@@ -898,7 +897,7 @@ proposing any plan:
    **Files listed under `other:`** in any `flow show` output are sidecar
    references (research notes, decision trees, design docs). Do **not**
    read them eagerly; read on demand when the brief, user input, or the
-   work makes them relevant (same lazy-load rule as KB files, §4.10).
+   work makes them relevant (same lazy-load rule as KB files, Knowledge-base facts).
 
 3. **Load the parent project context, if any.** If `flow show task`
    printed a `project:` line that isn't `(floating)`, run:
@@ -927,7 +926,7 @@ proposing any plan:
    specify a "Done when" in the brief, confirm acceptance criteria
    with them before making changes.
 
-**Throughout the session**, watch for new KB-worthy facts per §5.10 and
+**Throughout the session**, watch for new KB-worthy facts per Knowledge-base facts and
 append them to the matching `kb/*.md` file on the fly — no permission
 needed, no interview required. Just write and quietly note what you
 recorded. And lazy-read any kb file when you hit a question that
@@ -978,8 +977,8 @@ to find the bound task. Two implications:
 There is no `FLOW_TASK`/`FLOW_PROJECT` env var; the DB binding is sufficient.
 
 A session is "bound" when some task carries its session_id (set by
-`flow do <slug>` at spawn time, or by `flow do --here <slug>`
-retroactively). A session is "dispatch / unbound" when no task does
+`flow do`, `flow auto`, or `flow run playbook` when starting work,
+or by `flow do --here <slug>` retroactively). A session is "dispatch / unbound" when no task does
 — `flow show task` errors with a friendly message.
 
 ## 11. When in doubt
@@ -990,6 +989,6 @@ mis-attributing a progress note. The second-worst outcome is running
 question — far cheaper than fixing a wrong save after the fact.
 
 In a dispatch session (no task bound to this session), also re-check
-§4.14 (substantive-unrelated-work) on every turn. The skill is
+the "Substantive-unrelated-work check" on every turn. The skill is
 responsible for ongoing detection; the SessionStart hook is only a
 one-shot trigger.

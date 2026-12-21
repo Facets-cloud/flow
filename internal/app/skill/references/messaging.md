@@ -1,4 +1,4 @@
-# Message bus — full reference (§4.18)
+# Message bus — full reference
 
 flow's bus is mail between sessions and the human. One SQLite-backed
 store in flow.db. A message is **unread** until consumed by inline delivery,
@@ -48,10 +48,8 @@ flow message user "blocked on your GCP login — state bucket perms broken" --ur
   connector (see below), even when an earlier ask from this task is
   still unseen.
 - Command form: the body is positional (`flow message user "..."`) or
-  `--body "<text>"`, and flags (`--urgent`, `--body`, `--reply-to`,
-  `--options`, `--fyi`) may come in any order — `flow message --urgent user "..."` works too. Any
-  OTHER `--flag` is rejected with an error, never silently stored as the
-  body.
+  `--body "<text>"`, and flags may come in any order. See `flow message --help`. Use
+  `--body "-text"` or put the literal text after `--` if it starts with a dash.
 
 **Headless auto mode — one reporting rule.** A `flow do --auto` agent runs
 with no human watching. Its prompt carries the rule:

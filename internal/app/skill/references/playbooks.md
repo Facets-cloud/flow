@@ -7,13 +7,13 @@
 **Triggers:** "add a playbook", "create a playbook for X",
 "track this as a playbook", "this is something I'll re-run".
 
-**The interview is the whole point** (same philosophy as §4.2 task intake — you interview, then write down what the user said; you do NOT solution during intake).
+**The interview is the whole point** (see "Start a driver". Record what the user said and leave implementation for later).
 
 **Sections to ask, ONE AT A TIME, in this order:**
 
 1. **What?** One sentence describing what each run does.
 2. **Why?** Why this playbook exists and what value it produces.
-3. **Where?** Work_dir for runs (use §6 recipe).
+3. **Where?** Work_dir for runs (see "Work directories").
 4. **Each run does** — concrete steps every invocation performs. Bullet
    form. Replaces "Done when" from task intake.
 5. **Out of scope?** Non-goals. Optional.
@@ -31,18 +31,18 @@
   Skip the question if there are no projects.
 - `--mkdir` if work_dir doesn't exist — use `AskUserQuestion`
   (header: "Create dir?", options: "Yes, create it" / "No, fix the
-  path") same as §6 step 6.
+  path") as described in "Work directories".
 
 **Draft the brief, show to the user**, then use `AskUserQuestion`
 (header: "Brief", options: "Save it" / "Revise") to confirm. Do not
 run `flow add playbook` until the user picks "Save it". Then run it
 and overwrite the stub `brief.md` with the full content (Read once,
-then Edit/Write — same pattern as §5.2). Use the playbook brief
-template from §7.
+then Edit/Write — see "Start a driver"). Use the playbook brief
+template in "Brief templates".
 
 After save, use `AskUserQuestion` (header: "Run it now?", options:
 "Run it now" / "Just save the definition") to offer the first run.
-On "Run it now", proceed to §4.13. On "Just save the definition",
+On "Run it now", follow "Run a playbook" below. On "Just save the definition",
 stop.
 
 ### 4.13 Run a playbook
@@ -51,7 +51,7 @@ stop.
 - "run the X playbook" / "trigger X" / "fire the X playbook"
 - "fire the X agent" (legacy term users may use — playbook is the canonical name)
 - "start a run of X" / "kick off X"
-- "run X autonomously / unattended / in the background" → the `--auto`
+- "run X autonomously / unattended" → the `--auto`
   run mode below
 - A bare `flow run playbook X` typed as command
 
@@ -60,7 +60,7 @@ stop.
 1. Probe binding with `flow show task` (no arg). If it errors with
    `not bound to a task`, this is a dispatch (unbound) session — the
    in-session bind option is available. If it resolves a task, this
-   session is already bound; only the new-tab path is available.
+   session is already bound. Offer a new tab or an unattended run.
 
 2. Use AskUserQuestion to pick the run mode. **Unbound session — four
    options** (header: "Run mode?"):
@@ -82,7 +82,7 @@ stop.
      combine with `--here`. Pick this for unattended / scheduled runs.
      Returns immediately — report that the run was launched and stop
      (don't poll it). Run status surfaces as `auto_run: running |
-     completed | dead` on the run-task (see §4.4's autonomous-mode notes).
+     completed | dead` on the run-task (see Start or resume work on a task's autonomous-mode notes).
 
    **Bound session — three options** (header: "Run mode?", same options
    minus "In this session"): the binary refuses `--here` when the
@@ -96,12 +96,12 @@ stop.
    in this session", "run X in a new tab", "run X autonomously").
 
 4. The command creates a kind=playbook_run task and snapshots the brief
-   in both paths. On the new-tab path it spawns a terminal tab that
+   in every mode. On the new-tab path it spawns a terminal tab that
    boots the flow skill. On the `--here` path it binds the current
    session — your job is to invoke the flow skill yourself and proceed
    against the snapshotted brief at `~/.flow/tasks/<run-slug>/brief.md`.
 
-**Anti-pattern (per §8):** never auto-fire. Manual trigger only. Even if
+**Anti-pattern (per Safety rules):** never auto-fire. Manual trigger only. Even if
 the user mentions a playbook name in passing, do not run it without an
 explicit verb ("run", "trigger", "fire", "start").
 

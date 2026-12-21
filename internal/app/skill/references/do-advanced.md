@@ -50,7 +50,7 @@ self-grant it, and an agent cannot bypass that.
 #### Special case: no supported terminal (Linux outside tmux/zellij/kitty)
 
 flow opens tabs through the terminal it is running in. On macOS that is
-iTerm2, Terminal.app, Warp, Ghostty, kitty, zellij or tmux; on Linux it is
+iTerm2, Terminal.app, Warp, Ghostty, Rex, kitty, zellij or tmux; on Linux it is
 tmux, zellij or kitty only. When none is detected, `flow do` exits 0 and
 prints a handoff instead of a tab:
 
@@ -103,8 +103,8 @@ rather than typed input.
 **Use `--with-file <path>` when:** the instruction is a longer brief
 the user already wrote down (a checklist, a multi-step recipe, a
 one-pager). flow does NOT embed the file contents — it injects
-`read instructions at <abs-path>` and the session uses its Read tool
-to load it. No size limits. Use this whenever the user references a
+the path and checks that the file exists. Keep the file short and readable
+by the receiving session. Use this whenever the user references a
 file ("the brief in ~/notes/X.md", "the checklist at triage.md").
 
 **The flags are mutually exclusive.** If the user mixes them, ask via

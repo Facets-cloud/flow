@@ -44,7 +44,7 @@ and makes filtering useless.
 - `flow update task <ref> --clear-tags` removes all tags from a task.
   Confirm via AskUserQuestion (header: "Clear all tags?", options:
   "Yes, clear all" / "No, name specific tags") before mutating —
-  clearing is destructive and per §8 every state mutation deserves
+  clearing is destructive and per Safety rules every state mutation deserves
   a click.
 - `--clear-tags` and `--remove-tag` are mutually exclusive (clear
   removes everything anyway). `--clear-tags --tag <new>` is allowed

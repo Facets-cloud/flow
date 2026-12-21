@@ -27,7 +27,7 @@ sure the user knows this so they don't worry about losing notes.
 **Delete (permanent):** only when the user explicitly asks to *delete* a
 task or project (e.g. made by mistake) — confirm via AskUserQuestion
 ("Delete?", "Yes, delete `<slug>` for good" / "No, archive instead"),
-then `flow archive --delete <ref>`. It removes the row and its
+then `flow archive --delete task/<slug>` or `flow archive --delete project/<slug>`. It removes the row and its
 tasks/<slug>/ or projects/<slug>/ directory (brief, updates); child tasks
 are detached, not deleted; harness transcripts stay. A project is refused
 while any task, playbook or owner (archived too) is still in it.
@@ -55,8 +55,10 @@ week", "friday review".
 4. `flow list tasks --status backlog --priority high` — what's queued.
 5. `flow workdir list` — surface any workdir that hasn't been used in
    30+ days; mention these as "consider archiving" candidates.
-6. `flow list runs --since monday` — group by playbook slug, count runs,
-   pull each playbook's most-recent run timestamp.
+6. Use `flow list runs --format json` to group runs by playbook. Count runs
+   created since Monday and find the latest using `created_at` from
+   `flow show task <slug> --json`. For recent updates, use
+   `flow list tasks --kind playbook_run --include-done --since monday`.
 
 Produce a digest in this exact shape:
 

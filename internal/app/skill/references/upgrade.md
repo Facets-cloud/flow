@@ -2,7 +2,7 @@
 
 > Loaded on demand from the flow skill's resident core (SKILL.md). This file holds the full workflow; the core keeps a one-line trigger pointing here.
 
-### 4.15 Upgrade flow itself
+### 4.15 Upgrade flow
 
 **Triggers:** "update flow", "upgrade flow", "is there a new version
 of flow", "new flow version", "what version am I on", "what's the
@@ -56,7 +56,8 @@ cannot run or its last attempt failed. The log is
    re-wire the supported hooks for every present harness
    (Claude: the flow plugin files inside `~/.claude/skills/flow/`, never
    `~/.claude/settings.json`; Codex: `$CODEX_HOME/hooks.json`, default
-   `~/.codex`; `--harness claude|codex` limits it to one). (The auto-upgrade path runs the same
+   `~/.codex`). Use `--harness` to limit the refresh to Claude Code
+   (`claude`), Codex (`codex`), Praxis (`prx`), or Antigravity (`antigravity`). (The auto-upgrade path runs the same
    refresh on the next `flow` invocation, but explicit is better and
    surfaces any errors immediately.) The implicit refresh only moves
    forward: it never runs when `FLOW_NO_AUTO_UPGRADE` is set, never

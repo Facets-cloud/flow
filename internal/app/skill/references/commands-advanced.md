@@ -68,7 +68,7 @@ find the follow-ups a task fanned out.
 ### `flow auto`: one-shot auto child
 
 `flow auto "<name>" --brief <file|-> [--slug <s>] [--priority h|m|l]
-[--work-dir <p>] [--mkdir] [--harness claude|codex]` is `flow add task`
+[--work-dir <p>] [--mkdir] [--harness <name>]` is `flow add task`
 (same parent link, project inheritance and auto-watch from a bound
 session) + writing the given text as the child's `brief.md` + `flow do
 --auto`. `--brief -` reads stdin. It refuses with exit 2 when the brief is
@@ -131,9 +131,9 @@ When to use which flag:
   is gated). Also handy for in-progress → backlog to "demote" a task
   you're not actively working on. Setting backlog → in-progress on a
   task with NULL session_id errors with a pointer at `flow do` /
-  `flow do --here` — those are the only paths that attach a session,
-  and the session-id invariant requires one for any non-backlog
-  status. Setting status to a value it already has is a no-op.
+  `flow do --here`. Starting work with `flow auto` or
+  `flow run playbook` also attaches a session. Any non-backlog status
+  requires a session ID. Setting status to a value it already has is a no-op.
 - **`--priority <p>`** — change a task or project priority. Same enum
   as creation: high|medium|low.
 - **`--terminal-group <name>` / `--clear-terminal-group`** (project) —
@@ -148,7 +148,7 @@ When to use which flag:
 - **`--due-date <date>` / `--clear-due`** — set or clear the due date.
   Date formats: `YYYY-MM-DD`, `today`, `tomorrow`, weekday names, `Nd`.
 - **`--waiting "<X>"` / `--clear-waiting`** — set or clear the
-  `waiting_on` freeform note (see §4.6). Status stays in-progress;
+  `waiting_on` freeform note (see Waiting on someone). Status stays in-progress;
   the note is just there to remind the user.
 
 There is **no** `--session-id` flag. The session_id is owned by

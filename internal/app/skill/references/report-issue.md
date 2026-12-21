@@ -79,4 +79,4 @@ user's own project is not a flow bug — don't offer.
      file it manually: `https://github.com/<repo>/issues/new`.
 6. **Record.** Save the issue URL (or "drafted, filed manually") as a progress
    note on the current task: `tasks/<slug>/updates/YYYY-MM-DD-reported-<kebab>.md`
-   (§4.5 format). If the bug blocks the task, also set `waiting_on` (§4.6).
+   (Save a progress note format). If the bug blocks the task, also set `waiting_on` (Waiting on someone).

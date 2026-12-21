@@ -238,7 +238,7 @@ func sessionStartBody(payload hookPayload) string {
 			"you don't recognize, a question about who someone is, a request for org context). "+
 			"Throughout the session, if the user shares a durable fact about themselves, "+
 			"the org, products, processes, or business, append it to the matching kb "+
-			"file on the fly — no permission needed — per the flow skill's §4.10.",
+			"file on the fly — no permission needed — as described in the skill’s Knowledge-base facts section.",
 		slug,
 	)
 
@@ -297,7 +297,7 @@ func appendStaleVersionHint() string {
 	}
 	return fmt.Sprintf(
 		" flow-version-stale: %s — the running flow binary is %s but a newer release is available. "+
-			"When natural, offer the user an upgrade (`flow upgrade`) per skill §4.15 (Upgrade flow itself). "+
+			"When natural, offer the user an upgrade (`flow upgrade`) per the skill’s Upgrade flow section. "+
 			"Do not interrupt active work to push this; surface it at a pause.",
 		latest, Version,
 	)
@@ -364,7 +364,7 @@ func ambientSkillHint() string {
 		"Load the `flow` skill now — " + flowSkillHow() + " — and let it run alongside the " +
 		"conversation. When the user states work they want done in this session, start a task " +
 		"via flow FIRST; brainstorm inside it (brainstorming, planning and debugging skills run inside " +
-		"the task). Follow the skill's §4.2 \"Start a driver\": one interaction asking the goal (if " +
+		"the task). Follow the skill's Start a driver section: one interaction asking the goal (if " +
 		"unstated) and which project it belongs to (AskUserQuestion if your harness has it, else ask in " +
 		"chat), route to an existing flow task only when its goal really matches, else create one and " +
 		"bind this session to it. The user's work belongs in flow — don't silently proceed in an " +
@@ -378,7 +378,7 @@ func ambientSkillHint() string {
 		"this conversation alone are very likely already documented there — and not " +
 		"only in active work: when the reference points at past work, also consult " +
 		"done and archived tasks/projects (which need explicit `--status done` / " +
-		"`--include-archived` flags on the list commands). The skill's §4.10 governs " +
+		"`--include-archived` flags on the list commands). The skill's Knowledge-base facts section covers " +
 		"how to lazy-load these without reading them eagerly every turn."
 	return hint + appendStaleVersionHint() + busHumanPendingNotice()
 }
@@ -486,7 +486,7 @@ func cmdHookUserPromptSubmit(args []string) int {
 		role = " [driver]"
 	}
 	anchor := fmt.Sprintf(
-		"flow session → task %q (%s)%s. Per §4.11/§4.7: if this prompt is "+
+		"flow session → task %q (%s)%s. See Scope-creep detection and Mark done in the skill. If this prompt is "+
 			"unrelated work, offer a new task; if it signals the task is done, "+
 			"offer to close it out. Else proceed silently.",
 		t.Name, t.Slug, role,

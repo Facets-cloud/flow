@@ -164,8 +164,8 @@ func TestHookUserPromptSubmitBoundEmitsAnchor(t *testing.T) {
 	for _, want := range []string{
 		"Redesign Billing Page", // task name
 		"redesign-billing-page", // slug
-		"§4.11",
-		"§4.7",
+		"Scope-creep detection",
+		"Mark done",
 		"new task",
 		"close it out",
 	} {

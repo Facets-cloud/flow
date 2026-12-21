@@ -221,11 +221,11 @@ func buildCloseoutSweepPrompt(slug, projectSlug string) string {
 		"You are running an automated close-out sweep for completed flow task %q.\n\n"+
 			"%s"+
 			"## Steps\n\n"+
-			"1. "+flowSkillStep()+". This loads §4.10 (KB rules) and §4.5 (update-file shape).\n\n"+
+			"1. "+flowSkillStep()+". See Knowledge-base facts and Save a progress note.\n\n"+
 			"2. Run: flow transcript %s\n"+
 			"   This prints the conversation transcript from the task's agent session. Read it carefully end to end.\n\n"+
 			"3. KB sweep — strict bar, distill the essence.\n\n"+
-			"   For each of these five files, ask: across the WHOLE transcript, is there a durable fact about the user, their org, products, processes, or business that belongs there per §4.10's bucket table AND meets ALL three bars below?\n"+
+			"   For each of these five files, ask: across the WHOLE transcript, is there a durable fact about the user, their org, products, processes, or business that belongs there in the Knowledge-base facts table AND meets ALL three bars below?\n"+
 			"     - %s/kb/user.md\n"+
 			"     - %s/kb/org.md\n"+
 			"     - %s/kb/products.md\n"+
@@ -237,8 +237,8 @@ func buildCloseoutSweepPrompt(slug, projectSlug string) string {
 			"     c. **Future-relevant** — a future agent session would change a decision because of it. If you can't picture that, skip.\n\n"+
 			"   Most task transcripts contribute nothing to the KB. Mechanical work, narrow bug fixes, local refactors, routine debugging — these almost never produce KB entries. The expected answer for most files on most tasks is 'no'. Don't reach.\n\n"+
 			"4. Writing KB entries — INTERPRET the essence; do not transcribe.\n\n"+
-			"   This is the close-out mode of §4.10 and is DIFFERENT from real-time scoop. In real-time scoop you capture what the user just said, mostly verbatim, because it's a single fresh fact. Here you've read the whole conversation — your job is to SYNTHESIZE: pull out the durable insight in compact paraphrase, in your own words, capturing the essence and (where helpful) the why. Avoid quote dumps. One concise dated bullet per insight.\n\n"+
-			"   For each KB file you decide needs an entry, Read it first to check for duplicates (in any form — paraphrase, near-duplicate, superset). If something similar already exists, skip; do not append. Append using the §4.10 entry format: one dated bullet per insight, your own paraphrase capturing the essence, never invent or embellish beyond what the transcript supports.\n\n",
+			"   This is the close-out mode in Knowledge-base facts and is DIFFERENT from real-time scoop. In real-time scoop you capture what the user just said, mostly verbatim, because it's a single fresh fact. Here you've read the whole conversation — your job is to SYNTHESIZE: pull out the durable insight in compact paraphrase, in your own words, capturing the essence and (where helpful) the why. Avoid quote dumps. One concise dated bullet per insight.\n\n"+
+			"   For each KB file you decide needs an entry, Read it first to check for duplicates (in any form — paraphrase, near-duplicate, superset). If something similar already exists, skip; do not append. Append using the Knowledge-base facts entry format: one dated bullet per insight, your own paraphrase capturing the essence, never invent or embellish beyond what the transcript supports.\n\n",
 		slug, mindset, slug, root, root, root, root, root,
 	)
 
@@ -250,7 +250,7 @@ func buildCloseoutSweepPrompt(slug, projectSlug string) string {
 				"   This task is attached to project %q. The project log is local and lives next to the work, so a richer entry is fine — capture what got decided, what shipped, what was tried, what's now open. Sibling-task sessions will read this to catch up.\n\n"+
 				"   Write ONE file at:\n"+
 				"     %s/projects/%s/updates/YYYY-MM-DD-<kebab-title>.md\n"+
-				"   Shape per skill §4.5: roughly two paragraphs (can stretch a little if there's real substance). Paragraph 1: what got decided / learned / shipped at the project level. Paragraph 2: what is next or now open. Optional trailing 'Blocked on: <X>' line.\n\n"+
+				"   Use the format in Save a progress note. roughly two paragraphs (can stretch a little if there's real substance). Paragraph 1: what got decided / learned / shipped at the project level. Paragraph 2: what is next or now open. Optional trailing 'Blocked on: <X>' line.\n\n"+
 				"   The (still real, but looser) bar: write ONLY if the session moved the project forward — a decision was made, something shipped, a learning emerged, a blocker was added/removed, an approach was chosen, etc. Skip when the work was purely mechanical with no project-level narrative (e.g. a single typo fix). Do NOT write a template or a 'task X was marked done' summary. The goal is something a sibling-task session would actually want to read; if you can't picture that, skip.\n\n",
 			projectSlug, root, projectSlug,
 		)
