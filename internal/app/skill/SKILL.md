@@ -248,45 +248,7 @@ Auto and playbook runs do their own work.
 
 ### 4.5 Save a progress note
 
-Offer to save a note at natural checkpoints in interactive work.
-
-**Triggers:** "save a note", "log progress", "write an update", "note
-that…", "record that I…", "document that I just…".
-
-**Recipe:**
-
-1. Compose a filename: `YYYY-MM-DD-<kebab-short-title>.md`. The kebab
-   title is 3–5 words summarizing the note. Use today's date.
-2. Compose the note content. **Under 10 lines.** Exactly two paragraphs
-   plus an optional blockers line:
-   - Paragraph 1: what got done. Specific. No hedging.
-   - Paragraph 2: what's next or what the user is thinking about next.
-   - Optional blockers: "Blocked on: <X>" if applicable.
-3. **When a person is present, show them the filename and content.** Confirm (header: "Save note?", options: "Save it" /
-   "Revise"). Auto runs write their own results directly.
-4. Determine the entity:
-   - For a **regular task**, notes go under
-     `~/.flow/tasks/<slug>/updates/`. Slug from `flow show task` (no
-     arg, reverse-lookup) or asked.
-   - For a **playbook run**, notes ALSO go under
-     `~/.flow/tasks/<run-slug>/updates/` (runs are tasks).
-   - For a **playbook definition**, notes go under
-     `~/.flow/playbooks/<slug>/updates/` for cross-invocation observations
-     ("noticed flaky output when X", "next iteration should consolidate
-     steps 2 and 3"). Use this when capturing things that should inform
-     the playbook itself, not a single run.
-   - For an **owner**, notes go under `~/.flow/owners/<slug>/updates/` —
-     this is the owner's cross-tick **journal** (Owners). Each headless
-     tick reads the recent notes here to recover what it dispatched and
-     what to check, and appends a new note before exiting. Same `updates/`
-     convention as tasks and playbooks.
-5. Create
-   `~/.flow/tasks/<slug>/updates/<filename>.md` with the confirmed
-   content. If the user is noting project-level progress, use
-   `~/.flow/projects/<slug>/updates/` instead.
-6. Confirm to the user: "saved: <absolute path>".
-
-Do NOT run any `flow` command for this — updates are just files.
+For progress notes, read **references/templates.md** for the format and where to save them.
 
 ### 4.6 Waiting on someone
 
@@ -329,53 +291,7 @@ recipe. Archive keeps briefs and updates. Permanent deletion requires
 explicit authorization. Check the entity before using `--delete`.
 ### 4.10 Knowledge-base facts
 
-A **passive** workflow — runs alongside every other, continuously, without
-the user asking. The KB is five markdown files under `~/.flow/kb/` (seeded
-by `flow init`), surfaced under the `kb:` section of `flow show`:
-
-| Bucket file | Holds — record when the user says… |
-|---|---|
-| `user.md` | user role/prefs/working style/constraints — "I'm the / I prefer / I always / I never" |
-| `org.md` | company/team/people — "our team / my manager is / <name> is / reports to" |
-| `products.md` | what the org ships — "our product / we ship / feature X / next release" |
-| `processes.md` | how the org works — "we use X for / our process / every Friday / review rule" |
-| `business.md` | customers/model/revenue — "our customers / <customer> asked / contract / margin" |
-
-**The scoop rule: append without asking.** On hearing a durable fact,
-Read the matching file, check it's not already there, and append an
-entry — never pause to ask "should I record this?". Then announce quietly:
-`> noted in kb/org.md: "<short paraphrase>"`.
-
-**Entry format (exact):** `- YYYY-MM-DD — <short quote or paraphrase>` —
-one terse line, quote the user's words; a list ("products are A, B, C")
-becomes one entry per item.
-
-**Guardrails (non-negotiable):**
-1. **Only durable facts.** "I'm tired today" no; "I prefer async" yes. When in doubt, don't.
-2. **Deduplicate** — Read first; don't append a fact (even paraphrased) that's already there.
-3. **Never invent** — only what the user literally said or clearly implied.
-4. **Never edit existing entries** — append-only log; a changed fact is a new dated entry.
-5. **One bucket per fact** — if it fits two, pick the more specific; don't cross-post.
-6. **Privacy** — if the user inits a git repo in `~/.flow/`, remind them to `.gitignore` `kb/`.
-
-**Reading is lazy; writing stays eager.** KB files are NOT loaded at
-session start (the hook and Execution-session bootstrap skip them). Read at most the one file you
-need, on demand, when the question actually needs it — a person/product/
-customer name you don't know (`org`/`products`/`business`), reflecting the
-user's style in a brief/note (`user`), "how do we usually do X?"
-(`processes`), or unfamiliar terminology in a brief/CLAUDE.md. Do NOT read
-when just relaying a one-shot mutation, on a purely mechanical task, or if
-you already read it this session with nothing new written. Writing needs
-no prior load.
-
-**Auxiliary files in entity directories** (any `.md` in `tasks/<slug>/`,
-`projects/<slug>/`, `playbooks/<slug>/` other than `brief.md`/`updates/`)
-surface under `flow show`'s `other:` section — same lazy-load discipline,
-load on demand.
-
-**Past work is referenceable:** `flow list` defaults to active rows; use
-`--status done` / `--include-archived` for the rest. `flow show task` and
-`flow transcript` work on done/archived tasks too.
+Append durable facts without asking. Read knowledge-base files only when needed. See **references/templates.md** for the rules and format.
 
 ### 4.11 Scope-creep detection
 
@@ -524,77 +440,7 @@ deferred-section prompt (Execution-session bootstrap).
 
 ## 9. Execution-session bootstrap
 
-**If you are the execution session spawned by `flow do`:**
-
-Do ALL of the following in order, before touching any code or
-proposing any plan:
-
-1. **Load the Flow skill.** Use your harness's skill capability or read
-   the installed `SKILL.md`.
-
-2. **Load the task context:**
-   ```
-   flow show task
-   ```
-   From its output, read:
-   - The file at the `brief:` path (the task brief — the problem
-     statement the user captured when creating this task).
-   - Every file listed under `updates:` (prior progress notes, in
-     chronological order — skim for blockers and decisions).
-
-   **Do NOT read the `kb:` files at bootstrap.** They're lazy-loaded
-   on demand — see Knowledge-base facts for when to read them.
-
-   **If `flow show task` indicates `kind: playbook_run`:** also run
-   `flow show playbook <playbook-slug>` first (for context: the playbook's
-   intent and recent runs). Note any files under its `other:` section —
-   they're sidecar references you can load on demand. Then read your
-   task's `brief.md` — that's the snapshot taken when this run started,
-   and it's your authoritative instructions. The playbook's live
-   `brief.md` may have evolved since; you don't need to re-read it.
-
-   **Files listed under `other:`** in any `flow show` output are sidecar
-   references (research notes, decision trees, design docs). Do **not**
-   read them eagerly; read on demand when the brief, user input, or the
-   work makes them relevant (same lazy-load rule as KB files, Knowledge-base facts).
-
-3. **Load project context if listed.** Run `flow show project <project-slug>`
-   and read its brief and the last 3 project updates listed. Search the full
-   update list by topic and read any older notes the task needs. Before
-   departing from an earlier decision, search older project notes and
-   read the relevant decision. Older notes stay available in the list.
-
-4. **Load repo conventions.** Read `CLAUDE.md` or `AGENTS.md` in your `work_dir`
-   and any nested instruction files in subdirectories you plan to modify. These are authoritative for build commands,
-   test commands, style, and gotchas — they override any assumption
-   you might make from the brief.
-
-5. **Only then begin work.** Follow **Session modes and decisions** for
-   unclear sections or missing acceptance criteria.
-
-**Throughout the session**, watch for new KB-worthy facts per Knowledge-base facts and
-append them to the matching `kb/*.md` file on the fly — no permission
-needed, no interview required. Just write and quietly note what you
-recorded. And lazy-read any kb file when you hit a question that
-actually needs that context — not before.
-
-### Deferred-section prompt
-
-If any section body in your brief is the literal `*Deferred — fill in at
-task start.*` or `*Deferred*`, apply **Session modes and decisions**. If a person is present, offer:
-
-- **Fill in now** — run a short interview for just the missing
-  sections (Why, Done when, Out of scope, Open questions). Save the
-  filled-in brief by overwriting the existing `brief.md`.
-- **Skip — proceed** — accept that scope is implicit. Reasonable for
-  small/known tasks.
-
-This shifts the intake burden from intake-time to task-start-time, where
-the user has more context.
-
-Applies only to regular tasks (kind=regular). Playbook-run briefs are
-snapshots and should not be edited; if the live playbook brief had
-deferred sections, those should have been resolved at playbook intake.
+Follow the session-start instructions. See **references/do-advanced.md** for the checklist or deferred brief sections.
 
 ### Cross-task transcripts & field edits
 
