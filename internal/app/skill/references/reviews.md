@@ -47,7 +47,7 @@ week", "friday review".
 
 **Recipe:**
 
-1. `flow list tasks --status done --since monday` — what shipped.
+1. `flow list tasks --status done --since monday` — done tasks updated since Monday. Verify completion dates before listing work as shipped this week.
 2. `flow list tasks --status in-progress` — what's still in flight. For
    each one, read the newest file in its `updates/` directory (via the
    `Read` tool) to summarize the latest state in 1 line.
@@ -55,8 +55,9 @@ week", "friday review".
 4. `flow list tasks --status backlog --priority high` — what's queued.
 5. `flow workdir list` — surface any workdir that hasn't been used in
    30+ days; mention these as "consider archiving" candidates.
-6. `flow list runs --since monday` — group by playbook slug, count runs,
-   pull each playbook's most-recent run timestamp.
+6. `flow list tasks --kind playbook_run --include-done --since monday` lists updated runs.
+   For run counts and most recent starts, group `flow list runs --format json`
+   by playbook and use only runs whose `created_at` in `flow show task <slug> --json` is since Monday.
 
 Produce a digest in this exact shape:
 

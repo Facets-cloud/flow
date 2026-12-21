@@ -56,7 +56,7 @@ cannot run or its last attempt failed. The log is
    re-wire the supported hooks for every present harness
    (Claude: the flow plugin files inside `~/.claude/skills/flow/`, never
    `~/.claude/settings.json`; Codex: `$CODEX_HOME/hooks.json`, default
-   `~/.codex`; `--harness claude|codex` limits it to one). (The auto-upgrade path runs the same
+   `~/.codex`; `--harness claude|codex|prx|antigravity` limits it to one). (The auto-upgrade path runs the same
    refresh on the next `flow` invocation, but explicit is better and
    surfaces any errors immediately.) The implicit refresh only moves
    forward: it never runs when `FLOW_NO_AUTO_UPGRADE` is set, never
