@@ -396,6 +396,40 @@ func TestBroadcastFanoutToWatchers(t *testing.T) {
 	}
 }
 
+// A broadcast nobody listens to is a silent no-op: exit 0, no output on
+// stdout or stderr, no bus rows. Covers both "no watchers at all" and
+// "only a self-watch" (which fan-out skips).
+func TestBroadcastNoWatchersIsSilent(t *testing.T) {
+	setupFlowRoot(t)
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-sender")
+	db := openFlowDB(t)
+	mkBusTask(t, db, "task-a", "sid-sender")
+
+	check := func(label string) {
+		t.Helper()
+		out := captureStdout(t, func() {
+			if rc := cmdBroadcast([]string{"nobody is listening"}); rc != 0 {
+				t.Fatalf("%s: broadcast rc != 0", label)
+			}
+		})
+		if out != "" {
+			t.Errorf("%s: broadcast with no listeners printed %q, want silence", label, out)
+		}
+		if self, _ := flowdb.PendingForTask(db, "task-a"); len(self) != 0 {
+			t.Errorf("%s: sender inbox = %+v", label, self)
+		}
+		if human, _ := flowdb.PendingForHuman(db, "user"); len(human) != 0 {
+			t.Errorf("%s: human feed = %+v", label, human)
+		}
+	}
+	check("no watchers")
+
+	if err := flowdb.AddWatch(db, "user/task-a", "task-a"); err != nil {
+		t.Fatal(err)
+	}
+	check("self-watch only")
+}
+
 func TestInboxAsAssigneeAndJSON(t *testing.T) {
 	setupFlowRoot(t)
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
