@@ -1,15 +1,13 @@
 # Driver delegation: spawning auto children
 
 There is always a task the user drives interactively (`flow do <slug>`).
-That bound session is the **driver**. Inside it you should carve smaller
-deterministic subtasks off to headless `flow auto` children yourself,
-instead of waiting for the user to type "flow auto" each time.
+That bound session is the **driver**. Use the small-change rule in SKILL.md before launching a headless helper.
 
 ```
 user -> flow do <task>              (interactive, unchanged)
         driver session (bound)
-        |- design, ascii, decisions, quick answers  -> inline with the user
-        |- deterministic subtask                    -> flow auto child, announce it
+        |- design, decisions, answers, small changes -> inline with the user
+        |- larger agreed change                     -> flow auto helper
         |     child: headless -> flow message user/<driver> at milestones
         |            -> writes findings as an update note -> flow done
         |- inbox event wakes the driver -> verify the result -> report
@@ -24,7 +22,7 @@ and playbook runs never get it.
 
 Every interactive task is a driver (the `driver` tag is optional and
 changes nothing). It owns its outcome end to end and is the single place
-the user talks to. Use the delegation criteria in driver.md.
+the user talks to. Use the delegation criteria in SKILL.md.
 Never use the harness's built-in Agent/subagent tool for it: a flow child
 has its own task, brief, transcript and close-out sweep.
 
@@ -33,14 +31,12 @@ has its own task, brief, transcript and close-out sweep.
            ├─ talk, design, decisions
            ├─ verify every child result
            ├─ live/prod applies
-           └─ everything else → flow auto children
+           └─ larger changes → flow auto children
                   child dead → driver inbox gets a crash notice
 ```
 
 ### Driver habits
 
-- **Never idle.** While children run, work the user's open decisions or
-  the next piece of design. Do not sit waiting for a child.
 - **Lead with what changed.** When child mail arrives or the user comes
   back ("status", "what happened"), open with done / blocked / dead
   children before anything else. A dead child arrives as a crash notice
@@ -87,8 +83,7 @@ judgment calls from the user mid-way:
    session auto-watches it), writes brief.md, and launches
    `flow do --auto`. Optional: `--priority`, `--work-dir`, `--mkdir`,
    `--harness`. It refuses with no brief, or a blank one.
-3. Mention running work by plain name only when it matters. Do not ask
-   permission first, and keep working on the main thread.
+3. Mention running work by plain name only when it matters. End the turn once the helper starts so the user can continue the conversation.
 4. The child reports with `flow message user/<driver>`; harness wake
    brings each report to you (Message bus): pop in the foreground when a
    flow-bus notice asks for it. Act on inline mail directly. No listener to arm.
@@ -168,12 +163,36 @@ everything the child would otherwise have to discover:
 - 2-3 example commands in the right shape
 - the steps, in order
 
-Keep the brief small. Pasting a whole skill doesn't help. In the
-For a smaller model, provide precise input paths and verification steps.
+Keep the brief small. Pasting a whole skill doesn't help.
 
-For a tiny job (a skill wording change, a one-line fix) the prep pass
-costs more than it saves. Skip it and give the child the normal brief,
-or ask the user which model they want.
+## Complete launch example
+
+Run this from the repository in the driver chat after agreeing the goal
+and finish criteria. Adapt the work name, unique slug and brief to match.
+
+```sh
+brief_file=$(mktemp) && cat > "$brief_file" <<'BRIEF' &&
+# Add CSV export
+
+## Goal
+Add CSV export for the current filtered task list.
+
+## Where
+Use the repository and branch where this ran. Find the task list command and its tests.
+
+## Done when
+CSV preserves the active filters, includes a header, and escapes commas,
+quotes and newlines. Cover those cases with tests and run the app suite.
+
+## Gates
+Keep changes local. Ask the parent before any push, PR or deployment.
+
+## Report
+Follow the auto-run prompt for parent messages and the result note.
+Write the result before marking your task done.
+BRIEF
+flow auto "Add CSV export" --slug add-csv-export --work-dir "$PWD" --brief "$brief_file"
+```
 
 ## Child brief template
 

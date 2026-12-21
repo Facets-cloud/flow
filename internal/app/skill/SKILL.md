@@ -138,14 +138,16 @@ Do not auto-run `flow do` after listing. Wait for the user to pick.
 ### 4.2 Start a driver
 
 Use this when the person states work they want done, in any words.
-In an existing driver chat, skip intake and use New goals in an existing chat.
-For a one-off question, look up what you need and answer directly without setup.
-If the cause is known, one small change in one place fixes it, and a
-quick check proves it, make the fix, check it and say what changed.
-Do this in new and existing sessions without creating a task or asking
-about a project. If it grows into sustained work, pause, explain
-what changed and use this intake. Get permission for push, deploy, delete
-and other gated actions. Use the same intake for explicit task tracking.
+A question asks for an answer. Look up the cause and offer a fix when
+appropriate. Change files only when asked or given a yes, even for one line.
+
+Do a small change, including an addition, directly when the request is
+clear, needs no user decision, touches one or two files, and can be made
+and checked in a couple of minutes. Skip planning, delegation, task and
+project setup, and saving a record. Say what changed, how you checked
+it, and mention any files left uncommitted. If it turns out larger, stop
+and use this intake, or New goals in an existing chat for a bound driver.
+Get permission for push, deploy, delete and other gated actions. Use the same intake for explicit task tracking.
 For backlog capture, skip routing and binding.
 
 **Intake (one task unless asked for a batch):**
@@ -182,8 +184,7 @@ For backlog capture, skip routing and binding.
 #### New goals in an existing chat
 
 An existing driver chat takes the next goal, even if the work changes.
-Do one-step fixes directly. For larger work, ask once for agreement on
-the new goal and finish criteria. Apply the same acceptance rule as
+For larger work, ask once for agreement on the new goal and finish criteria. Apply the same acceptance rule as
 intake. Save the agreed criteria in a dated
 brief entry before building, then add the result when finished. Preserve earlier
 entries. Reopen a closed driver with `flow update task <slug> --status
@@ -250,14 +251,14 @@ follow it: progress note → `flow transcript` handoff file → re-pin with
 `flow do <slug> --harness <h> --fresh --with-file <handoff>`.
 ### 4.4a Driver tasks & delegation (auto children)
 
-Do one-step fixes yourself. Hand every other change to a `flow auto`
+Handle small changes yourself. Hand larger changes to a `flow auto`
 helper, while you handle lookup, design, decisions and verification.
 Use only flow helpers and never let a helper spawn another one.
 
 Stay available to the person. Start the helper, say in one line what is
 being done, and end the turn. Never wait, poll or sleep for a helper.
 A new request is the next goal. Send changes to running work to its
-helper. Verify and report the result when it arrives.
+helper. Verify, save and report the result when it arrives.
 
 Read references/driver.md for running the conversation and
 **references/delegation.md** for launching, writing a child brief or recovering a failed launch.
@@ -409,9 +410,8 @@ Check tasks and playbook runs on each turn when work changes direction. One-off 
 read-only lookups, and debugging that supports the brief can stay here.
 
 - **Bound driver.** Add new work as the next goal of this driver.
-- **Unbound dispatch.** Handle one-step fixes directly. Set up sustained
-  work before design, planning or debugging using Start a driver. An
-  existing task bound elsewhere needs its own session.
+- **Unbound dispatch.** Use Start a driver for small changes and sustained work.
+  An existing task bound elsewhere needs its own session.
 - **Playbook run or auto worker.** Stay within the brief. Auto workers
   record new work for the parent
   to route and report a blocker if it is required for completion.

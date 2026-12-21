@@ -95,7 +95,7 @@ const driverPromptReminder = "You are the DRIVER for %s. Stay available for user
 // SessionStart, from `flow do --here`, and when the bound task is tagged
 // driver mid-session. Full recipe: skill references/delegation.md.
 func driverRoleBlock() string {
-	return " flow DRIVER task: you own this task's outcome end to end. Do one-step fixes yourself; hand every other change to a `flow auto` helper. Write a brief (goal, where, Done when, gates, report " +
+	return " flow DRIVER task: you own this task's outcome end to end. Handle small changes directly and hand larger ones to a `flow auto` helper. See Start a driver for the size rule. Write a brief (goal, where, Done when, gates, report " +
 		"via flow message, never block waiting for a reply (it reaches your inbox; " +
 		"act on inline mail and pop only when a notice asks)) then `flow auto \"<name>\" --slug <s> " +
 		"--brief <file>`; list running work by its plain name. " +

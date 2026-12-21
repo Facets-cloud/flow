@@ -255,8 +255,8 @@ func TestSkillHandlesScopeChanges(t *testing.T) {
 	for _, want := range []string{
 		"Scope-creep detection",
 		"Check tasks and playbook runs on each turn",
-		"Handle one-step fixes directly.",
-		"Set up sustained",
+		"Use Start a driver for small changes and sustained work.",
+		"An existing task bound elsewhere needs its own session.",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing %q", want)

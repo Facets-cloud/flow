@@ -161,7 +161,7 @@ func TestUnboundHintIsTaskFirst(t *testing.T) {
 	setupFlowRoot(t)
 	clearSessionEnv(t)
 	ctx := busHookContext(t, captureStdout(t, func() { cmdHookSessionStart(nil) }))
-	for _, want := range []string{"Handle a small one-step fix directly", "brainstorm inside it", "Start a driver"} {
+	for _, want := range []string{"Handle a small change directly", "brainstorm inside it", "Start a driver"} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("unbound hint missing %q:\n%s", want, ctx)
 		}

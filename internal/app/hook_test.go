@@ -41,7 +41,7 @@ func TestHookSessionStartUnboundEmitsAmbientHint(t *testing.T) {
 		"knowledge base",
 		"use a question tool if available",
 		"existing flow task",
-		"Handle a small one-step fix directly",
+		"Handle a small change directly",
 		// Hint substitutes the actual flowRoot() so paths reflect
 		// $FLOW_ROOT (default ~/.flow). Match the suffix only.
 		"/kb/ holds durable facts",

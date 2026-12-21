@@ -8,7 +8,7 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
-The current skill handles small one-step fixes directly. Use the task
+The current skill handles small additions and fixes directly. Use the task
 intake only for requested tracking or sustained work.
 
 ## v0.1.0
