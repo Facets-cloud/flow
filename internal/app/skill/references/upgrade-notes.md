@@ -9,8 +9,9 @@
 > Each section is a release tag (`## Unreleased` until it ships). Only
 > changes that alter how an agent should behave belong here.
 
-## Unreleased
+## v0.1.12
 
+- `flow broadcast` prints nothing when nobody watches the task.
 - `flow message` to a done or archived task now errors. Use `flow message <assignee>/<task> "<body>" --wake` to request a resume for an in-progress task that is Down.
 - For timed or external waits, prefer `flow remind` and end the turn after arming it.
 - Use `flow remind in 30m --with "<instruction>"` for a one-shot task wake. Done tasks reopen when the reminder rings.
