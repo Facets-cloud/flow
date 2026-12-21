@@ -2,23 +2,36 @@ package app
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"html"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
+	"testing"
 )
 
-const reminderClockLabel = "cloud.facets.flow.remind"
+func reminderClockLabel(root string) string {
+	sum := sha256.Sum256([]byte(root))
+	return fmt.Sprintf("cloud.facets.flow.remind.%x", sum[:4])
+}
 
 var installReminderClock = ensureReminderClock
 
 func ensureReminderClock(root string) error {
+	if testing.Testing() {
+		return nil
+	}
 	root, err := filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+	root, err = filepath.EvalSymlinks(root)
 	if err != nil {
 		return err
 	}
@@ -47,12 +60,13 @@ func ensureReminderClock(root string) error {
 }
 
 func installLaunchdReminder(home, root, bin string) error {
+	label := reminderClockLabel(root)
 	escape := html.EscapeString
 	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>%s</string>
-<key>ProgramArguments</key><array><string>%s</string><string>remind</string><string>tick</string></array>
+<key>ProgramArguments</key><array><string>%s</string><string>__remind-tick</string></array>
 <key>StartInterval</key><integer>60</integer>
 <key>EnvironmentVariables</key><dict>
 <key>FLOW_ROOT</key><string>%s</string>
@@ -62,15 +76,15 @@ func installLaunchdReminder(home, root, bin string) error {
 <key>StandardOutPath</key><string>%s</string>
 <key>StandardErrorPath</key><string>%s</string>
 </dict></plist>
-`, reminderClockLabel, escape(bin), escape(root), escape(home), escape(os.Getenv("PATH")),
+`, label, escape(bin), escape(root), escape(home), escape(os.Getenv("PATH")),
 		escape(filepath.Join(root, "reminder-stdout.log")), escape(filepath.Join(root, "reminder-stderr.log")))
-	path := filepath.Join(home, "Library", "LaunchAgents", reminderClockLabel+".plist")
+	path := filepath.Join(home, "Library", "LaunchAgents", label+".plist")
 	changed, err := writeReminderUnit(path, plist)
 	if err != nil {
 		return err
 	}
 	domain := "gui/" + strconv.Itoa(os.Getuid())
-	target := domain + "/" + reminderClockLabel
+	target := domain + "/" + label
 	if exec.Command("launchctl", "print", target).Run() == nil {
 		if !changed {
 			return nil
@@ -87,13 +101,15 @@ func installSystemdReminder(home, root, bin string) error {
 	if config == "" {
 		config = filepath.Join(home, ".config")
 	}
-	unit := filepath.Join(config, "systemd", "user", reminderClockLabel)
+	label := reminderClockLabel(root)
+	unit := filepath.Join(config, "systemd", "user", label)
 	specifierEscape := func(value string) string { return strings.ReplaceAll(value, "%", "%%") }
 	quote := func(value string) string { return strconv.Quote(specifierEscape(value)) }
 	service := fmt.Sprintf(`[Service]
 Type=oneshot
-ExecStart=:%s remind tick
-Environment=%s %s %s
+ExecStart=:%s __remind-tick
+Environment=%s %s
+Environment=%s
 StandardOutput=append:%s
 StandardError=append:%s
 `, quote(bin), quote("FLOW_ROOT="+root), quote("HOME="+home), quote("PATH="+os.Getenv("PATH")),
@@ -106,18 +122,26 @@ AccuracySec=1s
 [Install]
 WantedBy=timers.target
 `
-	if _, err := writeReminderUnit(unit+".service", service); err != nil {
+	serviceChanged, err := writeReminderUnit(unit+".service", service)
+	if err != nil {
 		return err
 	}
-	if _, err := writeReminderUnit(unit+".timer", timer); err != nil {
+	timerChanged, err := writeReminderUnit(unit+".timer", timer)
+	if err != nil {
 		return err
 	}
-	return runReminderClockCommand("systemctl", "--user", "enable", "--now", reminderClockLabel+".timer")
+	if !serviceChanged && !timerChanged && exec.Command("systemctl", "--user", "is-active", "--quiet", label+".timer").Run() == nil {
+		return nil
+	}
+	return runReminderClockCommand("systemctl", "--user", "enable", "--now", label+".timer")
 }
+
+// Keep the installed PATH until another job setting actually changes.
+var reminderPATHLine = regexp.MustCompile(`(?m)^(<key>PATH</key><string>[\s\S]*?</string>|Environment="PATH=.*")\n`)
 
 func writeReminderUnit(path, contents string) (bool, error) {
 	prev, err := os.ReadFile(path)
-	if err == nil && bytes.Equal(prev, []byte(contents)) {
+	if err == nil && bytes.Equal(reminderPATHLine.ReplaceAll(prev, nil), reminderPATHLine.ReplaceAll([]byte(contents), nil)) {
 		return false, nil
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

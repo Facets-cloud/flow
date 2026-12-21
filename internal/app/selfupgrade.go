@@ -170,7 +170,7 @@ func selfUpgradeOffReason(execPath string) string {
 // selfUpgradeTrigger reports whether cmd may start an automatic upgrade.
 func selfUpgradeTrigger(cmd string) bool {
 	switch cmd {
-	case "__auto-exec", "__owner-tick", selfUpgradeArg, "upgrade",
+	case "__auto-exec", "__owner-tick", "__remind-tick", selfUpgradeArg, "upgrade",
 		"--version", "-v", "version", "-h", "--help", "help":
 		return false
 	}

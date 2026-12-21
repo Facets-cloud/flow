@@ -45,7 +45,7 @@ func testReminderWake(t *testing.T, status string) {
 	processAlive = func(pid int) bool { return pid == 4242 }
 
 	for range 2 {
-		if Run([]string{"remind", "tick"}) != 0 {
+		if Run([]string{"__remind-tick"}) != 0 {
 			t.Fatal("tick failed")
 		}
 	}
