@@ -38,20 +38,28 @@ func InsertReminderCheck(db *sql.DB, r Reminder) (int64, error) {
 	return id, err
 }
 
+const dueReminderCheck = "kind='when' AND ((paused=0 AND ring_at<=?1) OR expires_at<=?1)"
+
+func HasDueReminderChecks(db *sql.DB, now time.Time) (bool, error) {
+	var due bool
+	err := db.QueryRow("SELECT EXISTS(SELECT 1 FROM reminders WHERE "+dueReminderCheck+")", now.UTC().Format(time.RFC3339)).Scan(&due)
+	return due, err
+}
+
 func DueReminderChecks(db *sql.DB, now time.Time) ([]Reminder, error) {
-	return queryReminders(db, "WHERE kind='when' AND paused=0 AND ring_at<=?", now.UTC().Format(time.RFC3339))
+	return queryReminders(db, "WHERE "+dueReminderCheck, now.UTC().Format(time.RFC3339))
 }
 
 // SaveReminderCheck commits a check's result and its optional message together.
 // A reminder removed while the check ran is skipped.
-func SaveReminderCheck(db *sql.DB, r Reminder, ring, pause *BusMessage) (bool, error) {
+func SaveReminderCheck(db *sql.DB, r Reminder, ring, notice *BusMessage, remove bool) (bool, error) {
 	tx, err := db.Begin()
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback()
 	var result sql.Result
-	if ring != nil {
+	if remove {
 		result, err = tx.Exec("DELETE FROM reminders WHERE id=?", r.ID)
 	} else {
 		c := r.Check
@@ -70,9 +78,16 @@ func SaveReminderCheck(db *sql.DB, r Reminder, ring, pause *BusMessage) (bool, e
 			return false, err
 		}
 	}
-	if pause != nil {
-		// Queue the pause notice without dispatching a session wake.
-		if err := insertBusMessage(tx, pause); err != nil {
+	if notice != nil {
+		// Route to the human if the setter task is closed or gone.
+		var setter string
+		if err := tx.QueryRow(`SELECT COALESCE((SELECT slug FROM tasks
+			WHERE slug=? AND status<>'done' AND archived_at IS NULL), '')`, notice.ToTaskSlug).Scan(&setter); err != nil {
+			return false, err
+		}
+		notice.ToTaskSlug = setter
+		// Store the notice without dispatching a session wake.
+		if err := insertBusMessage(tx, notice); err != nil {
 			return false, err
 		}
 	}

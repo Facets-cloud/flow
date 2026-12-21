@@ -9,8 +9,10 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -32,6 +34,9 @@ func prepareReminderCheck(now time.Time, command, pattern, every, expires string
 	if err != nil || interval < time.Minute {
 		return nil, nil, errors.New("--every must be a duration of at least 1m")
 	}
+	if interval > 7*24*time.Hour {
+		return nil, nil, errors.New("--every must be no more than 7d (168h)")
+	}
 	expiry, err := time.ParseInLocation("2006-01-02 15:04", expires, now.Location())
 	if err != nil {
 		expiry, err = parseReminderTime(now, expires, true)
@@ -47,10 +52,33 @@ func prepareReminderCheck(now time.Time, command, pattern, every, expires string
 	}, re, nil
 }
 
+const reminderCheckOutputLimit = 64 * 1024
+
+type reminderCheckOutput struct {
+	buffer    bytes.Buffer
+	truncated bool
+}
+
+func (b *reminderCheckOutput) Write(p []byte) (int, error) {
+	remaining := reminderCheckOutputLimit - b.buffer.Len()
+	if len(p) > remaining {
+		b.truncated = true
+	}
+	b.buffer.Write(p[:min(len(p), remaining)])
+	return len(p), nil
+}
+
 func runReminderCheck(c *flowdb.ReminderCheck, dir string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", "set -o pipefail; "+c.Command)
+	shell, err := exec.LookPath("/bin/bash")
+	if err != nil {
+		shell, err = exec.LookPath("bash")
+		if err != nil {
+			shell = "/bin/sh"
+		}
+	}
+	cmd := exec.CommandContext(ctx, shell, "-c", "set -o pipefail || exit 2; "+c.Command)
 	cmd.Dir = dir
 	cmd.Env = []string{
 		"PATH=" + c.Path,
@@ -67,15 +95,18 @@ func runReminderCheck(c *flowdb.ReminderCheck, dir string) (string, error) {
 		}
 	}
 	cmd.WaitDelay = time.Second
-	var stdout, stderr bytes.Buffer
+	var stdout, stderr reminderCheckOutput
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
-	output := strings.TrimSpace(stdout.String())
+	err = cmd.Run()
+	output := strings.TrimSpace(stdout.buffer.String())
 	if ctx.Err() != nil {
 		err = errors.New("check timed out after 60s")
+	} else if err == nil && stdout.truncated {
+		// A partial result could turn an end-anchored regex into a false match.
+		err = fmt.Errorf("check stdout exceeded %d bytes", reminderCheckOutputLimit)
 	}
-	if err != nil && stderr.Len() != 0 {
-		err = fmt.Errorf("%w: %s", err, reminderOutput(strings.TrimSpace(stderr.String())))
+	if err != nil && stderr.buffer.Len() != 0 {
+		err = fmt.Errorf("%w: %s", err, reminderOutput(strings.TrimSpace(stderr.buffer.String())))
 	}
 	return output, err
 }
@@ -121,30 +152,105 @@ func displayReminderWhen(r flowdb.Reminder, now time.Time) {
 			strings.ReplaceAll(c.LastOutput, "\n", " "), reminderDuration(now.Sub(checked).Truncate(time.Second)),
 			expiry.Local().Format("2006-01-02 15:04"))
 	}
-	fmt.Printf("    %s\n", r.Instruction)
+	fmt.Printf("    check: %q\n    %s\n", c.Command, r.Instruction)
 }
 
-func tickReminderChecks(db *sql.DB) error {
+// The scheduler only waits for timed reminders. Both launchd and systemd
+// skip a scheduled invocation while the preceding one is still running.
+func cmdReminderTick(args []string) int {
+	if len(args) == 1 && args[0] == "checks" {
+		return reminderError(tickReminderChecks())
+	}
+	if len(args) != 0 {
+		return reminderFlagExit(errors.New("unexpected reminder tick arguments"))
+	}
+	if err := tickTimedReminders(); err != nil {
+		return reminderError(err)
+	}
+	return reminderError(startReminderChecks())
+}
+
+func startReminderChecks() error {
+	db, err := openBusDB()
+	if err != nil {
+		return err
+	}
+	due, err := flowdb.HasDueReminderChecks(db, time.Now())
+	db.Close()
+	if err != nil || !due {
+		return err
+	}
+	bin, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(bin, "__remind-tick", "checks")
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
+func tickReminderChecks() error {
+	root, err := flowRoot()
+	if err != nil {
+		return err
+	}
+	unlock, err := lockFileWithMode(filepath.Join(root, "reminder-check.lock"), syscall.LOCK_EX|syscall.LOCK_NB)
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	path, err := flowDBPath()
+	if err != nil {
+		return err
+	}
+	db, err := flowdb.OpenDBImmediate(path)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
 	checks, err := flowdb.DueReminderChecks(db, time.Now())
 	if err != nil {
 		return err
 	}
-	var failures []error
-	for _, r := range checks {
-		if err := tickReminderCheck(db, r); err != nil {
-			failures = append(failures, fmt.Errorf("reminder %d: %w", r.ID, err))
-		}
+
+	var workers sync.WaitGroup
+	var delivery sync.Mutex
+	jobs := make(chan int)
+	failures := make([]error, len(checks))
+	for range min(4, len(checks)) {
+		workers.Go(func() {
+			for i := range jobs {
+				r := checks[i]
+				if err := tickReminderCheck(db, r, &delivery); err != nil {
+					failures[i] = fmt.Errorf("reminder %d: %w", r.ID, err)
+				}
+			}
+		})
 	}
+	for i := range checks {
+		jobs <- i
+	}
+	close(jobs)
+	workers.Wait()
 	return errors.Join(failures...)
 }
 
-func tickReminderCheck(db *sql.DB, r flowdb.Reminder) error {
+func tickReminderCheck(db *sql.DB, r flowdb.Reminder, delivery *sync.Mutex) error {
 	c := r.Check
 	expiry, err := time.Parse(time.RFC3339, c.ExpiresAt)
 	if err != nil {
 		return err
 	}
-	var ring, pause *flowdb.BusMessage
+	var ring, notice *flowdb.BusMessage
+	wasPaused := c.Paused
 	now := time.Now()
 	if now.Before(expiry) {
 		task, err := flowdb.GetTask(db, r.TaskSlug)
@@ -174,14 +280,7 @@ func tickReminderCheck(db *sql.DB, r flowdb.Reminder) error {
 			c.LastError = checkErr.Error()
 			if c.Fails == 3 {
 				c.Paused = true
-				pause = &flowdb.BusMessage{
-					ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
-					FromAssignee: busUser, ToAssignee: busUser,
-					Body: fmt.Sprintf("reminder %d on %s paused: %s", r.ID, r.TaskSlug, c.LastError),
-				}
-				if r.SetBy != busUser {
-					pause.ToTaskSlug = r.SetBy
-				}
+				notice = reminderSetterNotice(r, " paused: "+c.LastError)
 			}
 		case re.MatchString(output):
 			ring = reminderMessage(r, " · because: "+c.LastOutput)
@@ -189,13 +288,33 @@ func tickReminderCheck(db *sql.DB, r flowdb.Reminder) error {
 			c.Fails, c.LastError = 0, ""
 		}
 	}
-	if !now.Before(expiry) {
+	expired := !now.Before(expiry)
+	if expired {
 		reason := fmt.Sprintf(" · gave up: never matched by %s (last: %s)", expiry.Local().Format("2006-01-02 15:04"), c.LastOutput)
-		ring = reminderMessage(r, reason)
+		if wasPaused {
+			notice = reminderSetterNotice(r, reason)
+		} else {
+			ring = reminderMessage(r, reason)
+		}
 	}
-	saved, err := flowdb.SaveReminderCheck(db, r, ring, pause)
+	// The wake path keeps process-local state. Serialize delivery, not checks.
+	delivery.Lock()
+	defer delivery.Unlock()
+	saved, err := flowdb.SaveReminderCheck(db, r, ring, notice, expired || ring != nil)
 	if saved && ring != nil {
 		fmt.Println(wakeResume(db, ring))
 	}
 	return err
+}
+
+func reminderSetterNotice(r flowdb.Reminder, suffix string) *flowdb.BusMessage {
+	notice := &flowdb.BusMessage{
+		ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
+		FromAssignee: busUser, ToAssignee: busUser,
+		Body: fmt.Sprintf("reminder %d on %s%s", r.ID, r.TaskSlug, suffix),
+	}
+	if r.SetBy != busUser {
+		notice.ToTaskSlug = r.SetBy
+	}
+	return notice
 }
