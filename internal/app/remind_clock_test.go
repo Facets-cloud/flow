@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"flow/internal/flowdb"
 )
@@ -24,7 +25,7 @@ func TestReminderTickKeepsMigrationNotice(t *testing.T) {
 	}
 }
 
-func TestReminderClockSeparatesRootsAndIgnoresPATH(t *testing.T) {
+func TestReminderClockSeparatesRootsAndUpdatesPATH(t *testing.T) {
 	home := t.TempDir()
 	binDir := t.TempDir()
 	log := filepath.Join(home, "launchctl.log")
@@ -43,6 +44,10 @@ func TestReminderClockSeparatesRootsAndIgnoresPATH(t *testing.T) {
 	if err := installLaunchdReminder(home, root, "/opt/flow"); err != nil {
 		t.Fatal(err)
 	}
+	// Installing again with the same PATH must leave the loaded job alone.
+	if err := installLaunchdReminder(home, root, "/opt/flow"); err != nil {
+		t.Fatal(err)
+	}
 	paths, err := filepath.Glob(filepath.Join(home, "Library", "LaunchAgents", "*.plist"))
 	if err != nil || len(paths) != 2 {
 		t.Errorf("want two launch agents, got %v, %v", paths, err)
@@ -51,14 +56,65 @@ func TestReminderClockSeparatesRootsAndIgnoresPATH(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(string(commands), "bootout ") != 2 {
-		t.Errorf("PATH change restarted a job: %s", commands)
+	if strings.Count(string(commands), "bootout ") != 3 {
+		t.Errorf("want three reloads: %s", commands)
 	}
 	for _, path := range paths {
+		wantUpdated := filepath.Base(path) == reminderClockLabel(root)+".plist"
 		data, err := os.ReadFile(path)
-		if err != nil || !strings.Contains(string(data), "<string>__remind-tick</string>") || strings.Contains(string(data), ":/usr/bin") {
+		if err != nil || !strings.Contains(string(data), "<string>__remind-tick</string>") || strings.Contains(string(data), ":/usr/bin") != wantUpdated {
 			t.Errorf("unexpected job at %s: %s (%v)", path, data, err)
 		}
+	}
+}
+
+func TestLaunchdReminderReloadWaitsForTick(t *testing.T) {
+	home, root, binDir := t.TempDir(), t.TempDir(), t.TempDir()
+	probe := filepath.Join(home, "printed")
+	t.Setenv("CLOCK_PROBE", probe)
+	t.Setenv("PATH", binDir)
+	script := "#!/bin/sh\nif [ \"$1\" = print ]; then : > \"$CLOCK_PROBE\"; fi\n"
+	if err := os.WriteFile(filepath.Join(binDir, "launchctl"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	unlock, err := lockFile(filepath.Join(root, "reminder-tick.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func(result chan<- error) { result <- installLaunchdReminder(home, root, "/opt/flow") }(done)
+	defer func() {
+		if unlock != nil {
+			unlock()
+		}
+		if done != nil {
+			<-done
+		}
+	}()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, err := os.Stat(probe); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("installer never probed the loaded job")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	select {
+	case err := <-done:
+		done = nil
+		t.Fatalf("reload finished while the tick lock was held: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	unlock()
+	unlock = nil
+	err = <-done
+	done = nil
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
