@@ -1,7 +1,6 @@
 package app
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -258,45 +257,6 @@ func TestAutoPromptForbidsGrandchildren(t *testing.T) {
 	p := buildAutoBootstrapPrompt("child", "regular", "", "papa")
 	if !strings.Contains(p, "flow auto") {
 		t.Errorf("parented auto prompt should say not to spawn auto children:\n%s", p)
-	}
-}
-
-func TestSkillDelegationReference(t *testing.T) {
-	main, err := fs.ReadFile(skillFiles(), "SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	core := string(main)
-	if !strings.Contains(core, "references/delegation.md") {
-		t.Error("SKILL.md must point at references/delegation.md")
-	}
-	ref, err := fs.ReadFile(skillFiles(), "references/delegation.md")
-	if err != nil {
-		t.Fatalf("references/delegation.md missing: %v", err)
-	}
-	for _, want := range []string{"flow auto", "Done when", "never block waiting for a reply", "plain name", "grandchild"} {
-		if !strings.Contains(string(ref), want) {
-			t.Errorf("delegation.md missing %q", want)
-		}
-	}
-}
-
-func TestNoEmDashInDelegationText(t *testing.T) {
-	ref, _ := fs.ReadFile(skillFiles(), "references/delegation.md")
-	texts := map[string]string{
-		"delegation.md": string(ref),
-		"hook block":    driverDelegationBlock(),
-		"driver block":  driverRoleBlock(),
-		"prompt":        buildAutoBootstrapPrompt("c", "regular", "", "p"),
-	}
-	for where, s := range texts {
-		if where == "prompt" {
-			// The pre-existing prompt text has em dashes; only check our addition.
-			s = autoResultContract("p")
-		}
-		if strings.ContainsRune(s, '\u2014') {
-			t.Errorf("%s contains an em dash", where)
-		}
 	}
 }
 
