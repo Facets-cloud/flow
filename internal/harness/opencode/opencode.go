@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"flow/internal/harness"
+	"flow/internal/spawner"
 )
 
 var (
@@ -34,7 +35,7 @@ const apiTimeout = 30 * time.Second
 var flowContextPlugin string
 
 var sessionIDRe = regexp.MustCompile(`^ses_[A-Za-z0-9]+$`)
-var runningSessionRe = regexp.MustCompile(`(?:--session[=\s]|-s\s)(ses_[A-Za-z0-9]+)\b`)
+var runningSessionRe = regexp.MustCompile(`(?:--session[=\s]|-s\s|/api/session/)(ses_[A-Za-z0-9]+)\b`)
 
 type opencode struct{}
 
@@ -127,13 +128,14 @@ FLOW_OC_PAYLOAD=$(mktemp /tmp/flow-oc-inject.XXXXXX)
 cat > "$FLOW_OC_PAYLOAD" <<'FLOW_OC_EOF'
 %s
 FLOW_OC_EOF
-opencode api post /api/session/%s/prompt --data "$(cat "$FLOW_OC_PAYLOAD")" && rm -f "$FLOW_OC_PAYLOAD" && exec %s --session %s
+opencode api post /api/session/%s/prompt --data "$(cat "$FLOW_OC_PAYLOAD")" || { echo "flow: prompt injection failed" >&2; rm -f "$FLOW_OC_PAYLOAD"; exit 1; }
+rm -f "$FLOW_OC_PAYLOAD" && exec %s --session %s
 `, payload, sessionID, base, sessionID)
 	path, err := WriteScript(body)
 	if err != nil {
-		return base + " --session " + sessionID
+		return "echo 'flow: could not create launch script' >&2; exit 1"
 	}
-	return "bash " + path
+	return "bash " + spawner.ShellQuote(path)
 }
 
 func (o *opencode) SkipPermissionsRun(prompt string, _ harness.LaunchOpts) error {
@@ -160,13 +162,9 @@ func (o *opencode) LiveSessionIDs() (map[string]int, error) {
 		if !strings.Contains(strings.ToLower(line), "opencode") {
 			continue
 		}
-		seen := map[string]bool{}
-		for _, m := range runningSessionRe.FindAllStringSubmatch(line, -1) {
+		if m := runningSessionRe.FindStringSubmatch(line); m != nil {
 			id := strings.ToLower(m[1])
-			if !seen[id] {
-				live[id]++
-				seen[id] = true
-			}
+			live[id]++
 		}
 	}
 	return live, nil

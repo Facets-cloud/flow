@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+
+	"flow/internal/harness"
 )
 
 func runExport(sessionID string) ([]byte, error) {
@@ -57,6 +59,16 @@ func RenderExport(data []byte, compact bool, w io.Writer) error {
 		return fmt.Errorf("opencode export contained no messages")
 	}
 	first := true
+	write := func(args ...any) error {
+		_, err := fmt.Fprintln(w, args...)
+		return err
+	}
+	separator := func() error {
+		if first {
+			return nil
+		}
+		return write()
+	}
 	for _, msg := range doc.Messages {
 		role := msg.Info.Role
 		if role == "" {
@@ -82,33 +94,49 @@ func RenderExport(data []byte, compact bool, w io.Writer) error {
 				if part.Text == "" || label == "" {
 					continue
 				}
-				if !first {
-					fmt.Fprintln(w)
+				if err := separator(); err != nil {
+					return err
 				}
-				fmt.Fprintln(w, label)
-				fmt.Fprintln(w, part.Text)
+				if err := write(label); err != nil {
+					return err
+				}
+				if err := write(part.Text); err != nil {
+					return err
+				}
 				first = false
 			case "reasoning":
 				if compact || part.Text == "" {
 					continue
 				}
-				if !first {
-					fmt.Fprintln(w)
+				if err := separator(); err != nil {
+					return err
 				}
-				fmt.Fprintln(w, "─── Reasoning ───")
-				fmt.Fprintln(w, truncate(part.Text, 500))
+				if err := write("─── Reasoning ───"); err != nil {
+					return err
+				}
+				if err := write(truncate(part.Text, 500)); err != nil {
+					return err
+				}
 				first = false
 			case "tool":
-				if !first {
-					fmt.Fprintln(w)
+				if err := separator(); err != nil {
+					return err
 				}
-				fmt.Fprintf(w, "─── Tool: %s ───\n", part.Tool)
+				if err := write(fmt.Sprintf("─── Tool: %s ───", part.Tool)); err != nil {
+					return err
+				}
 				if part.State.Title != "" {
-					fmt.Fprintln(w, part.State.Title)
+					if err := write(part.State.Title); err != nil {
+						return err
+					}
 				}
 				if !compact && part.State.Output != "" {
-					fmt.Fprintln(w, "─── Result ───")
-					fmt.Fprintln(w, truncate(part.State.Output, 500))
+					if err := write("─── Result ───"); err != nil {
+						return err
+					}
+					if err := write(truncate(part.State.Output, 500)); err != nil {
+						return err
+					}
 				}
 				first = false
 			}
@@ -124,5 +152,5 @@ func truncate(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + "…"
+	return harness.CutUTF8(s, max) + "…"
 }

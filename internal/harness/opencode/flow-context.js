@@ -6,30 +6,37 @@ const run = (command, args, input) =>
   new Promise((resolve) => {
     const child = spawn(command, args, { stdio: ["pipe", "pipe", "ignore"] })
     let stdout = ""
-    const timer = setTimeout(() => child.kill(), 15000)
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL")
+      child.stdout.destroy()
+      resolve({ ok: false, text: "" })
+    }, 15000)
     child.stdout.on("data", (chunk) => {
       stdout += chunk.toString()
     })
     child.on("error", () => {
       clearTimeout(timer)
-      resolve("")
+      resolve({ ok: false, text: "" })
     })
-    child.on("close", () => {
+    child.on("close", (code) => {
       clearTimeout(timer)
-      resolve(stdout)
+      resolve({ ok: code === 0, text: stdout })
     })
+    child.stdin.on("error", () => {})
     if (input !== undefined) child.stdin.write(input)
     child.stdin.end()
   })
 
 const runFlowHook = async (subcommand, stdinJson) => {
-  const text = (await run(FLOW, ["hook", subcommand], stdinJson)).trim()
-  if (!text) return ""
+  const result = await run(FLOW, ["hook", subcommand], stdinJson)
+  if (!result.ok) return { ok: false, context: "" }
+  const text = result.text.trim()
+  if (!text) return { ok: true, context: "" }
   try {
     const parsed = JSON.parse(text)
-    return parsed.hookSpecificOutput?.additionalContext ?? ""
+    return { ok: true, context: parsed.hookSpecificOutput?.additionalContext ?? "" }
   } catch {
-    return ""
+    return { ok: false, context: "" }
   }
 }
 
@@ -39,24 +46,32 @@ export default {
     const pendingSessionContext = new Map()
     const pendingTurnContext = new Map()
     const sessionStartSeen = new Set()
+    const sessionStartPending = new Set()
 
     await ctx.session.hook("context", async (event) => {
       try {
         const sessionID = event.sessionID
-        if (!sessionStartSeen.has(sessionID)) {
-          sessionStartSeen.add(sessionID)
-          const context = await runFlowHook("session-start", JSON.stringify({ session_id: sessionID }))
-          if (context) pendingSessionContext.set(sessionID, context)
+        if (!sessionStartSeen.has(sessionID) && !sessionStartPending.has(sessionID)) {
+          sessionStartPending.add(sessionID)
+          try {
+            const result = await runFlowHook("session-start", JSON.stringify({ session_id: sessionID }))
+            if (result.ok) {
+              sessionStartSeen.add(sessionID)
+              if (result.context) pendingSessionContext.set(sessionID, result.context)
+            }
+          } finally {
+            sessionStartPending.delete(sessionID)
+          }
         }
         const promptText = event.messages
           .filter((message) => message.role === "user")
           .map((message) => message.content?.filter((part) => part.type === "text").map((part) => part.text).join("\n"))
           .join("\n")
-        const turnContext = await runFlowHook(
+        const turnResult = await runFlowHook(
           "user-prompt-submit",
           JSON.stringify({ session_id: sessionID, prompt: promptText }),
         )
-        if (turnContext) pendingTurnContext.set(sessionID, turnContext)
+        if (turnResult.ok && turnResult.context) pendingTurnContext.set(sessionID, turnResult.context)
         const injections = []
         const sessionContext = pendingSessionContext.get(sessionID)
         if (sessionContext) {
