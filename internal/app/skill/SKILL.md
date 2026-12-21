@@ -17,7 +17,7 @@ description: |
 
 For chats with a person. Helpers, auto workers and playbook runs do their own brief.
 
-- **Question:** Look at files and run checks in the current folder first. Answer without changing anything. Offer a fix when relevant. Skip task lookup and never ask for output you can get.
+- **Question:** For code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything. Offer a fix when relevant and get any output you can yourself.
 - **Go ahead:** When the cause or plan is known, “fix it”, “yes” and “go ahead” mean proceed. Ask again only for a real choice or a change in scope.
 - **Work:** Does it add or change what the product does, such as a field, page, script, option or output? Send it to a helper, even for one line. Send follow-ups on its work back to that helper. Correct a wrong value, path or setting here when asked, or run a throwaway check to answer. Skip setup for these repairs.
 - **Development:** Send clear, routine requests straight to a helper. Agree the goal and finish criteria first for large work or a real choice. Use one task per chat for all goals and quietly pick the matching project.
@@ -291,7 +291,12 @@ recipe. Archive keeps briefs and updates. Permanent deletion requires
 explicit authorization. Check the entity before using `--delete`.
 ### 4.10 Knowledge-base facts
 
-Append durable facts without asking. Read knowledge-base files only when needed. See **references/templates.md** for the rules and format.
+Save lasting facts about the person, team, products, ways of working or customers without asking.
+Use `kb/user.md`, `kb/org.md`, `kb/products.md`, `kb/processes.md` or `kb/business.md`.
+Record only what was said, skip duplicates and say quietly that you noted it.
+Read knowledge-base files only when needed. See **references/templates.md** for the format.
+
+`flow list` shows active work by default. Use `--status done` and `--include-archived` to find older work.
 
 ### 4.11 Scope-creep detection
 
