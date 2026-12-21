@@ -198,53 +198,68 @@ Do not auto-run `flow do` after listing. Wait for the user to pick.
 
 ### 4.2 Start a driver
 
-**Triggers:** the user states work they want done ("I want a phonics app",
-"fix the login bug", "let's build X", "add a task for X"). The ONE intake
-path for new work, before any other process skill (brainstorming,
-planning, debugging): those run inside the task. Every interactive task is
-a driver (rules: references/driver.md), so never ask "driver or not?". Say
-"driver task" to the user; keep slug, tag and template jargon off the user
-path. **Backlog capture** ("remind me later"): steps 1, 2 and 4 (no
-routing or opening), then stop without binding.
+Use this when the person states work they want done, in any words.
+In an existing driver chat, skip intake and use New goals in an existing chat.
+For a one-off question, look up what you need and answer directly without setup.
+If the cause is known, one small change in one place fixes it, and a
+quick check proves it, make the fix, check it and say what changed.
+Do this in new and existing sessions without creating a task or asking
+about a project. If it grows into sustained work, pause, explain
+what changed and use this intake. Get permission for push, deploy, delete
+and other gated actions. Use the same intake for explicit task tracking.
+For backlog capture, skip routing and binding.
 
-**Recipe (one task per interview unless the user requests a batch):**
-1. **Goal.** Not stated → ask: "I'll create a driver task for this — what
-   goal do you want to achieve?" (free-text Other). Stated → skip.
-2. **Project.** Every driver task has a project: always ask ONE project
-   question, even on an exact repo-path match (never skip it), never a "no
-   project" or "standalone" option, never auto-create silently: "I'll create a driver
-   task for this — which project does it belong in?" Options: best
-   existing match(es) from `flow list projects` (by repo/work_dir path
-   first, then by name/goal; max 3, top one "(Recommended)"); ALWAYS
-   include a "New project <name>" option, even when a match is obvious;
-   free-text Other. Ask both questions together when the goal is missing.
-   With a parent task, route the ask through `flow message`. Only on the user's pick: attach, or `flow
-   add project "<name>" --work-dir <repo, else this session's start dir>`
-   (never invent a folder) with a thin brief;
-   skip references/intake-project.md's first-task follow-up.
+**Intake (one task unless asked for a batch):**
+1. Look up the user's earlier work, workspace and existing projects.
+   Use plain work names and outcomes in replies. Keep task slugs, flow
+   terms, commands and internal paths out of replies unless requested or
+   required for the person to act.
+2. Use the project the user named or the one established by earlier work.
+   Otherwise ask one project question with plausible existing projects and
+   a new-project option. Ask for missing scope or permission in the same
+   interaction. Ask each question once. With a parent, route the ask through
+   `flow message`. If the user picks a new project, run
+   `flow add project "<name>" --work-dir <repo or this session's start folder>`.
+   Never invent a folder. A folder match alone does not establish the project.
 3. **Route.** `flow list tasks --project <p>`: route there only when a live
    driver's goal really matches (say so, offer to open it via Start or resume work on a task); never override
    an explicit "new" from the user.
 4. **Create.** `flow add task "<short name>" --project <p> --work-dir
    <this session's start dir>` when unbound (no confirm step). Read the stub, then write the driver brief
-   (references/templates.md): the line `Role: driver, follow flow skill
+   using the line `Role: driver, follow flow skill
    references/driver.md`, then `## Goal` (verbatim), `## Done when`, `##
    Context`, `## Decisions`. Done when the user stated goes in now;
    otherwise keep the placeholder `*Agree with the user on the first
    turn.*` verbatim until the user agrees.
-5. **Bind + announce** (mandatory, only after it succeeds). Unbound →
-   ALWAYS run `flow do --here <slug>` first (never predict a refusal; a new
-   task adopts this session's folder): "Created driver task <name> in
-   project <p>; continuing here." (name the folder if flow printed
-   `work_dir →`). If it can't bind (e.g. this session is bound to another
-   task), ASK: "Open it in a new tab?" / "Keep working here without a
-   task"; a new tab is only ever the user's call. Never say "tracked task".
+5. **Bind.** In an unbound chat, run `flow do --here <slug>`. If it fails,
+   explain what matters and ask before opening another chat.
 6. **The intake turn ENDS** after you restate the goal, propose Done when
    and close with a numbered "Needs from you:" list; build nothing (flow
-   prints `INTAKE TURN` then). Only an explicit yes to the proposed Done
-   when ends intake; anything else (edits, questions, silence, "go ahead
-   and build") → revise and re-ask. Then write the agreed Done when and
-   plan / delegate (Driver tasks and delegation).
+   prints `INTAKE TURN` then). After that proposal, "go ahead" or "ok
+   build it" accepts it. "Yes, and also X" accepts it with X added. Ask
+   again only if X changes the goal or is unclear. Questions and silence
+   leave it open. Write the agreed Done when before building.
+
+#### New goals in an existing chat
+
+An existing driver chat takes the next goal, even if the work changes.
+Do one-step fixes directly. For larger work, ask once for agreement on
+the new goal and finish criteria. Apply the same acceptance rule as
+intake. Save the agreed criteria in a dated
+brief entry before building, then add the result when finished. Preserve earlier
+entries. Reopen a closed driver with `flow update task <slug> --status
+in-progress`; its chat stays linked. If another goal is unfinished,
+keep the changes separate and say what goes first. Ask about order
+only when the person's choice matters.
+
+If the new goal clearly belongs to a different project, name it in the
+entry and record the result in that project. Ask only if the project
+cannot be resolved. Open a separate chat or driver when requested.
+
+For a related goal in a new unbound chat, use the earlier task and project.
+Check whether the old session is live. If live, explain where the work is
+open. If confirmed stopped, reopen first, then use `flow do --here <slug>
+--force` to attach this chat without asking the project or tab again.
 
 ### 4.3 Add a project
 
@@ -300,7 +315,7 @@ Create interactive tasks as drivers: flow points each bound, human-driven
 session at references/driver.md (SessionStart / `do --here`). If your
 brief says `Role: driver`, read references/driver.md. Own the outcome; hand
 self-contained work to `flow auto` children, never harness subagents;
-announce `spawning auto child: <slug>`; no grandchildren. Auto runs and
+No grandchildren. Auto runs and
 playbook runs get no pointer and do the work themselves. Child-brief
 template → **references/delegation.md**.
 
@@ -365,13 +380,16 @@ in-progress tasks as options to disambiguate which task this is for.
 
 ### 4.7 Mark done
 
-At a stopping point, offer to close an interactive task. Signals include
+When every goal is finished, offer to close the interactive task. Signals include
 "shipped", "PR merged", "deployed", "that's working", and a switch to
 another task after verification. Wait if work is still underway. If the
 user declines, leave the task open and wait for a new close-out signal.
+If they answer an open close-out question by saying the work is finished,
+take that as agreement and close it. Do not ask again. Praise alone
+without an open close-out question does not authorize closure.
 
-Write the result first. For interactive work, offer to save a note if one
-is missing and get explicit confirmation before marking done. An auto
+Write the result first. For interactive work, get explicit confirmation before marking done.
+The confirmation covers saving the result note. An auto
 worker verifies the brief, writes its result note and reports where it is
 before closing. A blocked auto worker writes a blocker, reports it and
 leaves the task open.
@@ -446,18 +464,12 @@ load on demand.
 Check tasks and playbook runs on each turn when work changes direction. One-off questions,
 read-only lookups, and debugging that supports the brief can stay here.
 
-- **Bound interactive task.** Pause when the work itself moves beyond the
-  brief, such as out-of-scope edits or a sustained new investigation.
-  Ask whether to start a new driver, keep it here, or leave a note for
-  later. Ask before switching tasks or opening a new tab. If the user
-  says to keep it here, update your understanding of the scope.
-- **Unbound dispatch.** Start the task workflow before writing files,
-  starting a process skill such as `superpowers:brainstorming`, or doing
-  sustained design or debugging. Offer a new driver, an existing task
-  whose goal matches, or untracked work. Use active and high-priority
-  backlog tasks for candidates. Bind a new driver before using a process
-  skill. An existing task already bound elsewhere needs its own session.
-- **Auto worker.** Stay within the brief. Record new work for the parent
+- **Bound driver.** Add new work as the next goal of this driver.
+- **Unbound dispatch.** Handle one-step fixes directly. Set up sustained
+  work before design, planning or debugging using Start a driver. An
+  existing task bound elsewhere needs its own session.
+- **Playbook run or auto worker.** Stay within the brief. Auto workers
+  record new work for the parent
   to route and report a blocker if it is required for completion.
 
 ### 4.12–4.13 Run and update playbooks
@@ -556,7 +568,8 @@ Broadcasts are for other tasks. Do not tell the user you sent or skipped one.
 Auto workers follow their injected reporting instructions.
 
 For incoming mail, handle inline messages directly. Drain the task inbox
-in the foreground only when a notice asks. Leave human mail to the human.
+in the foreground only when a notice asks. If a notice says a message is
+waiting for the person, tell them and leave it unread.
 Use one consumer per message. The usual delivery path needs no listener.
 
 Read **references/messaging.md** for message syntax, delivery and the
@@ -592,7 +605,7 @@ deferred-section prompt (Execution-session bootstrap).
   edit it. Merge with existing user content and get their confirmation
   when changing it in an interactive session.
 - Use outcome labels in normal chat and choice labels. Show the exact
-  command for a handoff or when the user asks for it. Relay exact CLI errors.
+  command or internal path only when requested or needed for the person to act.
 
 ## 9. Execution-session bootstrap
 

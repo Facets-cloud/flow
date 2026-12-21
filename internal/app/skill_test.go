@@ -255,8 +255,8 @@ func TestSkillHandlesScopeChanges(t *testing.T) {
 	for _, want := range []string{
 		"Scope-creep detection",
 		"Check tasks and playbook runs on each turn",
-		"superpowers:brainstorming",
-		"Bind a new driver before using a process",
+		"Handle one-step fixes directly.",
+		"Set up sustained",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing %q", want)
@@ -487,7 +487,7 @@ func TestSkillNoCliCoachingInUserFacingLabels(t *testing.T) {
 	// And the rule itself must be present in §8.
 	for _, want := range []string{
 		"Use outcome labels in normal chat and choice labels",
-		"command for a handoff or when the user asks for it",
+		"only when requested or needed for the person to act",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing CLI-coaching anti-pattern: %q", want)

@@ -41,7 +41,7 @@ func TestHookSessionStartUnboundEmitsAmbientHint(t *testing.T) {
 		"knowledge base",
 		"use a question tool if available",
 		"existing flow task",
-		"start a task via flow FIRST",
+		"Handle a small one-step fix directly",
 		// Hint substitutes the actual flowRoot() so paths reflect
 		// $FLOW_ROOT (default ~/.flow). Match the suffix only.
 		"/kb/ holds durable facts",
@@ -169,10 +169,8 @@ func TestHookUserPromptSubmitBoundEmitsAnchor(t *testing.T) {
 	for _, want := range []string{
 		"Redesign Billing Page", // task name
 		"redesign-billing-page", // slug
-		"Scope-creep detection",
-		"Mark done",
-		"new task",
-		"close it out",
+		"New work is this driver's next goal.",
+		"Close only after all goals are finished.",
 	} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("anchor missing %q; got:\n%s", want, ctx)

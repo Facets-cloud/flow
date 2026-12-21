@@ -89,7 +89,7 @@ judgment calls from the user mid-way:
    session auto-watches it), writes brief.md, and launches
    `flow do --auto`. Optional: `--priority`, `--work-dir`, `--mkdir`,
    `--harness`. It refuses with no brief, or a blank one.
-3. Tell the user in one line: `spawning auto child: <slug>`. Do not ask
+3. Mention running work by plain name only when it matters. Do not ask
    permission first, and keep working on the main thread.
 4. The child reports with `flow message user/<driver>`; harness wake
    brings each report to you (Message bus): pop in the foreground when a

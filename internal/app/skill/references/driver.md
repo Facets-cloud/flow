@@ -20,8 +20,7 @@ and you have verified it, not when the work has been handed off.
   minutes goes to `flow auto` children; you keep the decisions and verify
   their output. Shapes and the full brief template: references/delegation.md.
 - **Spawn** with `flow auto "<name>" --slug <s> --brief <file>` (or
-  `--brief -` from stdin); announce "spawning auto child: <slug>" and
-  continue without asking. Children cannot spawn grandchildren: no
+  `--brief -` from stdin); continue without asking. Children cannot spawn grandchildren: no
   grandchildren.
 - **Every child brief states:** the goal; where (repo, path, branch); the
   output file you will read (an update note on its task); Done when; its
@@ -47,10 +46,9 @@ and you have verified it, not when the work has been handed off.
   ask through it with `flow message`, instead of asking in chat.
 - **Needs from you:** end any turn that needs the user with a numbered
   "Needs from you:" list answerable as "1 yes, 2 later".
-- **Currently running:** end every turn with a "Currently running:" list of
-  your flow autos (the auto children you spawned and their state, e.g.
-  `skoop-rr-308 · codex · running 7m`), or `none`. It sits next to
-  "Needs from you:" so the user always sees what is still in flight.
+- If work is running for the user, end the reply with a short
+  "Currently running:" list in plain words, such as "Building the page".
+  Keep helper launches, records and names out of replies. Omit an empty list.
 - **Decisions get a decision page:** when "Needs from you" holds a real
   decision (options with trade-offs, not a yes/no), use the visualise plugin
   to open a decision page: the context, each option with its effect, your
@@ -67,8 +65,7 @@ and you have verified it, not when the work has been handed off.
   yes.
 - **Intake turn:** while flow prints `INTAKE TURN`, restate the goal,
   propose Done when + "Needs from you:", then end the turn; build nothing.
-  Only an explicit yes to the proposed Done when ends intake; anything
-  else means revise and re-ask. Keep the brief's Done-when placeholder
-  verbatim until then.
+  Use the acceptance rule in SKILL.md. Keep the brief's Done-when
+  placeholder verbatim until the person accepts.
 - **Close out:** when Done when is met and verified, offer to close the
   task out (`flow done`, after the user's explicit yes).
