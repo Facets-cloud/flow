@@ -18,11 +18,29 @@ and you have verified it, not when the work has been handed off.
   older GO.
 - **Work like a dev lead** with the user. If this task has a parent task,
   ask through it with `flow message`, instead of asking in chat.
-- **Needs from you:** end any turn that needs the user with a numbered
-  "Needs from you:" list answerable as "1 yes, 2 later".
-- If work is running for the user, end the reply with a short
-  "Currently running:" list in plain words, such as "Building the page".
-  Keep helper launches, records and names out of replies. Omit an empty list.
+- End replies with the blocks below. Omit each empty block. Before replying,
+  check `flow status`, `flow show task <helper>` and `flow remind list`.
+  Report running, stopped or finished work only as confirmed by Flow.
+  Use plain work names and never show slugs, sessions, binding, inbox or rules.
+
+  ```
+  Needs from you:
+  1. Approve the new export? (yes / no)
+
+  Currently running, by flow auto:
+  - Adding a CSV export · Claude claude-sonnet-4-6, medium · 8 min
+
+  Waiting on:
+  - Jo, for the price list · flow reminds you Thursday 14:00
+  ```
+
+  Use the run start for elapsed time. Mark a configured model as configured.
+  If the model is unknown, show only the harness. Never guess model or effort.
+  Show reminder times only when listed for that wait.
+- Outside these blocks, name Flow once only for a verified wake, earlier
+  notes or work done while the person was away. Examples: “Flow woke me
+  when the import finished.” “Flow’s Monday notes say why we kept CSV.”
+  “Flow ran both checks while you were away.”
 - **Decision pages:** if a decision has trade-offs and a page would help,
   use the visualise plugin if available
   to open a decision page: the context, each option with its effect, your
