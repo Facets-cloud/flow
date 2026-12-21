@@ -293,6 +293,9 @@ func reconcileAutoRun(db *sql.DB, t *flowdb.Task) {
 	// dead notice. This UPDATE matched exactly once, so this is the single
 	// running→dead transition: tell the human about a parentless run.
 	// (Parented reconcile is unchanged: no parent notice here.)
+	// The run's process is gone, so no Stop hook will end a turn it left
+	// open: never leave the session's bus state pinned "busy".
+	_ = flowdb.SettleBusySession(db, t.Slug, time.Now())
 	if status == "dead" {
 		notifyHumanOfDeadOrphan(db, t)
 	}
@@ -428,6 +431,13 @@ func cmdAutoExec(args []string) int {
 	}
 	if !finalized {
 		owned, ferr = finalizeAutoRun(db, slug, status)
+	}
+	if ferr == nil && owned {
+		// The harness has exited: a turn it never closed with a Stop hook
+		// (crash, kill, a harness that skips Stop headlessly) must not pin
+		// the session "busy". Only while this run still owns the row — a
+		// newer run's session state is its own.
+		_ = flowdb.SettleBusySession(db, slug, time.Now())
 	}
 	if ferr != nil {
 		fmt.Fprintf(os.Stderr, "warning: finalize auto run %q: %v\n", slug, ferr)

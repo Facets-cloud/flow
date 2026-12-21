@@ -370,3 +370,25 @@ func TestClaimSurfacedIDsOnlyWon(t *testing.T) {
 		t.Fatalf("second claim = %v", again)
 	}
 }
+
+func TestSettleBusySession(t *testing.T) {
+	db := wakeTestDB(t)
+	now := time.Now()
+	if err := SettleBusySession(db, "none", now); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := GetSessionState(db, "none"); st.State != "" {
+		t.Errorf("settle created a row: %+v", st)
+	}
+	_ = SetSessionState(db, "s", SessionBusy, now.Add(-time.Hour))
+	if err := SettleBusySession(db, "s", now); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := GetSessionState(db, "s")
+	if st.State != SessionIdle || st.ChangedAt.Before(now.Add(-time.Second)) {
+		t.Errorf("after settle: %+v", st)
+	}
+	if !st.LastActivity.Before(now.Add(-time.Minute)) {
+		t.Errorf("settle bumped last_activity: %+v", st)
+	}
+}
