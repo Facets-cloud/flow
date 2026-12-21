@@ -3,32 +3,32 @@
     "asks_to_human": 0,
     "children": 57,
     "dead": 2,
-    "done": 53,
-    "messages_between_tasks": 94,
-    "notes": 92,
+    "done": 54,
+    "messages_between_tasks": 0,
+    "notes": 93,
     "refs": 21,
     "running": 1,
-    "tasks": 59
+    "tasks": 60
   },
   "dead_reasons": {
     "rate limited": 2
   },
-  "generated_at": "2026-12-20T11:30:16+05:30",
+  "generated_at": "2026-12-21T11:30:22+05:30",
   "leaves_behind": [
     {
       "items": 0,
       "name": "brief.md",
-      "tasks": 59
+      "tasks": 60
     },
     {
-      "items": 100,
+      "items": 101,
       "name": "updates/",
-      "tasks": 59
+      "tasks": 60
     },
     {
-      "items": 139,
+      "items": 140,
       "name": "auto-runs/",
-      "tasks": 53
+      "tasks": 54
     },
     {
       "items": 3,
@@ -60,8 +60,20 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-12-20-06-00",
+      "slug": "site-daily--2026-12-21-06-00",
       "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        257
+      ],
+      "shown": true,
+      "slug": "site-daily--2026-12-20-06-00",
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -562,7 +574,7 @@
       "refs": [
         812
       ],
-      "shown": true,
+      "shown": false,
       "slug": "ae-vet-claude",
       "status": "done"
     },
