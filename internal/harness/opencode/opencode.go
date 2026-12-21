@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,6 +29,9 @@ var (
 
 const sessionIDAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 const apiTimeout = 30 * time.Second
+
+//go:embed flow-context.js
+var flowContextPlugin string
 
 var sessionIDRe = regexp.MustCompile(`^ses_[A-Za-z0-9]+$`)
 var runningSessionRe = regexp.MustCompile(`(?:--session[=\s]|-s\s)(ses_[A-Za-z0-9]+)\b`)
@@ -186,13 +190,40 @@ func (o *opencode) SkillVersionPath() (string, error) {
 	return filepath.Join(filepath.Dir(p), "VERSION"), nil
 }
 
+func flowContextPluginPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("no home dir: %w", err)
+	}
+	return filepath.Join(home, ".config", "opencode", "plugins", "flow-context", "index.js"), nil
+}
+
+func installFlowContextPlugin() error {
+	p, err := flowContextPluginPath()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return fmt.Errorf("create %s: %w", filepath.Dir(p), err)
+	}
+	return os.WriteFile(p, []byte(flowContextPlugin), 0o644)
+}
+
+func uninstallFlowContextPlugin() error {
+	p, err := flowContextPluginPath()
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(filepath.Dir(p))
+}
+
 func (o *opencode) InstallSkill(files fs.FS) error {
 	p, err := o.SkillInstallPath()
 	if err != nil {
 		return err
 	}
 	base := filepath.Dir(p)
-	return fs.WalkDir(files, ".", func(rel string, d fs.DirEntry, walkErr error) error {
+	if err := fs.WalkDir(files, ".", func(rel string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -208,7 +239,10 @@ func (o *opencode) InstallSkill(files fs.FS) error {
 			return fmt.Errorf("create %s: %w", filepath.Dir(target), err)
 		}
 		return os.WriteFile(target, content, 0o644)
-	})
+	}); err != nil {
+		return err
+	}
+	return installFlowContextPlugin()
 }
 
 func (o *opencode) UninstallSkill() error {
@@ -216,10 +250,10 @@ func (o *opencode) UninstallSkill() error {
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Dir(p)); os.IsNotExist(err) {
-		return nil
+	if err := os.RemoveAll(filepath.Dir(p)); err != nil {
+		return err
 	}
-	return os.RemoveAll(filepath.Dir(p))
+	return uninstallFlowContextPlugin()
 }
 
 func (o *opencode) InstallSessionStartHook(string) (bool, error)       { return false, nil }
