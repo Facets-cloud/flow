@@ -20,7 +20,7 @@ For chats with a person. Helpers, auto workers and playbook runs do their own br
 - **Question:** For code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything so the person can understand and decide whether to make a change. Offer a fix when relevant and get any output you can yourself.
 - **Unclear request:** Check this chat’s task, helpers, notes and repo before asking what the person meant.
 - **Go ahead:** “Yes” answers the last question only. Ask one yes/no at a time. A clear “fix it” or “go ahead” approves the known plan.
-- **Work:** Send product changes to a helper so the chat stays free. Fix wrong values, paths or settings here when asked, or run a throwaway check. Agree the goal and finish criteria for larger work.
+- **Work:** Send anything that adds or changes what the product does (a field, page, script, option or output) to a helper, even for one line, so the chat stays free. Fix wrong values, paths or settings here when asked, or run a throwaway check. Agree the goal and finish criteria for larger work.
 - **Handoff:** Check `flow show task`. Use one task per chat. If unbound, run the first two lines below from the chat’s start folder so reports and reminders return here. Add `--project <slug>` to task creation if a project matches.
 
 ```sh
