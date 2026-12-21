@@ -86,6 +86,7 @@ func TestReconcileAutoRunSettlesBusySession(t *testing.T) {
 	oldAlive := processAlive
 	processAlive = func(int) bool { return false }
 	t.Cleanup(func() { processAlive = oldAlive })
+	pinLiveness(t, false, nil) // the harness is gone too
 	db := openFlowDB(t)
 	defer db.Close()
 	_ = flowdb.SetSessionState(db, "auto-task", flowdb.SessionBusy, time.Now())
@@ -96,6 +97,64 @@ func TestReconcileAutoRunSettlesBusySession(t *testing.T) {
 	reconcileAutoRun(db, task)
 	if got := sessionState(t, "auto-task"); got != flowdb.SessionIdle {
 		t.Errorf("after reconcile state=%q, want idle", got)
+	}
+}
+
+// Only the supervisor died: the harness it started still runs the turn,
+// so reconcile marks the run dead but leaves the session busy.
+func TestReconcileAutoRunKeepsBusyWhileHarnessAlive(t *testing.T) {
+	setupFlowRoot(t)
+	seedTask(t, "auto-task")
+	seedRunningAuto(t, "auto-task", 999999)
+	oldAlive := processAlive
+	processAlive = func(int) bool { return false } // supervisor dead
+	t.Cleanup(func() { processAlive = oldAlive })
+	pinLiveness(t, true, nil) // harness pid alive
+	now := time.Now()
+	writeEvents(t, fakeSessionID("auto-task"), now, evAt(now, time.Minute, evTurnStart))
+	db := openFlowDB(t)
+	defer db.Close()
+	_ = flowdb.SetSessionState(db, "auto-task", flowdb.SessionBusy, now)
+	task, err := flowdb.GetTask(db, "auto-task")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reconcileAutoRun(db, task)
+	if task.AutoRunStatus.String != "dead" {
+		t.Errorf("auto_run_status=%q, want dead", task.AutoRunStatus.String)
+	}
+	if got := sessionState(t, "auto-task"); got != flowdb.SessionBusy {
+		t.Errorf("live harness turn settled to %q, want busy", got)
+	}
+}
+
+// A newer run launched after the caller read the dead row: reconcile must
+// neither take over that run's row nor settle its busy session.
+func TestReconcileAutoRunLeavesNewerRun(t *testing.T) {
+	setupFlowRoot(t)
+	seedTask(t, "auto-task")
+	seedRunningAuto(t, "auto-task", 999999)
+	oldAlive := processAlive
+	processAlive = func(int) bool { return false }
+	t.Cleanup(func() { processAlive = oldAlive })
+	pinLiveness(t, false, nil)
+	db := openFlowDB(t)
+	defer db.Close()
+	stale, err := flowdb.GetTask(db, "auto-task")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recordAutoRunLaunched(db, "auto-task", 5555, "/runs/new.log"); err != nil {
+		t.Fatal(err)
+	}
+	_ = flowdb.SetSessionState(db, "auto-task", flowdb.SessionBusy, time.Now())
+	reconcileAutoRun(db, stale)
+	got, _ := flowdb.GetTask(db, "auto-task")
+	if got.AutoRunStatus.String != "running" || got.AutoRunPID.Int64 != 5555 {
+		t.Errorf("newer run clobbered: status=%q pid=%v", got.AutoRunStatus.String, got.AutoRunPID)
+	}
+	if st := sessionState(t, "auto-task"); st != flowdb.SessionBusy {
+		t.Errorf("newer run's busy state settled to %q", st)
 	}
 }
 

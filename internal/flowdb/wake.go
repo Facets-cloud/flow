@@ -224,8 +224,12 @@ func TouchSessionActivity(db *sql.DB, slug string, now time.Time) error {
 // SettleBusySession flips a "busy" session to idle without counting as
 // activity: the session's process is gone (an auto run exited, or the
 // recorded harness pid died), so no Stop hook will ever end the turn. It
-// is a no-op for any other state or a task with no row.
-func SettleBusySession(db *sql.DB, slug string, now time.Time) error {
+// is a no-op for any other state or a task with no row. db may be a
+// *sql.Tx, so a caller can settle in the same transaction that releases an
+// auto run's ownership of the task.
+func SettleBusySession(db interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}, slug string, now time.Time) error {
 	_, err := db.Exec(`UPDATE bus_session_state SET state='idle', changed_at=?
         WHERE task_slug=? AND state='busy'`, now.UTC().Format(time.RFC3339Nano), slug)
 	return err

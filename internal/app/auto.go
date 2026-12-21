@@ -231,16 +231,38 @@ func recordAutoRunLaunched(db *sql.DB, slug string, pid int, logPath string) err
 // are returned for the caller to log, but the run is over regardless.
 func finalizeAutoRun(db *sql.DB, slug, status string) (owned bool, err error) {
 	now := flowdb.NowISO()
-	res, err := db.Exec(
+	return releaseAutoRun(db, slug,
 		`UPDATE tasks SET auto_run_status=?, auto_run_finished=?, auto_run_pid=NULL, updated_at=?
 		 WHERE slug=? AND (auto_run_pid=? OR auto_run_pid IS NULL)`,
 		status, now, now, slug, supervisorPID(),
 	)
+}
+
+// releaseAutoRun runs a finalize UPDATE (which releases this supervisor's
+// ownership of the task row) and, only when it matched, settles a "busy"
+// session idle in the SAME transaction. The harness has exited by then, so
+// no Stop hook will end a turn it left open. One transaction means a newer
+// run (`flow do --auto --force`) either took the row first (no match, no
+// settle) or records itself after the settle, so its own busy state is
+// never overwritten.
+func releaseAutoRun(db *sql.DB, slug, query string, args ...any) (owned bool, err error) {
+	tx, err := db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.Exec(query, args...)
 	if err != nil {
 		return false, err
 	}
 	n, err := res.RowsAffected()
-	return n > 0, err
+	if err != nil || n == 0 {
+		return false, err
+	}
+	if err := flowdb.SettleBusySession(tx, slug, time.Now()); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
 }
 
 // finalizeAutoRunUnlessDone is finalizeAutoRun(db, slug, "dead") gated on
@@ -249,16 +271,11 @@ func finalizeAutoRun(db *sql.DB, slug, status string) (owned bool, err error) {
 // re-reads the task to tell which.
 func finalizeAutoRunUnlessDone(db *sql.DB, slug string) (owned bool, err error) {
 	now := flowdb.NowISO()
-	res, err := db.Exec(
+	return releaseAutoRun(db, slug,
 		`UPDATE tasks SET auto_run_status='dead', auto_run_finished=?, auto_run_pid=NULL, updated_at=?
 		 WHERE slug=? AND status != 'done' AND (auto_run_pid=? OR auto_run_pid IS NULL)`,
 		now, now, slug, supervisorPID(),
 	)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
 }
 
 // reconcileAutoRun settles a stale 'running' row whose supervisor pid is
@@ -276,14 +293,35 @@ func reconcileAutoRun(db *sql.DB, t *flowdb.Task) {
 		return
 	}
 	now := flowdb.NowISO()
+	// Only the supervisor is known dead. The harness is its own process
+	// and can outlive it (nothing ties its lifetime to the supervisor), so
+	// the session is settled idle only once its harness is gone too.
+	harnessGone := !autoRunHarnessAlive(t)
+	tx, err := db.Begin()
+	if err != nil {
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+	// auto_run_pid IS the pid this caller saw dead: a newer run launched
+	// since the read owns the row now and must be left alone.
 	var status, finished string
-	if err := db.QueryRow(
+	if err := tx.QueryRow(
 		`UPDATE tasks SET auto_run_status = CASE WHEN status='done' THEN 'completed' ELSE 'dead' END,
 		 auto_run_finished=COALESCE(auto_run_finished, ?), auto_run_pid=NULL
-		 WHERE slug=? AND auto_run_status='running'
+		 WHERE slug=? AND auto_run_status='running' AND auto_run_pid IS ?
 		 RETURNING auto_run_status, auto_run_finished`,
-		now, t.Slug,
+		now, t.Slug, t.AutoRunPID,
 	).Scan(&status, &finished); err != nil {
+		return
+	}
+	// Same transaction as the release, so a newer run's busy state can't
+	// be overwritten (see releaseAutoRun).
+	if harnessGone {
+		if err := flowdb.SettleBusySession(tx, t.Slug, time.Now()); err != nil {
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return
 	}
 	t.AutoRunStatus = sql.NullString{String: status, Valid: true}
@@ -293,12 +331,34 @@ func reconcileAutoRun(db *sql.DB, t *flowdb.Task) {
 	// dead notice. This UPDATE matched exactly once, so this is the single
 	// running→dead transition: tell the human about a parentless run.
 	// (Parented reconcile is unchanged: no parent notice here.)
-	// The run's process is gone, so no Stop hook will end a turn it left
-	// open: never leave the session's bus state pinned "busy".
-	_ = flowdb.SettleBusySession(db, t.Slug, time.Now())
 	if status == "dead" {
 		notifyHumanOfDeadOrphan(db, t)
 	}
+}
+
+// autoRunHarnessAlive reports whether a harness process still runs the
+// task's session: the pid its hooks last recorded (unless the pid was
+// reused after the recording) or, with none recorded, a process-table
+// lookup by session id. Same evidence as the `flow status` liveness read.
+func autoRunHarnessAlive(t *flowdb.Task) bool {
+	sid := t.SessionID.String
+	if sid == "" {
+		return false
+	}
+	r := replayHarnessEvents(readHarnessEvents(sid))
+	pid, at := r.pid, r.pidAt
+	if pid == 0 {
+		pid, at = harnessFindPID(sid), time.Time{}
+	}
+	if pid <= 0 || !harnessAlive(pid) {
+		return false
+	}
+	if !at.IsZero() {
+		if p, ok := harnessProcInfo(pid); ok && !p.start.IsZero() && p.start.After(at.Add(harnessPIDStartSlack)) {
+			return false // the pid now names a later process
+		}
+	}
+	return true
 }
 
 // cmdAutoExec is the hidden `flow __auto-exec <slug>` supervisor. It runs
@@ -431,13 +491,6 @@ func cmdAutoExec(args []string) int {
 	}
 	if !finalized {
 		owned, ferr = finalizeAutoRun(db, slug, status)
-	}
-	if ferr == nil && owned {
-		// The harness has exited: a turn it never closed with a Stop hook
-		// (crash, kill, a harness that skips Stop headlessly) must not pin
-		// the session "busy". Only while this run still owns the row — a
-		// newer run's session state is its own.
-		_ = flowdb.SettleBusySession(db, slug, time.Now())
 	}
 	if ferr != nil {
 		fmt.Fprintf(os.Stderr, "warning: finalize auto run %q: %v\n", slug, ferr)
