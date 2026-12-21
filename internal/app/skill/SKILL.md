@@ -21,7 +21,7 @@ For chats with a person. Helpers, auto workers and playbook runs do their own br
 - **Go ahead:** When the cause or plan is known, “fix it”, “yes” and “go ahead” mean proceed. Ask again only for a real choice or a change in scope.
 - **Work:** Does it add or change what the product does, such as a field, page, script, option or output? Send it to a helper, even for one line, so the chat stays free to answer the person. Send follow-ups to the same helper. It knows what it did and keeps the history in one place. Correct a wrong value, path or setting here when asked, or run a throwaway check to answer. Skip setup for these repairs.
 - **Development:** Send clear, routine requests straight to a helper. Agree the goal and finish criteria first for large work or a real choice. Use one task per chat for all goals and quietly pick the matching project.
-- **Handoff:** Start or contact the helper, say in one line what is being done, and end the turn. Never wait or poll. It blocks the person. Report when the result arrives.
+- **Handoff:** Before the first helper or reminder, run `flow show task`. If unbound, quietly create a task and run `flow do --here <slug>` so the result can come back to this chat. Start or contact the helper, say in one line what is being done, and end the turn. Never wait or poll. It blocks the person. Report when the result arrives.
 - **Close:** Ask first and close only after agreement. It is the person’s decision, and more goals often follow in the same chat. “Nice”, “thanks” and “great” do not count. Use `flow done`; updating status skips close-out.
 - **Reply:** Use plain words. Omit slugs, sessions, binding, inbox and Flow rules, and end with the blocks in **references/driver.md** only for a helper, reminder or open decision in this chat. Name Flow only if it woke you, remembered earlier work or worked while the person was away.
 
@@ -137,13 +137,13 @@ pending”, “what am I working on”, “where did I leave off”, “give me 
 
 ### 4.2 Start a driver
 
-Use this setup only for delegated work or explicit tracking. Get permission
+Use this setup for delegated work, reminders or explicit tracking. Get permission
 for push, deploy, delete and other gated actions. For an in-chat repair, report what changed, the check and any uncommitted files.
 
 1. Look up the folder, earlier work and projects.
 2. Use the named or matching project. Ask only when there is a real choice
-   and include any missing scope in the same question. With a parent, ask via
-   `flow message`. If chosen, create a project with
+   and include any missing scope in the same question. With a parent, use
+   `flow message user/<parent> "<question>"`. If chosen, create a project with
    `flow add project "<name>" --work-dir <repo or this session's start folder>`.
    Never invent a folder.
 3. For backlog capture, save the brief without opening the work.
@@ -224,9 +224,9 @@ follow it: progress note → `flow transcript` handoff file → re-pin with
 ### 4.4a Driver tasks & delegation (auto children)
 
 Keep a short list in the brief of each helper, its area and what it did.
-Check it before launching. For follow-ups in the same area, use
-`flow message user/<helper> "<change>"` while it runs or
-`flow do --auto <helper> --with "<change>"` after it finishes. Launch a
+Check it before launching. For follow-ups in the same area, check `flow status <helper>` first. Use
+`flow message user/<helper> "<change>"` while it runs. If it is done, restart
+the same helper with `flow do --auto <helper> --with "<change>"`. Launch a
 new helper only for a new area. Helpers cannot spawn helpers.
 Keep lookup, design, decisions and verification here. Save verified results.
 
@@ -348,13 +348,13 @@ tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 | Situation | Action |
 | --- | --- |
 | Another task must act now | `flow message <assignee>/<task> "<body>" --wake` |
-| No hurry | Plain `flow message` |
+| Another task can act later | `flow message <assignee>/<task> "<body>"` |
 | Come back at a time | `flow remind in 30m --with "Resume the review"` or `flow remind at 09:30 --with "Resume the review"` |
 | Come back when a condition is true | `flow remind when` |
 | Waiting on a person | `flow update task <slug> --waiting "<who>"` and set a nudge reminder |
 | Waiting on a child | End the turn. Directed mail can wake a live session. Otherwise it waits in the inbox. |
 
-Timers need an instruction via `--with` or `--with-file` and target the current task by default.
+Set reminders on this chat’s task so they can wake it. Use `--with` or `--with-file` for the instruction.
 Read **references/remind.md** for conditions, reminder management or delivery trouble. End the turn after
 arming a reminder. Reminders survive the session ending. Avoid harness timers, monitors and sleep loops because they do not.
 Auto runs exit with the task open so it can resume.
@@ -376,7 +376,7 @@ consumed, then **read**. Two purposes — pick the verb by intent:
    human: `flow message <peer> "…"` (never `<peer>/<task>`) →
    references/peers.md.
 2. **Collaborate with peers.** `flow message <assignee>/<task-slug> "<what
-   to DO>"` queues mail for that task's session. Add
+   to DO>"` queues mail for that task's session. A bare name addresses a person or peer. Add
    `--reply-to <id>` so a routed reply carries lineage (the bus doesn't
    thread). `flow broadcast "<one-liner>"` FYIs whoever watches this
    task/project/assignee — never interrupts, you never pick recipients;

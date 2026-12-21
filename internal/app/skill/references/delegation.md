@@ -48,8 +48,8 @@ has its own task, brief, transcript and close-out sweep.
   1. Keep the 9 unread keys in app_secrets? (yes/no)
   2. PVC copy or fresh volume?
   ```
-  Route each answer to the child that asked (`flow message`, or re-run
-  it with `--with`).
+  Check the child’s state. Use `flow message user/<child> "<answer>"` while
+  it runs, or `flow do --auto <child> --with "<answer>"` if it is done.
 
 ## What qualifies (delegate without asking)
 

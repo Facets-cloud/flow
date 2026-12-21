@@ -1,7 +1,7 @@
 # Waiting with flow remind
 
 Set a one-shot reminder with instructions for what to do when it rings.
-End the turn after it arms. An auto run exits without `flow done` and
+Use this chat’s task so the reminder can wake it. End the turn after it arms. An auto run exits without `flow done` and
 can resume when a reminder targeting it is delivered and the wake succeeds.
 A reminder reopens a done task when its mail is queued, even if the wake fails.
 

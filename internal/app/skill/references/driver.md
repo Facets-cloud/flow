@@ -17,7 +17,7 @@ and you have verified it, not when the work has been handed off.
   only with approval of the exact text or action; a newer HOLD beats an
   older GO.
 - **Work like a dev lead** with the user. If this task has a parent task,
-  ask through it with `flow message`, instead of asking in chat.
+  use `flow message user/<parent> "<question>"`.
 - End with the relevant blocks. For a helper, verify its state just before
   replying with `flow status` and `flow show task <helper>`. For a reminder,
   check `flow remind list`. Use the chat for open decisions. With nothing
