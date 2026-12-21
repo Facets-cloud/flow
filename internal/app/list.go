@@ -546,7 +546,8 @@ func autoCell(p listfmt.Painter, r taskListRow) string {
 }
 
 // autoRunColor maps an autonomous-run status to a display color:
-// running → cyan (in flight), completed → green, dead → red (needs eyes).
+// running → cyan (in flight), completed → green, idle → yellow (between
+// dispatches, waiting on its parent), dead → red (needs eyes).
 func autoRunColor(status string) string {
 	switch status {
 	case "running":
@@ -555,6 +556,8 @@ func autoRunColor(status string) string {
 		return listfmt.Green
 	case "dead":
 		return listfmt.Red
+	case autoRunIdle:
+		return listfmt.Yellow
 	}
 	return ""
 }

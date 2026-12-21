@@ -30,6 +30,12 @@
 
 - `flow message --wake` resumes Down auto tasks on their pinned harness. Check `flow wake log [<task>]` for wake outcomes. Closing a task bounces its unread directed mail.
 
+- An auto child whose run ends cleanly (normal turn end, no API error)
+  after it messaged its parent, without `flow done`, now finalizes
+  `auto_run: idle` instead of `dead`: the parent gets no "ended dead" notice
+  and `flow status` reads the child Waiting ("awaiting re-dispatch"), not
+  Down. Crashes, failed turns and runs that never reported still read dead.
+
 ## v0.1.8
 
 - Background resume reads pending mail immediately before launch. Claude's

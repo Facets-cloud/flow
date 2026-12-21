@@ -762,7 +762,8 @@ var doBackgroundResume = func(slug, inject string) int {
 var wakeResumeClaimTTL = 2 * time.Minute
 
 // claimWakeResume decides, under a flock, whether this caller resumes t:
-// the session must be Down and no other wake may hold a fresh claim
+// no process may run the session (Down, or idle between auto dispatches)
+// and no other wake may hold a fresh claim
 // ($FLOW_ROOT/harness/wake-claims/<slug>). It returns the claim path, or
 // "" and the reason not to resume.
 func claimWakeResume(db *sql.DB, t *flowdb.Task) (string, string) {
@@ -787,7 +788,9 @@ func claimWakeResume(db *sql.DB, t *flowdb.Task) (string, string) {
 		return "", "wake: not resumed (auto run is active)"
 	}
 	st := evalTaskHarnessState(db, t, time.Now())
-	if st.State != StateDown {
+	// Down, or an auto child Waiting between dispatches: either way no
+	// process runs the session (Alive=false), so resume it.
+	if st.Alive == nil || *st.Alive {
 		return "", "wake: not resumed (session is " + st.State + "; the normal wake path delivers)"
 	}
 	if err := os.WriteFile(claim, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600); err != nil {
