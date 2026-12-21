@@ -492,7 +492,7 @@ func buildAutoBootstrapPrompt(slug, kind, playbookSlug, parentSlug string) strin
 			"Bootstrap (do these in order before any work):\n"+
 			"1. "+flowSkillStep()+" — it governs workflows, the bootstrap contract, KB discipline, and scope-creep detection.\n"+
 			showStep+"\n"+
-			"3. If a project is listed on the task, run: flow show project <slug> and read its brief + updates.\n"+
+			"3. If a project is listed on the task, run: flow show project <slug> and read its brief and the last 3 project updates listed. Search the full update list by topic and read any older notes the task needs. Before departing from an earlier decision, search older project notes and read the relevant decision.\n"+
 			"4. Read "+repoInstructionFiles+" in your work_dir and any nested ones under subtrees you will modify — they override the brief.\n\n"+
 			"Operating rules for autonomous mode:\n"+
 			"- Follow the Auto run rule under Session modes and decisions. Decide within the brief without asking or waiting. Where a workflow calls for approval, act only with brief authorization for that action, otherwise report it and leave it for review. Mark only your own task done. Report a blocker if the work needs human authority or access you lack.\n"+

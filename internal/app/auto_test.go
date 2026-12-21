@@ -315,7 +315,7 @@ func TestAutoRunnerUsesHarnessArgv(t *testing.T) {
 func TestBuildAutoBootstrapPrompt(t *testing.T) {
 	p := buildAutoBootstrapPrompt("my-task", "regular", "", "")
 	for _, want := range []string{
-		"my-task", "flow done", "Decide within the brief without asking or waiting", "Mark only your own task done", "brief authorization for that action",
+		"my-task", "flow done", "last 3 project updates listed", "every file under updates:", "Decide within the brief without asking or waiting", "Mark only your own task done", "brief authorization for that action",
 		"PERSIST", "LAST RESORT", "EXHAUST",
 	} {
 		if !strings.Contains(p, want) {

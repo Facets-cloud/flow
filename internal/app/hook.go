@@ -226,7 +226,7 @@ func sessionStartBody(payload hookPayload) string {
 			"(2) run `flow show task` and read the file at the "+
 			"`brief:` path AND every file listed under `updates:`; "+
 			"(3) if a project is listed on the task, run `flow show project <that-slug>` "+
-			"and read its brief and updates too; "+
+			"and read its brief and the last 3 project updates listed. Search the full update list by topic and read any older notes the task needs. Before departing from an earlier decision, search older project notes and read the relevant decision; "+
 			"(4) read "+repoInstructionFiles+" in your work_dir and any nested ones under "+
 			"subdirectories you plan to modify. "+
 			"Only then proceed with the user's request. "+

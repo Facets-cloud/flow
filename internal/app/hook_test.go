@@ -116,6 +116,11 @@ func TestHookSessionStartRequiresSkillInvocation(t *testing.T) {
 	if strings.Contains(ctx, "register-session") {
 		t.Errorf("additionalContext should not mention register-session (pre-allocated by flow do):\n%s", ctx)
 	}
+	for _, want := range []string{"every file listed under `updates:`", "last 3 project updates listed", "Search the full update list by topic"} {
+		if !strings.Contains(ctx, want) {
+			t.Errorf("SessionStart bootstrap lacks %q", want)
+		}
+	}
 	if !strings.Contains(ctx, "some-slug") {
 		t.Errorf("additionalContext should mention the task slug, got:\n%s", ctx)
 	}

@@ -11,6 +11,7 @@
 
 ## Unreleased
 
+- At startup, read every task update, then the project brief and last 3 project updates listed. Search the full project list for older notes relevant to the task or an earlier decision.
 - Follow the session mode before asking. Interactive sessions use a question tool or chat, auto runs decide within the brief and report blockers, and owner ticks dispatch work.
 - Use `flow add task --tag` or `flow update task --tag` to add task tags. For recent playbook activity, use `flow list tasks --kind playbook_run --include-done --since <date>`.
 - `flow message` to a done or archived task now errors. Use `flow message <assignee>/<task> "<body>" --wake` to request a resume for an in-progress task that is Down.

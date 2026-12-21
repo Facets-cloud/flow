@@ -862,21 +862,11 @@ proposing any plan:
    read them eagerly; read on demand when the brief, user input, or the
    work makes them relevant (same lazy-load rule as KB files, Knowledge-base facts).
 
-3. **Load the parent project context, if any.** If `flow show task`
-   printed a `project:` line that isn't `(floating)`, run:
-   ```
-   flow show project <project-slug>
-   ```
-   (or just `flow show project` — it defaults to the bound task's project).
-   From its output, read:
-   - The file at its `brief:` path (the project brief — overarching
-     context, goals, scope shared across sibling tasks).
-   - Every file listed under its `updates:` (project-level progress
-     notes — often capture cross-task decisions and blockers that
-     matter for your task even if your task's own updates don't
-     mention them).
-
-   Again, skip the project's `kb:` section at bootstrap.
+3. **Load project context if listed.** Run `flow show project <project-slug>`
+   and read its brief and the last 3 project updates listed. Search the full
+   update list by topic and read any older notes the task needs. Before
+   departing from an earlier decision, search older project notes and
+   read the relevant decision. Older notes stay available in the list.
 
 4. **Load repo conventions.** Read `CLAUDE.md` in your `work_dir` (if
    present), plus any nested `CLAUDE.md` files under subdirectories

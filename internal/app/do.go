@@ -1580,7 +1580,7 @@ func buildTaskBootstrapPrompt(slug string) string {
 		"You are the execution session for flow task %s. Do ALL of the following in order before touching code:\n"+
 			"1. "+flowSkillStep()+". This loads the operating manual that governs how this session works: workflows, bootstrap contract, KB discipline, and scope-creep detection.\n"+
 			"2. Run: flow show task %s. Read the file at the brief: path AND every file listed under updates:. Files listed under other: are sidecar references — load on demand when relevant, not eagerly.\n"+
-			"3. If a project is listed on the task, run: flow show project <that-project-slug>. Read its brief AND every file under updates:. Files under other: are on-demand references.\n"+
+			"3. If a project is listed on the task, run: flow show project <that-project-slug>. Read its brief and the last 3 project updates listed. Search the full list by topic for older notes this task needs. Search and read the relevant earlier decision before departing from it.\n"+
 			"4. Read "+repoInstructionFiles+" in your work_dir and any nested ones under subdirectories you will modify. These override any assumption from the brief.\n"+
 			"5. Only then begin work. If any brief section is blank or unclear, ASK — do not infer.",
 		slug, slug,
@@ -1625,7 +1625,7 @@ func buildPlaybookRunBootstrapPrompt(runSlug, playbookSlug string, isFirstRun bo
 			"1. "+flowSkillStep()+". This loads the operating manual that governs how this session works.\n"+
 			"2. Run: flow show playbook %s. This shows the playbook's definition and recent runs — context only, not your instructions. Note any files listed under other: — they're sidecar references you can Read on demand if relevant; do not eagerly load them.\n"+
 			"3. Run: flow show task %s. Read the file at the brief: path AND every file listed under updates:. Files under other: are references for THIS run; load on demand when relevant. The brief is your authoritative instructions for this run — it was snapshotted from the playbook at the moment this run started. Execute against this, not the live playbook brief.\n"+
-			"4. If a project is listed on the task, run: flow show project <that-project-slug>. Read its brief and every file under updates:. Files under other: are on-demand references.\n"+
+			"4. If a project is listed on the task, run: flow show project <that-project-slug>. Read its brief and the last 3 project updates listed. Search the full list by topic for older notes this task needs. Search and read the relevant earlier decision before departing from it.\n"+
 			"5. Read "+repoInstructionFiles+" in your work_dir.\n"+
 			"6. Only then begin executing your brief.\n"+
 			"\n"+
