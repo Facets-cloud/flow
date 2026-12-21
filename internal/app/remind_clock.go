@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -89,6 +88,12 @@ func installLaunchdReminder(home, root, bin string) error {
 		if !changed {
 			return nil
 		}
+		// Let any in-progress timed delivery finish before launchd stops the job.
+		unlock, err := lockFile(filepath.Join(root, "reminder-tick.lock"))
+		if err != nil {
+			return err
+		}
+		defer unlock()
 		if err := runReminderClockCommand("launchctl", "bootout", target); err != nil {
 			return err
 		}
@@ -122,26 +127,19 @@ AccuracySec=1s
 [Install]
 WantedBy=timers.target
 `
-	serviceChanged, err := writeReminderUnit(unit+".service", service)
-	if err != nil {
+	if _, err := writeReminderUnit(unit+".service", service); err != nil {
 		return err
 	}
-	timerChanged, err := writeReminderUnit(unit+".timer", timer)
-	if err != nil {
+	if _, err := writeReminderUnit(unit+".timer", timer); err != nil {
 		return err
 	}
-	if !serviceChanged && !timerChanged && exec.Command("systemctl", "--user", "is-active", "--quiet", label+".timer").Run() == nil {
-		return nil
-	}
+	// Enable reloads the manager's configuration, including on retry after a failed install.
 	return runReminderClockCommand("systemctl", "--user", "enable", "--now", label+".timer")
 }
 
-// Keep the installed PATH until another job setting actually changes.
-var reminderPATHLine = regexp.MustCompile(`(?m)^(<key>PATH</key><string>[\s\S]*?</string>|Environment="PATH=.*")\n`)
-
 func writeReminderUnit(path, contents string) (bool, error) {
 	prev, err := os.ReadFile(path)
-	if err == nil && bytes.Equal(reminderPATHLine.ReplaceAll(prev, nil), reminderPATHLine.ReplaceAll([]byte(contents), nil)) {
+	if err == nil && bytes.Equal(prev, []byte(contents)) {
 		return false, nil
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
