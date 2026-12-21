@@ -237,10 +237,10 @@ func TestFlowContextPluginTimeoutSettles(t *testing.T) {
 	pidFile := filepath.Join(testDir, "child.pid")
 	fakeFlow := `#!/usr/bin/env node
 const { spawn } = require("node:child_process")
-const { writeFileSync } = require("node:fs")
+const { appendFileSync } = require("node:fs")
 process.on("SIGTERM", () => {})
 const child = spawn("sleep", ["60"], { stdio: ["ignore", "inherit", "ignore"] })
-writeFileSync(process.env.FLOW_TEST_CHILD_PID_FILE, String(child.pid))
+appendFileSync(process.env.FLOW_TEST_CHILD_PID_FILE, String(child.pid) + "\n")
 setInterval(() => {}, 1000)
 `
 	if err := os.WriteFile(flowPath, []byte(fakeFlow), 0o755); err != nil {
@@ -248,9 +248,11 @@ setInterval(() => {}, 1000)
 	}
 	defer func() {
 		data, _ := os.ReadFile(pidFile)
-		pid, _ := strconv.Atoi(strings.TrimSpace(string(data)))
-		if pid > 0 {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
+		for _, field := range strings.Fields(string(data)) {
+			pid, _ := strconv.Atoi(field)
+			if pid > 0 {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
 		}
 	}()
 	runner := `import { readFile } from "node:fs/promises"

@@ -147,20 +147,20 @@ func TestLaunchCmdPromptInjectionFailureCleansPayload(t *testing.T) {
 	WriteScript = writeScript
 	launch := New().LaunchCmd("ses_abc123", "bootstrap prompt", harness.LaunchOpts{})
 	binDir := t.TempDir()
+	payloadDir := t.TempDir()
 	fakeOpenCode := "#!/bin/sh\nexit 42\n"
 	if err := os.WriteFile(filepath.Join(binDir, "opencode"), []byte(fakeOpenCode), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	before, err := filepath.Glob("/tmp/flow-oc-inject.*")
-	if err != nil {
+	fakeMktemp := "#!/bin/sh\ncommand -p mktemp \"$FLOW_TEST_PAYLOAD_DIR/flow-oc-inject.XXXXXX\"\n"
+	if err := os.WriteFile(filepath.Join(binDir, "mktemp"), []byte(fakeMktemp), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	seen := map[string]bool{}
-	for _, path := range before {
-		seen[path] = true
-	}
 	cmd := exec.Command("sh", "-c", launch)
-	cmd.Env = append(os.Environ(), "PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cmd.Env = append(os.Environ(),
+		"PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"FLOW_TEST_PAYLOAD_DIR="+payloadDir,
+	)
 	output, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatal("expected prompt injection failure")
@@ -168,14 +168,11 @@ func TestLaunchCmdPromptInjectionFailureCleansPayload(t *testing.T) {
 	if !strings.Contains(string(output), "flow: prompt injection failed") {
 		t.Errorf("missing prompt injection error: %s", output)
 	}
-	after, globErr := filepath.Glob("/tmp/flow-oc-inject.*")
+	after, globErr := filepath.Glob(filepath.Join(payloadDir, "flow-oc-inject.*"))
 	if globErr != nil {
 		t.Fatal(globErr)
 	}
 	for _, path := range after {
-		if seen[path] {
-			continue
-		}
 		_ = os.Remove(path)
 		t.Errorf("payload left behind after failed injection: %s", path)
 	}
