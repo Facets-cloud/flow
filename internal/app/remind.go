@@ -22,8 +22,6 @@ const reminderUsage = `usage: flow remind (at <time> | in <duration>) (--with <i
 func cmdRemind(args []string) int {
 	var err error
 	switch {
-	case len(args) == 1 && args[0] == "tick":
-		err = tickReminders()
 	case len(args) > 0 && args[0] == "list":
 		fs := flagSet("remind list")
 		task := fs.String("task", "", "filter by task slug")
