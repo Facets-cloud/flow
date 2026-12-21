@@ -18,10 +18,31 @@ description: |
 For chats with a person. Helpers, auto workers and playbook runs do their own brief.
 
 - **Question:** For code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything so the person can understand and decide whether to make a change. Offer a fix when relevant and get any output you can yourself.
-- **Go ahead:** When the cause or plan is known, “fix it”, “yes” and “go ahead” mean proceed. Ask again only for a real choice or a change in scope.
-- **Work:** Does it add or change what the product does, such as a field, page, script, option or output? Send it to a helper, even for one line, so the chat stays free to answer the person. Send follow-ups to the same helper. It knows what it did and keeps the history in one place. Correct a wrong value, path or setting here when asked, or run a throwaway check to answer. Skip setup for these repairs.
-- **Development:** Send clear, routine requests straight to a helper. Agree the goal and finish criteria first for large work or a real choice. Use one task per chat for all goals and quietly pick the matching project.
-- **Handoff:** Before the first helper or reminder, run `flow show task`. If unbound, quietly create a task and run `flow do --here <slug>` so the result can come back to this chat. Start or contact the helper, say in one line what is being done, and end the turn. Never wait or poll. It blocks the person. Report when the result arrives.
+- **Unclear request:** Check this chat’s task, helpers, notes and repo before asking what the person meant.
+- **Go ahead:** “Yes” answers the last question only. Ask one yes/no at a time. A clear “fix it” or “go ahead” approves the known plan.
+- **Work:** Send product changes to a helper so the chat stays free. Fix wrong values, paths or settings here when asked, or run a throwaway check. Agree the goal and finish criteria for larger work.
+- **Handoff:** Check `flow show task`. Use one task per chat. If unbound, run the first two lines below from the chat’s start folder so reports and reminders return here. Add `--project <slug>` to task creation if a project matches.
+
+```sh
+flow add task "Review the export" --slug export-review --work-dir "$PWD"
+flow do --here export-review
+flow auto "Check the export" --slug export-check --work-dir "$PWD" --brief - <<'EOF'
+Goal: Check the CSV export.
+Where: This repository.
+Done when: Findings are reported.
+Checks: Run the export tests.
+EOF
+```
+
+Launch helpers with this shell command. No special tool is needed. Pass the brief with `--brief -` rather than a temporary file. For reminders, bind first as above if needed, then use the appropriate command:
+
+```sh
+flow remind at "$(date -v+1d +%F 2>/dev/null || date -d tomorrow +%F) 10:00" --with "Review the export"
+flow remind when 'test ! -f export.ready || printf "READY\n"' --matches '^READY$' --with "Check the export"
+```
+
+Use the date for tomorrow because a bare time can mean today. Say what started, stopped, was sent or will be reported only after the command succeeds so the person can rely on it. End the turn after handoff or reminder setup. Waiting or polling blocks the person.
+
 - **Close:** Ask first and close only after agreement. It is the person’s decision, and more goals often follow in the same chat. “Nice”, “thanks” and “great” do not count. Use `flow done`; updating status skips close-out.
 - **Reply:** Use plain words. Omit slugs, sessions, binding, inbox and Flow rules, and end with the blocks in **references/driver.md** only for a helper, reminder or open decision in this chat. Name Flow only if it woke you, remembered earlier work or worked while the person was away.
 
@@ -147,16 +168,14 @@ for push, deploy, delete and other gated actions. For an in-chat repair, report 
    `flow add project "<name>" --work-dir <repo or this session's start folder>`.
    Never invent a folder.
 3. For backlog capture, save the brief without opening the work.
-4. **Create.** `flow add task "<short name>" --project <p> --work-dir
-   <this session's start dir>` when unbound (no confirm step). Read the stub, then write the driver brief
+4. In an unbound chat, use the create and bind commands above without asking.
+   Read the stub and write the driver brief
    using the line `Role: driver, follow flow skill
    references/driver.md`, then `## Goal` (verbatim), `## Done when`, `##
    Context`, `## Decisions`. Done when the user stated goes in now;
    otherwise keep the placeholder `*Agree with the user on the first
    turn.*` verbatim until the user agrees.
-5. **Bind.** In an unbound chat, run `flow do --here <slug>`. Resolve any
-   refusal before retrying in this chat.
-6. **Agreement.** For large work or a real choice, restate the goal and
+5. **Agreement.** For large work or a real choice, restate the goal and
    finish criteria with a numbered "Needs from you:" list. A clear addition
    to an approved goal goes in the agreed criteria. Write them before handing off.
 
@@ -224,10 +243,9 @@ follow it: progress note → `flow transcript` handoff file → re-pin with
 ### 4.4a Driver tasks & delegation (auto children)
 
 Keep a short list in the brief of each helper, its area and what it did.
-Check it before launching. For follow-ups in the same area, check `flow status <helper>` first. Use
-`flow message user/<helper> "<change>"` while it runs. If it is done, restart
-the same helper with `flow do --auto <helper> --with "<change>"`. Launch a
-new helper only for a new area. Helpers cannot spawn helpers.
+For follow-ups in the same area, check `flow status <helper>` and reuse it.
+Use `flow message user/<helper> "<change>"` while it runs. Reopen a closed
+helper with `flow do --auto <helper> --with "<change>"`. Helpers cannot spawn helpers.
 Keep lookup, design, decisions and verification here. Save verified results.
 
 Read references/driver.md for running the conversation and
@@ -349,8 +367,7 @@ tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 | --- | --- |
 | Another task must act now | `flow message <assignee>/<task> "<body>" --wake` |
 | Another task can act later | `flow message <assignee>/<task> "<body>"` |
-| Come back at a time | `flow remind in 30m --with "Resume the review"` or `flow remind at 09:30 --with "Resume the review"` |
-| Come back when a condition is true | `flow remind when` |
+| Come back at a time or after a check | Use the reminder commands above. |
 | Waiting on a person | `flow update task <slug> --waiting "<who>"` and set a nudge reminder |
 | Waiting on a child | End the turn. Directed mail can wake a live session. Otherwise it waits in the inbox. |
 
