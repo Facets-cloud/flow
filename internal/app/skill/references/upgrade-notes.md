@@ -18,6 +18,10 @@ commands when covered by its command approval rules.
   chat. Bind the chat to a Flow task before retrying. Bind first to set a
   reminder for a target that has never had a Flow session. If Flow cannot
   resume a task when a reminder fires, it sends the reason to the human inbox.
+- An auto run that exits cleanly without `flow done` now reads
+  `auto_run: ended` and does not mail the human. Only abnormal exits
+  (crash, signal, non-zero exit, no final turn) read `dead` and mail. A
+  parented child that ends cleanly still notifies its parent.
 
 ## v0.1.12
 

@@ -6,7 +6,9 @@
 
 `flow show task <slug>` shows the auto status and the log path.
 `flow list tasks` shows the AUTO column. A completed run closed its task.
-A dead run exited without closing. Use the log to diagnose a dead run.
+An ended run exited cleanly without closing, quietly. A dead run exited
+abnormally (crash, signal, non-zero exit, no final turn) and mailed the
+human. Use the log to diagnose a dead run.
 After launching a run, leave routine progress to Flow's delivery.
 
 #### Special case: live-session guard

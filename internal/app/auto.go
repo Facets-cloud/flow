@@ -38,7 +38,11 @@ import (
 //
 // Run-status lifecycle:  running ─(self `flow done`)→ completed
 //
-//	└─(harness exits without done / crash)→ dead
+//	├─(harness exits 0 after a clean turn end, no done)→ ended
+//	└─(crash, signal, non-zero exit, harness error, no final turn)→ dead
+//
+// Only 'dead' mails the human: an ongoing task that is never closed ends
+// every normal run without `flow done`, and that is not news.
 //
 // Read paths (`flow show task`, `flow list tasks`) reconcile a stale
 // 'running' whose supervisor pid is no longer alive to 'dead'.
@@ -265,16 +269,16 @@ func releaseAutoRun(db *sql.DB, slug, query string, args ...any) (owned bool, er
 	return true, tx.Commit()
 }
 
-// finalizeAutoRunUnlessDone is finalizeAutoRun(db, slug, "dead") gated on
+// finalizeAutoRunUnlessDone is finalizeAutoRun(db, slug, status) gated on
 // the task still not being done, in the same statement. owned=false means
 // either a newer run owns the row or a `flow done` landed first; the caller
 // re-reads the task to tell which.
-func finalizeAutoRunUnlessDone(db *sql.DB, slug string) (owned bool, err error) {
+func finalizeAutoRunUnlessDone(db *sql.DB, slug, status string) (owned bool, err error) {
 	now := flowdb.NowISO()
 	return releaseAutoRun(db, slug,
-		`UPDATE tasks SET auto_run_status='dead', auto_run_finished=?, auto_run_pid=NULL, updated_at=?
+		`UPDATE tasks SET auto_run_status=?, auto_run_finished=?, auto_run_pid=NULL, updated_at=?
 		 WHERE slug=? AND status != 'done' AND (auto_run_pid=? OR auto_run_pid IS NULL)`,
-		now, now, slug, supervisorPID(),
+		status, now, now, slug, supervisorPID(),
 	)
 }
 
@@ -334,6 +338,21 @@ func reconcileAutoRun(db *sql.DB, t *flowdb.Task) {
 	if status == "dead" {
 		notifyHumanOfDeadOrphan(db, t)
 	}
+}
+
+// runEndedNormally reports whether a headless run that did not mark its
+// task done still ended normally: the harness exited 0 (no error, no
+// signal — exec reports both as an error) AND its hooks recorded a final
+// turn end, with no API error, after this run started. Anything else
+// (crash, kill, non-zero exit, a turn cut off mid-way, no turn at all) is
+// abnormal and reads 'dead'.
+func runEndedNormally(runErr error, sessionID string, runStart time.Time) bool {
+	if runErr != nil || sessionID == "" {
+		return false
+	}
+	r := replayHarnessEvents(readHarnessEvents(sessionID))
+	return r.last.Kind == evTurnEnd && !r.inTurn && r.turnErr == "" &&
+		!r.lastAt.Before(runStart.Add(-harnessPIDStartSlack))
 }
 
 // autoRunHarnessAlive reports whether a harness process still runs the
@@ -439,6 +458,7 @@ func cmdAutoExec(args []string) int {
 	}
 	applyWorkspaceTrust(h, task.WorkDir, &opts)
 
+	runStart := time.Now()
 	runErr := autoRunner(h, task.SessionID.String, prompt, opts)
 
 	// Re-read status: the session may have called `flow done` on itself.
@@ -446,7 +466,7 @@ func cmdAutoExec(args []string) int {
 	final, gerr := flowdb.GetTask(db, slug)
 	isDone := gerr == nil && final.Status == "done"
 	afterAutoRunStatusRead()
-	// Not done at the read? Finalize 'dead' atomically — only while the
+	// Not done at the read? Finalize atomically — only while the
 	// task is STILL not done. A `flow done` can land after the read while
 	// this pid is alive, and it defers its sweep to us (closeoutDeferred);
 	// SQLite serializes the two writes, so either the flip came first (this
@@ -454,11 +474,14 @@ func cmdAutoExec(args []string) int {
 	// the finalize came first (done then sees a finalized row and sweeps
 	// inline). No window where a done is neither swept nor counted.
 	status := "dead"
+	if runEndedNormally(runErr, task.SessionID.String, runStart) {
+		status = "ended"
+	}
 	var owned bool
 	var ferr error
 	finalized := false
 	if !isDone {
-		owned, ferr = finalizeAutoRunUnlessDone(db, slug)
+		owned, ferr = finalizeAutoRunUnlessDone(db, slug, status)
 		if ferr != nil || owned {
 			finalized = true
 		} else if late, lerr := flowdb.GetTask(db, slug); lerr == nil && late.Status == "done" {
@@ -500,9 +523,14 @@ func cmdAutoExec(args []string) int {
 		// nor sends a dead-child notice.
 		fmt.Printf("flow: a newer auto run took over %q; leaving its status alone (this run: %s)\n", slug, status)
 	}
-	if status == "dead" && owned {
+	switch {
+	case status == "dead" && owned:
 		notifyParentOfDeadChild(db, task)
 		notifyHumanOfDeadOrphan(db, task)
+	case status == "ended" && owned:
+		// A clean exit is quiet for the human. A parented child still
+		// owed its parent a `flow done`, so the parent hears it stopped.
+		notifyParentOfEndedChild(db, task)
 	}
 
 	if runErr != nil {
