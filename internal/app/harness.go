@@ -12,6 +12,7 @@ import (
 	"flow/internal/harness/antigravity"
 	"flow/internal/harness/claude"
 	"flow/internal/harness/codex"
+	"flow/internal/harness/opencode"
 	"flow/internal/harness/prx"
 	"flow/internal/spawner"
 )
@@ -25,6 +26,7 @@ func allHarnesses() []harness.Harness {
 		codex.New(),
 		prx.New(),
 		antigravity.New(),
+		opencode.New(),
 	}
 }
 
