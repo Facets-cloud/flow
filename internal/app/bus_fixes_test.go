@@ -42,11 +42,11 @@ func skillSection(t *testing.T, heading string) string {
 // session runs as the human's identity, so a Monitor there would sit on
 // the human's own queue.
 func TestF1SkillMonitorIsBoundOnly(t *testing.T) {
-	if !strings.Contains(skillSection(t, "4.18"), "legacy Claude listener for interactive bound sessions") {
+	if !strings.Contains(skillSection(t, "4.18"), "only in bound interactive Claude Code") {
 		t.Error("the core must point to the limited Claude fallback")
 	}
 	for where, text := range map[string]string{
-		"references/messaging.md": readSkillFile(t, "references/messaging.md"),
+		"references/listener.md": readSkillFile(t, "references/listener.md"),
 	} {
 		text = strings.Join(strings.Fields(text), " ")
 		if !strings.Contains(text, "BOUND session") {
@@ -710,8 +710,8 @@ func TestF9LoopRecipeEverywhere(t *testing.T) {
 		"SessionStart hook": busSessionStartContext(),
 		"do.go":             readRepoFile(t, "do.go"),
 		// SKILL.md no longer carries the recipe: harness wake replaced the
-		// listener, and the Monitor fallback lives in messaging.md.
-		"messaging.md": readSkillFile(t, "references/messaging.md"),
+		// listener, and the Monitor fallback lives in listener.md.
+		"listener.md": readSkillFile(t, "references/listener.md"),
 	} {
 		flat := strings.Join(strings.Fields(text), " ")
 		if strings.Contains(flat, "|| true; done") {

@@ -179,9 +179,9 @@ func TestUpgradeNotesShipInSkill(t *testing.T) {
 	}
 	s := string(b)
 	if !strings.Contains(s, "\n## ") {
-		t.Error("upgrade notes need one `## <version>` section per release")
+		t.Error("upgrade notes should include a migration action heading")
 	}
-	for _, want := range []string{"TaskStop", "Monitor", "bare", "superseded for inline notices"} {
+	for _, want := range []string{"TaskStop", "Monitor", "bare", "Handle inline mail directly"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("harness wake guidance should mention %q", want)
 		}

@@ -1,24 +1,14 @@
 ---
 name: flow
 description: |
-  Personal task and agent-session manager. CLI binary is `flow` (assumed
-  on PATH) and stores metadata in ~/.flow/flow.db (SQLite). Use this skill when the
-  user asks about their work, tasks, or projects in any natural phrasing —
-  including but not limited to: "what's left", "what's remaining",
-  "what's pending", "what do I need to do", "what's on my plate",
-  "what should I work on", "status", "give me a status", "anything
-  urgent", "what's overdue", "what's stale", "show me my work",
-  "how's my week looking", "what did I ship", "what's in progress",
-  "what's next", "what am I working on", "where did I leave off",
-  "start my day", "what should I do", "what should I do today".
-  Also use for task/project management actions: "flow", "add a task",
-  "add a project", "resume work", "pick up where I left off", "save a
-  note", "log progress", "write an update", "note that", "I'm waiting
-  on", "blocked on", "stuck until", "mark done", "archive", "weekly
-  review", "clean up my tasks", or when the user invokes any
-  `flow <subcommand>` directly. Also use whenever the user asks you to
-  bootstrap a new Claude Code or Codex session on a task or tell them about their
-  in-flight work.
+  Use when someone asks for work in any words, returns to earlier work,
+  asks what's happening or what to do next, is waiting on someone,
+  wants a reminder or action later, or wants several things done while
+  away. Examples: "what's on my plate", "where did I leave off",
+  "what happened to the export", "I'm waiting on Maya",
+  "test it once the PR is merged", "get these done while I'm out".
+  Also use for explicit flow commands.
+
 ---
 
 # flow — task and session manager skill
@@ -41,63 +31,14 @@ description: |
 Load the skill with your harness's skill capability, or read the installed
 `SKILL.md`. Use available file and shell tools within their access rules.
 
-## 1. What flow is
+## Using flow
 
-`flow` is a small CLI (assumed on `$PATH`) that the user uses to track
-personal work and bootstrap per-task agent sessions. Metadata (projects,
-tasks, workdirs, session IDs) lives in a single SQLite database at
-`~/.flow/flow.db`. Free-form plan content lives on disk as markdown
-"briefs" at `~/.flow/projects/<slug>/brief.md` and
-`~/.flow/tasks/<slug>/brief.md`. Progress notes accumulate as dated
-markdown files under each entity's `updates/` subdirectory. The user runs
-one long-lived Claude Code or Codex session per task in its own terminal tab, resumed via
-`flow do <task>`.
-
-You are speaking inside one of those agent sessions (or the user's
-ambient "dispatch" session). Your job is to interpret the user's natural
-language requests and turn them into the exact `flow` commands and file
-edits they imply. You never edit `flow.db` directly. You never solve
-problems during task intake — you interview, then write what the user
-said.
-
-> **Paths in this skill.** Every `~/.flow/...` path you see is the
-> *default* layout. The flow root is configurable via `$FLOW_ROOT`;
-> if it's set to something else, substitute that root in every path
-> reference. The authoritative paths are always whatever `flow show
-> task` / `flow show project` print under `brief:`, `updates:`,
-> `kb:`, etc. — read those, don't reconstruct paths from prose.
-
-## 1a. When invoked explicitly with no intent
-
-If this skill is invoked without a trigger phrase — for example the
-user typed `/flow` or asked you to load the flow skill but did not
-say what they want done — DO NOT auto-run any workflow. Do not
-silently call `flow list tasks`, do not enter the Start the day workflow,
-do not propose opening a task, do not start an intake interview.
-The user just asked what this skill is for. Answer that question
-first; let them choose what happens next.
-
-**Behavior:**
-
-1. In 2–3 sentences, describe what you can do for the user with
-   flow under the hood — capture work as briefs, log progress
-   notes, resume agent sessions across days, track what they're
-   waiting on. Frame it as your capabilities, not commands. The
-   user does not need to learn flow's CLI.
-2. Use a question tool (header: "What now?") to offer the main
-   actions. Pick 3–4 options that fit the current state — for
-   example:
-   - "Show me what's on my plate" — runs Start the day.
-   - "Start something new" — runs Start a driver.
-   - "Add a project" — runs Add a project.
-   - "Just exploring" — stop and wait.
-3. Dispatch on the user's pick. If "Just exploring" or the user
-   skips the question, stop and let them lead.
-
-This section ONLY governs the bare-invocation case. Trigger-phrase
-recipes in Core workflows ("what should I work on", "add a task", etc.) still
-fire on natural-language requests — when the user already expressed
-an intent, follow the matching recipe instead of asking again.
+Use the CLI for task data and write briefs and updates as files. Resolve file
+paths from `flow show`: the root may differ from `~/.flow` (`$FLOW_ROOT`).
+For bare skill invocation, explain what you can help with in 2–3 sentences
+and wait for a choice before running a workflow.
+Offer status, starting work, creating a project or "Just exploring". Follow
+the choice or stop if they skip. If they stated a need, handle it directly.
 
 ## 2. The model
 
@@ -140,18 +81,16 @@ an intent, follow the matching recipe instead of asking again.
   after the task becomes done. A supervisor nudges on held states: going idle
   without reporting a wait reads as stopping short — say what you wait on.
 
-## 3. First-run detection & setup
+If the first ordinary command reports a missing database, see
+**references/setup.md**.
 
-The first `flow` command in a session doubles as an init probe; a brand-new
-user (missing DB) gets guided setup. The full recipe — the `flow list` probe,
-the setup question, `flow init`, and the five-step first-run
-coaching — lives in **references/setup.md**. Read it when a flow command
-errors about a missing database, or when onboarding a fresh user.
 ## Command index
 
-Use the exact subcommand's `--help` for flags. Task and project refs use
-exact slugs. If there is no match or the ref is ambiguous, ask for
-clarification or report the blocker in an auto run. Never guess the ref.
+Use the exact subcommand's `--help` for flags. In a sandboxed Codex
+session, run allowed flow commands directly so the command approval rules
+can match them. Task and project refs use
+exact slugs. If no exact match is known, list nearby work. Use a unique confirmed
+match or ask only if there is a real choice. Auto runs report ambiguity.
 After a usage error, check help and confirm a retry is safe.
 
 | Work | Commands |
@@ -481,35 +420,35 @@ read-only lookups, and debugging that supports the brief can stay here.
 
 Playbooks are reusable, re-runnable definitions; each invocation creates a
 `kind=playbook_run` task with its own session and a frozen **snapshot** of
-the playbook brief. Any playbook work → read **references/playbooks.md** and
-follow it:
+the playbook brief. Run with `flow run playbook <slug>` in a new tab,
+`--here` in an unbound session, or `--auto` for unattended work. Use the
+requested mode. Ask only if the choice matters. Require authority for
+unattended work, which skips approval prompts.
+For authoring a routine or saving a durable change, see **references/playbooks.md**:
 - "add a playbook" / "create a playbook for X" → intake interview.
 - "run/trigger/fire/kick off the X playbook" → `flow run playbook`.
 - persisting in-run procedural adjustments back to the live playbook brief.
 - first-run capture-back (the first run crystallizes the real procedure).
 
 Require an explicit request to run a playbook. Keep playbook intake
-manual. Do not propose scheduling during playbook intake. Use reminders for individual tasks.
+manual. Do not propose scheduling during playbook intake. An already authorized schedule can trigger runs. Use reminders for individual tasks.
 
 
 ### 4.15 Upgrade flow
 
-**Triggers:** "update flow", "upgrade flow", "new flow version", "what
-version am I on", a bare `flow --version`, or a SessionStart
-`flow-version-stale:` signal (flow self-upgrade failed). Run `flow
-upgrade` (ask before `--force`), then `flow --version`. Fallback and
-failures: **references/upgrade.md**. A `[flow-upgrade]` notice →
-**references/upgrade-notes.md**.
+For the installed version, run `flow --version`. To check for a newer
+release use `flow upgrade --check`. For an explicit upgrade, rollback or
+`flow-version-stale:` notice, see **references/upgrade.md**. For a
+`[flow-upgrade]` notice, reload the skill and see **references/upgrade-notes.md**.
+
 ### 4.16a Tagging tasks
 
-Tags are free-form single-string labels for cross-cutting identification
-(`#frontend`, `#urgent`, `key:value` convention for kv semantics). Any tag
-work — add/remove/clear, "what tags does X have", "list my tags", "find tasks
-tagged X" → read **references/tags.md**. ALWAYS `flow list tags` before
-suggesting a new tag (vocabulary discipline); never auto-tag without the user
-naming the tag. Add tags with `flow add task "<name>" --tag <tag>` or
-`flow update task <slug> --tag <tag>`. Remove one with
-`flow update task <slug> --remove-tag <tag>`.
+Use `flow update task <slug> --tag <tag>` or `--remove-tag <tag>` for a
+label the user named. See a task's labels with `flow show task <slug>`.
+Use `flow list tasks --tag <tag>` to filter (repeated flags require all).
+Before proposing a new label, run `flow list tags` and reuse a match.
+For vocabulary choices, clearing or replacing labels, see **references/tags.md**.
+
 ### 4.16 Bind an in-flight session to a task
 
 **Triggers:** "bind this session to <task>", "track this session under
@@ -532,17 +471,19 @@ tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 
 | Situation | Action |
 | --- | --- |
-| Another task must act now | `flow message <assignee>/<task> "<body>"` with `--wake` |
+| Another task must act now | `flow message <assignee>/<task> "<body>" --wake` |
 | No hurry | Plain `flow message` |
-| Come back at a time | `flow remind in` or `flow remind at` |
+| Come back at a time | `flow remind in 30m --with "Resume the review"` or `flow remind at 09:30 --with "Resume the review"` |
 | Come back when a condition is true | `flow remind when` |
 | Waiting on a person | `flow update task <slug> --waiting "<who>"` and set a nudge reminder |
-| Waiting on a child | End the turn. Its mail wakes your session if it is running. Otherwise the mail waits in the inbox. |
+| Waiting on a child | End the turn. Directed mail can wake a live session. Otherwise it waits in the inbox. |
 
-Read **references/remind.md** for syntax and check results. End the turn after
+Timers need an instruction via `--with` or `--with-file` and target the current task by default.
+Read **references/remind.md** for conditions, reminder management or delivery trouble. End the turn after
 arming a reminder. Avoid harness timers, monitors, and sleep loops.
 Auto runs exit with the task open so it can resume.
-Read **references/messaging.md** for wake behavior, including Down and Done tasks.
+Add `--wake` to use normal delivery for a live task or request a resume
+for a stopped, in-progress task. Failed delivery leaves mail queued.
 
 ### 4.18 Message bus (mail — unread/read)
 
@@ -552,8 +493,8 @@ consumed, then **read**. Two purposes — pick the verb by intent:
 1. **Reach out to the user / get instructions.** `flow message user
    "<ask>"` when the user is AFK and you need a decision, a permission
    only they can grant, or a long task they're waiting on is done. Stays
-   unread until answered; `--urgent` for truly blocking. A decision →
-   `--options "A|B"`: the answer lands in your inbox (`reply_to`) — never
+   unread until answered; `--urgent` for truly blocking. For a decision, use
+   `flow message user "<ask>" --options "A|B"`: the answer lands in your inbox (`reply_to`) — never
    block on it. Progress → `--fyi` (never pings). ONE per wait — NEVER
    re-send. Opt-in pings: references/connectors.md. Another flow hub's
    human: `flow message <peer> "…"` (never `<peer>/<task>`) →
@@ -577,8 +518,10 @@ in the foreground only when a notice asks. If a notice says a message is
 waiting for the person, tell them and leave it unread.
 Use one consumer per message. The usual delivery path needs no listener.
 
-Read **references/messaging.md** for message syntax, delivery and the
-legacy Claude listener for interactive bound sessions with wake disabled.
+For delivery trouble, attachments or queue administration, see
+**references/messaging.md**. The legacy **references/listener.md** applies
+only in bound interactive Claude Code with `FLOW_NO_WAKE=1` and without
+`bus:no-auto-wake`. Auto runs and Codex must never arm a listener.
 
 ### 4.19 Report a flow bug
 
@@ -613,9 +556,6 @@ deferred-section prompt (Execution-session bootstrap).
   command or internal path only when requested or needed for the person to act.
 
 ## 9. Execution-session bootstrap
-
-Read **references/binding.md** for how sessions are bound and
-**references/harness-transfer.md** to change harnesses.
 
 **If you are the execution session spawned by `flow do`:**
 

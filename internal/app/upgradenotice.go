@@ -71,9 +71,8 @@ func upgradeNoticeContext(bound *flowdb.Task) string {
 	if err != nil || !won {
 		return ""
 	}
-	which := "the entries newer than " + old
 	if !known {
-		old, which = "an earlier version", "start with the newest entry"
+		old = "an earlier version"
 	}
 	if bound == nil {
 		// Looked up only on a win: the per-tool-call path stays one SELECT.
@@ -81,8 +80,8 @@ func upgradeNoticeContext(bound *flowdb.Task) string {
 	}
 	return fmt.Sprintf(" %s flow was upgraded (%s → %s) while this session was running, so the "+
 		"flow skill and session guidance you loaded are stale: re-load the flow skill now (%s) and "+
-		"read %s for what changed for you (%s). This notice will not repeat.",
-		upgradeNoticeMarker, old, Version, flowSkillHow(), upgradeNotesPath(bound), which)
+		"read %s for actions that apply to this running session. This notice will not repeat.",
+		upgradeNoticeMarker, old, Version, flowSkillHow(), upgradeNotesPath(bound))
 }
 
 // upgradeNotesPath names the installed upgrade notes for this session's

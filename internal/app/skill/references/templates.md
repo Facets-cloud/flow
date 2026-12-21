@@ -2,6 +2,46 @@
 
 > Loaded on demand from the flow skill's resident core (SKILL.md). This file holds the full workflow; the core keeps a one-line trigger pointing here.
 
+**Driver brief (Start a driver in SKILL.md):** the brief for work the
+user states (every interactive task is a driver). The goal is a section
+here, never a separate entity. Write it over the stub `flow add task`
+created (Read first). The rules live in references/driver.md; the brief
+carries one line pointing there, not a rules section.
+
+```markdown
+# <name>
+
+Role: driver, follow flow skill references/driver.md
+
+## Goal
+<the user's words, verbatim>
+
+## Done when
+*Agree with the user on the first turn.*
+
+## Context
+project: <slug>; work_dir: <path>; <what the user said that matters>
+
+## Decisions
+- YYYY-MM-DD: <one line per user decision>
+```
+
+Write the user's own Done when instead of the placeholder only when they
+stated it; otherwise keep the placeholder until the user agrees. While it
+stands, flow prints an `INTAKE TURN` line. It is not a deferred section.
+
+A section is "deferred" if its body is the literal string
+`*Deferred — fill in at task start.*` or `*Deferred*`. The bootstrap
+session detects this and offers the user a deferred-section prompt
+(Execution-session bootstrap).
+
+If a section has no content, leave the heading with an italic "none"
+underneath. Don't omit headings — the parallel structure makes the
+briefs scannable.
+
+Projects use a shorter template: `What / Why / Where / Scope`. No
+"Done when", no "Open questions" (projects are ongoing).
+
 ## 7. The task brief format
 
 Use this as a literal template when writing `brief.md` files. Section
@@ -65,46 +105,6 @@ work_dir: <path>
 *This brief is thin. Before you start substantive work, the bootstrap
 session will prompt you to fill in the deferred sections.*
 ```
-
-**Driver brief (Start a driver in SKILL.md):** the brief for work the
-user states (every interactive task is a driver). The goal is a section
-here, never a separate entity. Write it over the stub `flow add task`
-created (Read first). The rules live in references/driver.md; the brief
-carries one line pointing there, not a rules section.
-
-```markdown
-# <name>
-
-Role: driver, follow flow skill references/driver.md
-
-## Goal
-<the user's words, verbatim>
-
-## Done when
-*Agree with the user on the first turn.*
-
-## Context
-project: <slug>; work_dir: <path>; <what the user said that matters>
-
-## Decisions
-- YYYY-MM-DD: <one line per user decision>
-```
-
-Write the user's own Done when instead of the placeholder only when they
-stated it; otherwise keep the placeholder until the user agrees. While it
-stands, flow prints an `INTAKE TURN` line. It is not a deferred section.
-
-A section is "deferred" if its body is the literal string
-`*Deferred — fill in at task start.*` or `*Deferred*`. The bootstrap
-session detects this and offers the user a deferred-section prompt
-(Execution-session bootstrap).
-
-If a section has no content, leave the heading with an italic "none"
-underneath. Don't omit headings — the parallel structure makes the
-briefs scannable.
-
-Projects use a shorter template: `What / Why / Where / Scope`. No
-"Done when", no "Open questions" (projects are ongoing).
 
 **Playbook brief template:**
 

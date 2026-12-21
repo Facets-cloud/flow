@@ -169,9 +169,7 @@ everything the child would otherwise have to discover:
 - the steps, in order
 
 Keep the brief small. Pasting a whole skill doesn't help. In the
-2026-11-15 raptor benchmark a 4B model scored 14/24 with only top-level
-help, 20/24 with the exact subcommand help, and 19/24 when handed the
-whole skill.
+For a smaller model, provide precise input paths and verification steps.
 
 For a tiny job (a skill wording change, a one-line fix) the prep pass
 costs more than it saves. Skip it and give the child the normal brief,

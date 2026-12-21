@@ -7,103 +7,25 @@
 **Triggers:** "add a playbook", "create a playbook for X",
 "track this as a playbook", "this is something I'll re-run".
 
-**The interview is the whole point** (see "Start a driver". Record what the user said and leave implementation for later).
+Look up the intended folder and project. Ask once for missing details
+about the goal, steps, scope and signals to watch for. Ask before making
+a missing directory. Use the named project if supplied, or leave it
+unattached when the request calls for a standalone routine.
 
-**Sections to ask, ONE AT A TIME, in this order:**
-
-1. **What?** One sentence describing what each run does.
-2. **Why?** Why this playbook exists and what value it produces.
-3. **Where?** Work_dir for runs (see "Work directories").
-4. **Each run does** — concrete steps every invocation performs. Bullet
-   form. Replaces "Done when" from task intake.
-5. **Out of scope?** Non-goals. Optional.
-6. **Signals to watch for** — observable conditions that should change
-   the run's behavior or trigger an escalation. Replaces "Open
-   questions" — playbooks have long lifespans so prospective signals
-   matter more than open questions.
-
-**Then before calling `flow add playbook`:**
-
-- Suggest 2-3 slug candidates (header:
-  "Pick a slug", one option per candidate plus "Other" for custom).
-- Project attachment (header: "Attach to?",
-  one option per existing project plus "None (floating playbook)").
-  Skip the question if there are no projects.
-- `--mkdir` if work_dir doesn't exist — use a question tool
-  (header: "Create dir?", options: "Yes, create it" / "No, fix the
-  path") as described in "Work directories".
-
-**Draft the brief, show to the user**, then use a question tool
-(header: "Brief", options: "Save it" / "Revise") to confirm. Do not
-run `flow add playbook` until the user picks "Save it". Then run it
-and overwrite the stub `brief.md` with the full content (read once,
-then edit — see "Start a driver"). Use the playbook brief
-template in "Brief templates".
-
-After save, use a question tool (header: "Run it now?", options:
-"Run it now" / "Just save the definition") to offer the first run.
-On "Run it now", follow "Run a playbook" below. On "Just save the definition",
-stop.
+Draft the brief with What, Why, Where, Each run does, Out of scope and
+Signals to watch for headings.
+Show the draft and get agreement, then run `flow add playbook <name>` with
+the agreed work directory and optional project. Read the stub before
+writing. Offer a first run after saving. Wait for an explicit run request.
 
 ### 4.13 Run a playbook
 
-**Triggers — any of these means "run `flow run playbook <slug>`":**
-- "run the X playbook" / "trigger X" / "fire the X playbook"
-- "fire the X agent" (legacy term users may use — playbook is the canonical name)
-- "start a run of X" / "kick off X"
-- "run X autonomously / unattended" → the `--auto`
-  run mode below
-- A bare `flow run playbook X` typed as command
-
-**Recipe:**
-
-1. Probe binding with `flow show task` (no arg). If it errors with
-   `not bound to a task`, this is a dispatch (unbound) session — the
-   in-session bind option is available. If it resolves a task, this
-   session is already bound. Offer a new tab or an unattended run.
-
-2. Ask the user to pick the run mode. **Unbound session — four
-   options** (header: "Run mode?"):
-
-   - **In this session (bind here)** — runs `flow run playbook <slug> --here`.
-     The new playbook-run task is created, the brief is snapshotted, and THIS
-     conversation is bound to it. No new tab. Pick when the user wants the
-     playbook to execute in the current chat (preserves transcript, no tab
-     switch). Implicitly skips the `--dangerously-skip-permissions` question
-     — there's no claude spawn to forward it to.
-   - **New tab — regular** — runs `flow run playbook <slug>`. Spawns a
-     fresh tab with tool-approval prompts.
-   - **New tab — skip permissions** — runs `flow run playbook <slug>
-     --dangerously-skip-permissions`. Spawns a fresh tab without
-     approval prompts (faster).
-   - **Unattended auto run** — runs `flow run playbook <slug>
-     --auto`. Headless, no tab, no human: the run does the work and
-     self-completes via `flow done`. Implies skip-permissions; cannot
-     combine with `--here`. Pick this for unattended / scheduled runs.
-     Returns immediately — report that the run was launched and stop
-     (don't poll it). Run status surfaces as `auto_run: running |
-     completed | dead` on the run-task (see Start or resume work on a task's autonomous-mode notes).
-
-   **Bound session — three options** (header: "Run mode?", same options
-   minus "In this session"): the binary refuses `--here` when the
-   current session is already bound (session_id uniqueness invariant;
-   `--force` does not override). Offering it would surface an option
-   the binary will reject — bad UX. (Autonomous still applies — it
-   spawns its own detached run, independent of the current binding.)
-
-3. Run the chosen invocation. Skip the session-mode question entirely
-   if the user already specified a mode in their request (e.g. "fire X
-   in this session", "run X in a new tab", "run X autonomously").
-
-4. The command creates a kind=playbook_run task and snapshots the brief
-   in every mode. On the new-tab path it spawns a terminal tab that
-   boots the flow skill. On the `--here` path it binds the current
-   session — your job is to invoke the flow skill yourself and proceed
-   against the snapshotted brief at `~/.flow/tasks/<run-slug>/brief.md`.
-
-**Safety rule:** never auto-fire. Manual trigger only. Even if
-the user mentions a playbook name in passing, do not run it without an
-explicit verb ("run", "trigger", "fire", "start").
+Treat "fire the X agent" as a request to run that playbook.
+Use the run modes in the core. `--here` requires an unbound session.
+`--auto` returns immediately; check the run task later if needed. Use
+`flow run playbook --help` for launch-time instructions and model flags.
+Every run uses the brief snapshot given by `flow show task <run-slug>`.
+Load the skill if needed and follow the run snapshot.
 
 #### Persisting in-run adjustments back to the playbook
 

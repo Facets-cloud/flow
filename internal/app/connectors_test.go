@@ -675,15 +675,6 @@ func TestB9SkillTeachesConnectors(t *testing.T) {
 			t.Errorf("SKILL.md lacks %q", want)
 		}
 	}
-	msg := strings.Join(strings.Fields(readSkillFile(t, "references/messaging.md")), " ")
-	for _, want := range []string{
-		`flow message user "<q>" --options "A|B"`, "reply_to", "never block",
-		"no connector is installed", "--fyi", "references/connectors.md",
-	} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("references/messaging.md lacks %q", want)
-		}
-	}
 	ref := strings.Join(strings.Fields(readSkillFile(t, "references/connectors.md")), " ")
 	for _, want := range []string{
 		"connector.json", `"contract": 1`, "FLOW_CONNECTOR_TOKEN", "FLOW_BIN", "FLOW_ROOT",

@@ -4,6 +4,10 @@
 
 ## 6. Work directories
 
+Use the current session and repo, explicit paths and known task or project
+folders first. Search the registry if these do not establish the folder.
+Ask only when credible matches remain or a folder cannot be determined.
+
 When you're about to ask the user "where does this task live?", run
 these steps BEFORE asking, so the question is informed:
 

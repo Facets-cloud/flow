@@ -1,10 +1,5 @@
 # Driver rules
 
-> Loaded on demand. flow's SessionStart / `flow do --here` line ("You are
-> the DRIVER for this task: follow references/driver.md") and the brief's
-> `Role: driver` line both point here. Create interactive tasks as drivers. The brief role marks new drivers.
-> Older tasks may use a driver tag or already have children.
-
 You own this task's outcome end to end. It is done when "Done when" is met
 and you have verified it, not when the work has been handed off.
 
@@ -15,11 +10,6 @@ and you have verified it, not when the work has been handed off.
 - **Spawn** with `flow auto "<name>" --slug <s> --brief <file>` (or
   `--brief -` from stdin); continue without asking. Children cannot spawn grandchildren: no
   grandchildren.
-- **Every child brief states:** the goal; where (repo, path, branch); the
-  output file you will read (an update note on its task); Done when; its
-  gates; what NOT to do; where questions go; report via `flow message` at
-  milestones and when done or blocked; never block waiting for a reply (it
-  reaches your inbox; pop it when a flow-bus notice surfaces it).
 - **Reuse children:** before spawning, check for a child that already
   knows the area and re-ask it with `flow do --auto <slug> --with
   "<question>"`; keep useful ones as experts.
@@ -36,8 +26,8 @@ and you have verified it, not when the work has been handed off.
 - If work is running for the user, end the reply with a short
   "Currently running:" list in plain words, such as "Building the page".
   Keep helper launches, records and names out of replies. Omit an empty list.
-- **Decisions get a decision page:** when "Needs from you" holds a real
-  decision (options with trade-offs, not a yes/no), use the visualise plugin
+- **Decision pages:** if a decision has trade-offs and a page would help,
+  use the visualise plugin if available
   to open a decision page: the context, each option with its effect, your
   recommendation, and buttons for the user to choose. Put its URL on that
   item, so the user decides without scrolling back or asking again. If the
@@ -50,9 +40,3 @@ and you have verified it, not when the work has been handed off.
   available next session (Claude Code may also use `/reload-plugins`). On no,
   don't ask again this session; fall back to text. Never install without that
   yes.
-- **Intake turn:** while flow prints `INTAKE TURN`, restate the goal,
-  propose Done when + "Needs from you:", then end the turn; build nothing.
-  Use the acceptance rule in SKILL.md. Keep the brief's Done-when
-  placeholder verbatim until the person accepts.
-- **Close out:** when Done when is met and verified, offer to close the
-  task out (`flow done`, after the user's explicit yes).
