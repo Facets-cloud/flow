@@ -18,8 +18,8 @@ import (
 // any of the task's topics (its slug, its project slug, its assignee) —
 // a message to each. Broadcasts never escalate: session watchers get
 // them via hooks or `flow inbox pop`; human watchers via `flow inbox`.
-// No watchers = nothing delivered (the durable record of milestones is
-// still a task update file).
+// No watchers = a silent no-op: nothing delivered, nothing printed,
+// exit 0 (the durable record of milestones is still a task update file).
 func cmdBroadcast(args []string) int {
 	if len(args) < 1 || (strings.HasPrefix(args[0], "-") && !isHelpFlag(args[0])) {
 		fmt.Fprintln(os.Stderr, `usage: flow broadcast "<one-liner>" [--from <task-slug>]`)
@@ -87,14 +87,15 @@ func cmdBroadcast(args []string) int {
 	_ = flowdb.ResetNudges(db, slug) // a broadcast restarts the Stop-nudge backoff cycle
 	_ = flowdb.SweepBus(db, time.Now())
 	if delivered == 0 {
-		fmt.Printf("broadcast from %s — no watchers yet (subscribe with: flow watch %s)\n", slug, slug)
-	} else {
-		fmt.Printf("broadcast from %s to %d watcher(s)", slug, delivered)
-		if len(outcomes) > 0 {
-			fmt.Printf(" — %s", strings.Join(outcomes, "; "))
-		}
-		fmt.Println()
+		// Nobody is listening: a silent no-op. Agents broadcast by habit,
+		// and a "no watchers" line ends up relayed to the human as noise.
+		return 0
 	}
+	fmt.Printf("broadcast from %s to %d watcher(s)", slug, delivered)
+	if len(outcomes) > 0 {
+		fmt.Printf(" — %s", strings.Join(outcomes, "; "))
+	}
+	fmt.Println()
 	return 0
 }
 

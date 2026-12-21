@@ -11,6 +11,14 @@ commands when covered by its command approval rules.
 Use the first decision in the current skill for questions, repairs
 and helper handoffs.
 
+## v0.1.12
+
+- `flow broadcast` prints nothing when nobody watches the task.
+- `flow message` to a done or archived task now errors. Use `flow message <assignee>/<task> "<body>" --wake` to request a resume for an in-progress task that is Down.
+- For timed or external waits, prefer `flow remind` and end the turn after arming it.
+- Use `flow remind in 30m --with "<instruction>"` for a one-shot task wake. Done tasks reopen when the reminder rings.
+- Use `flow remind when '<cmd>' --matches '<regex>' --with '<instruction>'` to wake when a successful shell check matches.
+
 ## v0.1.0
 
 Apply these actions only if your running session predates the Claude hook

@@ -135,10 +135,10 @@ working on", "where did I leave off", "give me a status".
    - **Waiting on someone**: pull out tasks with `waiting_on` set so the
      user can see the whole block at once.
    - **Stale** (anything with the ⚠ marker): call these out explicitly.
-   - **Active playbooks**: any playbook with a run in the past 7 days.
-     Pull from `flow list tasks --kind playbook_run --include-done --since 7d` for recent updates.
-     For exact run dates, group `flow list runs --format json` by playbook and
-     use each run’s `created_at` from `flow show task <slug> --json`. Skip if there are no
+   - **Active playbooks**: playbooks with runs updated in the past 7 days.
+     Use `flow list tasks --kind playbook_run --include-done --since 7d --format json`
+     for updates and `flow list runs --format json` to map run slugs to playbooks.
+     Show the latest update per playbook. Skip if there are no
      runs in the window — don't show an empty header.
 5. Let the user pick which task to work on.
    List each in-progress and high-priority backlog task as an option

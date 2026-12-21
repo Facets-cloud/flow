@@ -12,11 +12,11 @@ chat (use Slack for that).
 hub A (alice)                                        hub B (bob)
 task t: flow message bob "ship?" --options "Yes|No"
   row: peer=bob, delivery=dispatched
-  └► A's peer connector `run send` ──► B: flow peer deliver --at <A> --ref <idA>
+  └► A's peer connector `run send` ──► B: flow peer deliver --at <A> --ref <idA> "ship?"
                                         └► B's user mail, from=alice (pinged)
                                   B's human: flow human reply <idB> "Yes"
   B's peer connector ◄── row: peer=alice, reply_to=<idB> ◄┘
-  └► A: flow peer deliver --ref <idB> --reply-to-ref <idA>
+  └► A: flow peer deliver --at <B> --ref <idB> --reply-to-ref <idA> "Yes"
         └► A's user/t inbox, reply_to=<idA>
 ```
 

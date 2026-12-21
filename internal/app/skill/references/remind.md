@@ -2,8 +2,8 @@
 
 Set a one-shot reminder with instructions for what to do when it rings.
 End the turn after it arms. An auto run exits without `flow done` and
-can resume when the reminder rings if it targets that task and delivery
-succeeds. A reminder targeting a done task reopens it on delivery.
+can resume when a reminder targeting it is delivered and the wake succeeds.
+A reminder reopens a done task when its mail is queued, even if the wake fails.
 
 ## Conditional checks
 
@@ -87,3 +87,13 @@ flow remind when 'gh pr view 123 --json reviewDecision --jq .reviewDecision' \
 ```sh
 flow remind at 09:30 --with 'Pick up the review'
 ```
+
+## Do and avoid
+
+- Use a short, read-only check that returns a clear status and a bounded
+  expiry. Put the next action in `--with`.
+- For a person, record who you are waiting on and set a nudge reminder if
+  needed. For a child or peer, rely on their mail.
+- Avoid Claude Monitor, ScheduleWakeup, /loop, and CronCreate, Codex wait
+  loops, and background shells that sleep or poll. Session-bound waits can
+  end with the session, consume tokens, and vary across harnesses.
