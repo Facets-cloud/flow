@@ -8,8 +8,8 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
-The current skill handles small additions and fixes directly. Use the task
-intake only for requested tracking or sustained work.
+Use the first decision in the current skill for questions, trivial fixes
+and helper handoffs.
 
 ## v0.1.0
 

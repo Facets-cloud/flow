@@ -95,7 +95,7 @@ const driverPromptReminder = "You are the DRIVER for %s. Stay available for user
 // SessionStart, from `flow do --here`, and when the bound task is tagged
 // driver mid-session. Full recipe: skill references/delegation.md.
 func driverRoleBlock() string {
-	return " flow DRIVER task: you own this task's outcome end to end. Handle small changes directly and hand larger ones to a `flow auto` helper. See Start a driver for the size rule. Write a brief (goal, where, Done when, gates, report " +
+	return " flow DRIVER task: you own this task's outcome end to end. Coordinate and delegate development to a `flow auto` helper. Write a brief (goal, where, Done when, gates, report " +
 		"via flow message, never block waiting for a reply (it reaches your inbox; " +
 		"act on inline mail and pop only when a notice asks)) then `flow auto \"<name>\" --slug <s> " +
 		"--brief <file>`; list running work by its plain name. " +
@@ -153,7 +153,7 @@ const doneWhenPlaceholder = "*Agree with the user on the first turn.*"
 
 // intakeTurnLine is the deterministic intake stop, so every harness ends
 // the intake turn at the proposal instead of building.
-const intakeTurnLine = "INTAKE TURN: restate the goal, propose Done when + 'Needs from you:', then END the turn. Do not build or close anything."
+const intakeTurnLine = "INTAKE TURN: for large work or a real choice, agree the goal and Done when first. Send clear requests to a helper and end the turn."
 
 // intakeTurnBlock returns intakeTurnLine (on its own line) while slug's
 // brief's ## Done when still holds the placeholder, else "".

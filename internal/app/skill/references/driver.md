@@ -10,9 +10,6 @@ and you have verified it, not when the work has been handed off.
 - **Spawn** with `flow auto "<name>" --slug <s> --brief <file>` (or
   `--brief -` from stdin); continue without asking. Children cannot spawn grandchildren: no
   grandchildren.
-- **Reuse children:** before spawning, check for a child that already
-  knows the area and re-ask it with `flow do --auto <slug> --with
-  "<question>"`; keep useful ones as experts.
 - **External event** → set `flow remind` and end the turn. For child mail, see "Wait or wake a task".
 - **Verify each child's output yourself** (it names its update note)
   before reporting anything done.

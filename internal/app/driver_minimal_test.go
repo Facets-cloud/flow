@@ -123,7 +123,7 @@ func TestIntakeTurnWhilePlaceholderStands(t *testing.T) {
 	if out := sessionStartWith(t, sid, "resume"); strings.Contains(out, "INTAKE TURN") {
 		t.Errorf("Done when agreed → no intake line:\n%s", out)
 	}
-	if intakeTurnLine != "INTAKE TURN: restate the goal, propose Done when + 'Needs from you:', then END the turn. Do not build or close anything." {
+	if intakeTurnLine != "INTAKE TURN: for large work or a real choice, agree the goal and Done when first. Send clear requests to a helper and end the turn." {
 		t.Errorf("intake line text drifted: %q", intakeTurnLine)
 	}
 }
@@ -161,7 +161,7 @@ func TestUnboundHintIsTaskFirst(t *testing.T) {
 	setupFlowRoot(t)
 	clearSessionEnv(t)
 	ctx := busHookContext(t, captureStdout(t, func() { cmdHookSessionStart(nil) }))
-	for _, want := range []string{"Handle a small change directly", "brainstorm inside it", "Start a driver"} {
+	for _, want := range []string{"Handle requested trivial fixes here", "Use the first decision in the skill", "delegated work"} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("unbound hint missing %q:\n%s", want, ctx)
 		}

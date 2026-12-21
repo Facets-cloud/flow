@@ -14,7 +14,7 @@ func TestSkillKeepsDriverAvailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Join(strings.Fields(string(b)), " ")
-	want := "Stay available to the person. Start the helper, say in one line what is being done, and end the turn. Never wait, poll or sleep for a helper."
+	want := "Start or contact the helper, say in one line what is being done, and end the turn. Never wait or poll."
 	if !strings.Contains(got, want) {
 		t.Errorf("SKILL.md missing %q", want)
 	}

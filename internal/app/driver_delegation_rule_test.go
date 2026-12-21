@@ -16,8 +16,7 @@ func TestSkillHasConcreteDelegationRule(t *testing.T) {
 	}
 	// Collapse wrapping so the assertion is independent of line breaks.
 	got := strings.Join(strings.Fields(string(b)), " ")
-	want := "Handle small changes yourself. Hand larger changes to a `flow auto` " +
-		"helper, while you handle lookup, design, decisions and verification."
+	want := "Coordinate and stay available. You may write a few lines to answer or make a requested trivial fix. Delegate feature work and all other development, even if it looks quick."
 	if !strings.Contains(got, want) {
 		t.Errorf("SKILL.md missing the concrete delegation test:\n%s", want)
 	}

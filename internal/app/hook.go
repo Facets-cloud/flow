@@ -265,7 +265,7 @@ func agySandboxHint() string {
 // auto children instead of waiting to be told "flow auto" each time.
 // Full recipe: skill references/delegation.md.
 func driverDelegationBlock() string {
-	return " flow driver delegation: handle small changes directly and hand larger ones to a helper. See Start a driver for the size rule. Live or production changes are planned by the helper and applied by you with the user. " +
+	return " flow driver delegation: coordinate and delegate development. Live or production changes are planned by the helper and applied by you with the user. " +
 		"How: write a brief (goal, where, Done when, gates, report via flow message, never block waiting " +
 		"for a reply (it reaches your inbox; act on inline mail and pop only when a notice asks)) then `flow auto \"<name>\" --slug <s> --brief <file>` (or --brief - " +
 		"from stdin). Do not ask first: list running work by its plain name. " +
@@ -357,8 +357,8 @@ func ambientSkillHint() string {
 		"days, and maintains a central knowledge base of durable facts about them, " +
 		"their org, and their work. Their tasks, projects, and KB already exist. " +
 		"Load the `flow` skill now — " + flowSkillHow() + " — and let it run alongside the " +
-		"conversation. Answer questions without making changes. Handle a small change directly using Start a driver. " +
-		"If it grows or needs sustained work, follow Start a driver and brainstorm inside it. " +
+		"conversation. Use the first decision in the skill. Answer questions from the current folder. " +
+		"Handle requested trivial fixes here. Set up a task only for delegated work or requested tracking. " +
 		"Look up the project and any existing flow task first; use a question tool if available " +
 		"for remaining choices. In replies, use plain work names and outcomes. " +
 		"\n\n" +

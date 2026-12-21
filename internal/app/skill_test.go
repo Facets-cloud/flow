@@ -255,8 +255,8 @@ func TestSkillHandlesScopeChanges(t *testing.T) {
 	for _, want := range []string{
 		"Scope-creep detection",
 		"Check tasks and playbook runs on each turn",
-		"Use Start a driver for small changes and sustained work.",
-		"An existing task bound elsewhere needs its own session.",
+		"Use one task per chat for all goals",
+		"Playbook runs and auto workers stay within the brief.",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing %q", want)
@@ -412,9 +412,9 @@ func TestSkillRequiresResultBeforeCloseOut(t *testing.T) {
 	got := skillCorpus(t)
 	for _, want := range []string{
 		"Write the result first.",
-		"get explicit confirmation before marking done",
+		"Ask first and close only after agreement.",
 		"and reports where it is",
-		"best-effort basis",
+		"The best-effort",
 		"shipped",
 		"PR merged",
 		"deployed",

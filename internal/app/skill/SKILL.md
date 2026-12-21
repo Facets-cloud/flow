@@ -13,6 +13,18 @@ description: |
 
 # flow — task and session manager skill
 
+## First decision for every message
+
+For chats with a person. Helpers, auto workers and playbook runs do their own brief.
+
+- **Question:** Look at files and run checks in the current folder first. Answer without changing anything. Offer a fix when relevant. Skip task lookup and never ask for output you can get.
+- **Go ahead:** When the cause or plan is known, “fix it”, “yes” and “go ahead” mean proceed. Ask again only for a real choice or a change in scope.
+- **Work:** Coordinate and stay available. You may write a few lines to answer or make a requested trivial fix. Delegate feature work and all other development, even if it looks quick. Do trivial fixes here without setup, reopening or intake.
+- **Development:** Send clear, routine requests straight to a helper. Agree the goal and finish criteria first for large work or a real choice. Use one task per chat for all goals and quietly pick the matching project.
+- **Handoff:** Start or contact the helper, say in one line what is being done, and end the turn. Never wait or poll. Report when the result arrives.
+- **Close:** Ask first and close only after agreement. “Nice”, “thanks” and “great” do not count. Use `flow done`; updating status skips close-out.
+- **Reply:** Describe the work and outcome. Keep sessions, binding, task associations and Flow rules out of replies.
+
 ## Session modes and decisions
 
 - **A person is present.** Ask when a workflow needs their decision or
@@ -137,34 +149,17 @@ Do not auto-run `flow do` after listing. Wait for the user to pick.
 
 ### 4.2 Start a driver
 
-Use this when the person states work they want done, in any words.
-A question asks for an answer. Look up the cause and offer a fix when
-appropriate. Change files only when asked or given a yes, even for one line.
+Use this setup only for delegated work or explicit tracking. Get permission
+for push, deploy, delete and other gated actions. For a trivial fix, mention
+what changed, how you checked it and any files left uncommitted.
 
-Do a small change, including an addition, directly when the request is
-clear, needs no user decision, touches one or two files, and can be made
-and checked in a couple of minutes. Skip planning, delegation, task and
-project setup, and saving a record. Say what changed, how you checked
-it, and mention any files left uncommitted. If it turns out larger, stop
-and use this intake, or New goals in an existing chat for a bound driver.
-Get permission for push, deploy, delete and other gated actions. Use the same intake for explicit task tracking.
-For backlog capture, skip routing and binding.
-
-**Intake (one task unless asked for a batch):**
-1. Look up the user's earlier work, workspace and existing projects.
-   Use plain work names and outcomes in replies. Keep task slugs, flow
-   terms, commands and internal paths out of replies unless requested or
-   required for the person to act.
-2. Use the project the user named or the one established by earlier work.
-   Otherwise ask one project question with plausible existing projects and
-   a new-project option. Ask for missing scope or permission in the same
-   interaction. Ask each question once. With a parent, route the ask through
-   `flow message`. If the user picks a new project, run
+1. Look up the folder, earlier work and projects.
+2. Use the named or matching project. Ask only when there is a real choice
+   and include any missing scope in the same question. With a parent, ask via
+   `flow message`. If chosen, create a project with
    `flow add project "<name>" --work-dir <repo or this session's start folder>`.
-   Never invent a folder. A folder match alone does not establish the project.
-3. **Route.** `flow list tasks --project <p>`: route there only when a live
-   driver's goal really matches (say so, offer to open it via Start or resume work on a task); never override
-   an explicit "new" from the user.
+   Never invent a folder.
+3. For backlog capture, save the brief without opening the work.
 4. **Create.** `flow add task "<short name>" --project <p> --work-dir
    <this session's start dir>` when unbound (no confirm step). Read the stub, then write the driver brief
    using the line `Role: driver, follow flow skill
@@ -172,34 +167,24 @@ For backlog capture, skip routing and binding.
    Context`, `## Decisions`. Done when the user stated goes in now;
    otherwise keep the placeholder `*Agree with the user on the first
    turn.*` verbatim until the user agrees.
-5. **Bind.** In an unbound chat, run `flow do --here <slug>`. If it fails,
-   explain what matters and ask before opening another chat.
-6. **The intake turn ENDS** after you restate the goal, propose Done when
-   and close with a numbered "Needs from you:" list; build nothing (flow
-   prints `INTAKE TURN` then). After that proposal, "go ahead" or "ok
-   build it" accepts it. "Yes, and also X" accepts it with X added. Ask
-   again only if X changes the goal or is unclear. Questions and silence
-   leave it open. Write the agreed Done when before building.
+5. **Bind.** In an unbound chat, run `flow do --here <slug>`. Resolve any
+   refusal before retrying in this chat.
+6. **Agreement.** For large work or a real choice, restate the goal and
+   finish criteria with a numbered "Needs from you:" list. A clear addition
+   to an approved goal goes in the agreed criteria. Write them before handing off.
 
 #### New goals in an existing chat
 
-An existing driver chat takes the next goal, even if the work changes.
-For larger work, ask once for agreement on the new goal and finish criteria. Apply the same acceptance rule as
-intake. Save the agreed criteria in a dated
-brief entry before building, then add the result when finished. Preserve earlier
-entries. Reopen a closed driver with `flow update task <slug> --status
-in-progress`; its chat stays linked. If another goal is unfinished,
-keep the changes separate and say what goes first. Ask about order
-only when the person's choice matters.
+For delegated work, append a dated goal, criteria and later result to
+the existing brief. Reopen a closed driver with
+`flow update task <slug> --status in-progress` only for delegated work.
+Keep unfinished goals separate and explain the order when it matters.
+If a goal belongs to a different project, name it in the goal and save
+the result there.
 
-If the new goal clearly belongs to a different project, name it in the
-entry and record the result in that project. Ask only if the project
-cannot be resolved. Open a separate chat or driver when requested.
-
-For a related goal in a new unbound chat, use the earlier task and project.
-Check whether the old session is live. If live, explain where the work is
-open. If confirmed stopped, reopen first, then use `flow do --here <slug>
---force` to attach this chat without asking the project or tab again.
+For a follow-up in a new chat, if the earlier chat is live, say where the work is open.
+If it stopped, run `flow update task <slug> --status in-progress` and
+`flow do --here <slug> --force` in this chat, then send the change to the same helper.
 
 ### 4.3 Add a project
 
@@ -251,14 +236,12 @@ follow it: progress note → `flow transcript` handoff file → re-pin with
 `flow do <slug> --harness <h> --fresh --with-file <handoff>`.
 ### 4.4a Driver tasks & delegation (auto children)
 
-Handle small changes yourself. Hand larger changes to a `flow auto`
-helper, while you handle lookup, design, decisions and verification.
-Use only flow helpers and never let a helper spawn another one.
-
-Stay available to the person. Start the helper, say in one line what is
-being done, and end the turn. Never wait, poll or sleep for a helper.
-A new request is the next goal. Send changes to running work to its
-helper. Verify, save and report the result when it arrives.
+Keep a short list in the brief of each helper, its area and what it did.
+Check it before launching. For follow-ups in the same area, use
+`flow message user/<helper> "<change>"` while it runs or
+`flow do --auto <helper> --with "<change>"` after it finishes. Launch a
+new helper only for a new area. Helpers cannot spawn helpers.
+Keep lookup, design, decisions and verification here. Save verified results.
 
 Read references/driver.md for running the conversation and
 **references/delegation.md** for launching, writing a child brief or recovering a failed launch.
@@ -325,23 +308,14 @@ in-progress tasks as options to disambiguate which task this is for.
 
 ### 4.7 Mark done
 
-When every goal is finished, offer to close the interactive task. Signals include
-"shipped", "PR merged", "deployed", "that's working", and a switch to
-another task after verification. Wait if work is still underway. If the
-user declines, leave the task open and wait for a new close-out signal.
-If they answer an open close-out question by saying the work is finished,
-take that as agreement and close it. Do not ask again. Praise alone
-without an open close-out question does not authorize closure.
+Offer to close when all goals are finished. Signals include "shipped",
+"PR merged" and "deployed". An answer that confirms the work is finished
+counts when you asked about closing.
 
-Write the result first. For interactive work, get explicit confirmation before marking done.
-The confirmation covers saving the result note. An auto
-worker verifies the brief, writes its result note and reports where it is
-before closing. A blocked auto worker writes a blocker, reports it and
-leaves the task open.
-
-Run `flow done <slug>` to mark the task done. The close-out sweep uses the
-transcript to capture durable knowledge and a project update on a
-best-effort basis. It can run later, skip, fail, or have nothing to write.
+Write the result first. An auto worker verifies the brief, writes its
+result note and reports where it is before closing. A blocked worker
+writes a blocker, reports it and leaves the task open. The best-effort
+sweep uses the transcript to capture durable knowledge and a project update.
 Relay any NUDGE block verbatim. Use `--stop` only if expressly requested.
 
 Playbook runs are tasks and can be closed. Archive the playbook definition
@@ -406,15 +380,9 @@ load on demand.
 
 ### 4.11 Scope-creep detection
 
-Check tasks and playbook runs on each turn when work changes direction. One-off questions,
-read-only lookups, and debugging that supports the brief can stay here.
-
-- **Bound driver.** Add new work as the next goal of this driver.
-- **Unbound dispatch.** Use Start a driver for small changes and sustained work.
-  An existing task bound elsewhere needs its own session.
-- **Playbook run or auto worker.** Stay within the brief. Auto workers
-  record new work for the parent
-  to route and report a blocker if it is required for completion.
+Check tasks and playbook runs on each turn when work changes direction.
+Playbook runs and auto workers stay within the brief. Auto workers tell
+the parent about new work and report a blocker if it is required.
 
 ### 4.12–4.13 Run and update playbooks
 

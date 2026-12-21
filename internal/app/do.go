@@ -1788,9 +1788,8 @@ func cmdDoHere(query string, force bool) int {
 	priorBinding, lookupErr := flowdb.TaskBySessionID(db, sid)
 	if lookupErr == nil && priorBinding.Slug != task.Slug {
 		fmt.Fprintf(os.Stderr,
-			"error: this Claude session is already bound to task %q. binding it to %q would orphan %q's transcript and is rejected by the session_id uniqueness invariant. --force does not override this.\n"+
-				"  to start work on %q in a separate session: flow do %s\n",
-			priorBinding.Slug, task.Slug, priorBinding.Slug, task.Slug, task.Slug)
+			"error: this session already has task %q and cannot also attach %q. Use the existing task for new goals. --force does not change this.\n",
+			priorBinding.Slug, task.Slug)
 		return 1
 	}
 

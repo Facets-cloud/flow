@@ -1,13 +1,13 @@
 # Driver delegation: spawning auto children
 
 There is always a task the user drives interactively (`flow do <slug>`).
-That bound session is the **driver**. Use the small-change rule in SKILL.md before launching a headless helper.
+That bound session is the **driver**. Use the first decision in SKILL.md.
 
 ```
 user -> flow do <task>              (interactive, unchanged)
         driver session (bound)
-        |- design, decisions, answers, small changes -> inline with the user
-        |- larger agreed change                     -> flow auto helper
+        |- design, decisions, answers, trivial fixes -> inline with the user
+        |- feature work                             -> flow auto helper
         |     child: headless -> flow message user/<driver> at milestones
         |            -> writes findings as an update note -> flow done
         |- inbox event wakes the driver -> verify the result -> report
@@ -31,7 +31,7 @@ has its own task, brief, transcript and close-out sweep.
            ├─ talk, design, decisions
            ├─ verify every child result
            ├─ live/prod applies
-           └─ larger changes → flow auto children
+           └─ feature work → flow auto children
                   child dead → driver inbox gets a crash notice
 ```
 
