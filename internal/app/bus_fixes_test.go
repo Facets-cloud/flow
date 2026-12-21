@@ -42,8 +42,10 @@ func skillSection(t *testing.T, heading string) string {
 // session runs as the human's identity, so a Monitor there would sit on
 // the human's own queue.
 func TestF1SkillMonitorIsBoundOnly(t *testing.T) {
+	if !strings.Contains(skillSection(t, "4.18"), "legacy Claude listener for interactive bound sessions") {
+		t.Error("the core must point to the limited Claude fallback")
+	}
 	for where, text := range map[string]string{
-		"SKILL.md §4.18":          skillSection(t, "4.18"),
 		"references/messaging.md": readSkillFile(t, "references/messaging.md"),
 	} {
 		text = strings.Join(strings.Fields(text), " ")
@@ -653,9 +655,8 @@ func TestF8SkillOneReportingRule(t *testing.T) {
 		t.Error("messaging.md still tells auto agents to message the human at checkpoints")
 	}
 	for where, text := range map[string]string{
-		"messaging.md":  readSkillFile(t, "references/messaging.md"),
 		"delegation.md": readSkillFile(t, "references/delegation.md"),
-		"SKILL.md 4.18": skillSection(t, "4.18"),
+		"auto prompt":   buildAutoBootstrapPrompt("child", "regular", "", "parent"),
 	} {
 		text = strings.Join(strings.Fields(text), " ")
 		if !strings.Contains(text, "FYI:") {

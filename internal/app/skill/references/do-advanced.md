@@ -2,6 +2,13 @@
 
 > Loaded on demand from the flow skill's resident core (SKILL.md). This file holds the full workflow; the core keeps a one-line trigger pointing here.
 
+### Auto run status
+
+`flow show task <slug>` shows the auto status and the log path.
+`flow list tasks` shows the AUTO column. A completed run closed its task.
+A dead run exited without closing. Use the log to diagnose a dead run.
+After launching a run, leave routine progress to Flow's delivery.
+
 #### Special case: live-session guard
 
 `flow do` refuses to spawn when the task's `session_id` is already

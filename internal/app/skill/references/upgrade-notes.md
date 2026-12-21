@@ -11,6 +11,7 @@
 
 ## Unreleased
 
+- Use subcommand help for flags. The skill distinguishes tabs, attachable background sessions, and unattended runs. Write the result before closure because the close-out sweep is best effort. Keep broadcast activity out of user-facing replies.
 - At startup, read every task update, then the project brief and last 3 project updates listed. Search the full project list for older notes relevant to the task or an earlier decision.
 - Follow the session mode before asking. Interactive sessions use a question tool or chat, auto runs decide within the brief and report blockers, and owner ticks dispatch work.
 - Use `flow add task --tag` or `flow update task --tag` to add task tags. For recent playbook activity, use `flow list tasks --kind playbook_run --include-done --since <date>`.

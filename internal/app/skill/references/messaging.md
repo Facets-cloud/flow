@@ -1,9 +1,7 @@
 # Message bus — full reference
 
-flow's bus is mail between sessions and the human. One SQLite-backed
-store in flow.db. A message is **unread** until consumed by inline delivery,
-`flow inbox pop`, or an explicit read. flow ships no notification UI; the user
-polls their own queue however they like.
+Flow carries mail between sessions and people. See **Message bus** in
+the skill for the three inbox rules.
 
 ## The two purposes — pick the verb by intent
 
@@ -51,25 +49,8 @@ flow message user "blocked on your GCP login — state bucket perms broken" --ur
   `--body "<text>"`, and flags may come in any order. See `flow message --help`. Use
   `--body "-text"` or put the literal text after `--` if it starts with a dash.
 
-**Headless auto mode — one reporting rule.** A `flow do --auto` agent runs
-with no human watching. Its prompt carries the rule:
-
-- **Parent live** → `flow message user/<parent>` at milestones, when done,
-  and when blocked (the parent auto-watches it; no Stop broadcast nudge
-  fires in auto runs, so progress never arrives twice).
-- **Parent done/archived** (flow rejects the message) → still write the
-  update note, then send the done/blocked report to the human as an FYI:
-  `flow message user "FYI: <slug> done — see <update file>" --fyi`. A child
-  that dies is reported the same way by flow itself.
-- **No parent** → result in an update note; message the human ONLY when
-  done or blocked, naming the note. Never routine progress.
-- **No inbox listener, ever.** An auto run must not arm a Monitor, a
-  background `flow inbox pop --wait` loop, or `flow watch`: nobody reads a
-  headless listener's output, so `pop` would ack mail into a void and the
-  listener dies with the run (flow refuses `pop --wait` under
-  `FLOW_AUTO_RUN`, exit 3, so a stray loop stops). A parent's instruction
-  is delivered inline before the child's next tool call. Act on it
-  directly and pop in the foreground only when a notice asks.
+**Headless auto runs** follow the reporting and inbox rules in their
+bootstrap prompt. The result stays in the task's update note.
 
 **Need a decision while the user may be away → ask with choices.**
 
@@ -78,9 +59,9 @@ flow message user "<q>" --options "A|B"
 flow message user "deploy-v2: ship to prod now?" --options "Yes|No|After 6pm"
 ```
 
-- The reply arrives in YOUR inbox as a message with `reply_to=<id>` (your
-  inbox Monitor wakes you; it reads `<choice> — <note>`). It comes later — never block
-  waiting for it: carry on with other work or end the turn.
+- The reply arrives in your task inbox with `reply_to=<id>` and the
+  selected choice and note. Continue other work or end the turn. You should never block
+  waiting for the reply.
 - If the user installed a connector (for example the macOS dialog in
   `examples/connectors/macos`), flow pings them. If no connector is
   installed, it just waits in the user's inbox like any other ask.
@@ -159,7 +140,7 @@ child C (headless)
 ```
 
 With wake off (`FLOW_NO_WAKE=1`) a Claude parent hears them only through
-the Monitor fallback above.
+the Monitor fallback below.
 
 ## Consuming: unread vs. everything
 
@@ -226,10 +207,9 @@ inbox tracks whether the message was read.
 Idle Antigravity sessions can leave mail queued (issue #253). A resumed
 background Codex session may wait for approval to run `flow done` (issue #254).
 
-A `[flow-bus wake]` notice shows up to five messages. Act on those
-messages directly. Pop in the foreground until empty when the notice
-says `+N more` or is count-only and asks you to pop. Set
-`FLOW_WAKE_INLINE=off` to restore count-only delivery.
+A `[flow-bus wake]` notice can include up to five messages. A notice can
+ask you to drain overflow or a count-only delivery. Set
+`FLOW_WAKE_INLINE=off` to use count-only delivery.
 
 The `bus:no-auto-wake` task tag disables automatic mail wakes only:
 pushes, the Claude rewake waiter and retries, Stop blocks, PreToolUse
@@ -251,8 +231,8 @@ mail lands; leaves it unread).
 
 ## Fallback: listener discipline (wake off: `FLOW_NO_WAKE=1`)
 
-Only with global wake off, and only in a BOUND session (one bound to a
-flow task without `bus:no-auto-wake`), arm exactly ONE listener at session start so mail WAKES you instead
+Only in a BOUND session in interactive Claude Code, with global wake
+off and without `bus:no-auto-wake`, arm exactly ONE listener at session start so mail WAKES you instead
 of waiting for your next tool call. An unbound (dispatch) session never
 arms one: it runs as the human's identity, so a loop there would sit on
 the human's own queue. Which recipe depends on what you do with each
@@ -300,7 +280,7 @@ session (interactive or auto) arms no listener; flow refuses `pop --wait`
 there (exit 3) and the SessionStart hook says so. Mail reaches it through
 the flow-bus notices (PreToolUse before each tool call, the Stop check at
 turn end, UserPromptSubmit when the user types, and a queued prompt when
-idle — harness wake). Act on inline mail directly. `flow watch` still
+idle). `flow watch` still
 works: watched reports arrive the same way.
 
 **Codex sandbox: run flow BARE.** A regular Codex session runs in

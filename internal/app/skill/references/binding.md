@@ -20,6 +20,11 @@ Flow detects the active harness automatically: Claude Code exposes
 identifier, writes it to `tasks.session_id`, pins `tasks.harness`, and moves
 the task to `in-progress`. No terminal tab is spawned.
 
+For a new session, Flow pins the harness and records its session ID
+before launch. Flow creates the UUID for Claude Code or prx. It obtains
+a thread from Codex or a conversation from Antigravity before resuming
+it. Flow handles registration during launch.
+
 **Safety properties:**
 
 - Refuses when no supported harness session is active, when both harness ids

@@ -216,15 +216,15 @@ func TestSkillMentionsPlaybooks(t *testing.T) {
 		"flow list runs",
 		"Active playbooks",
 		"playbooks/<slug>/updates/",
-		"playbook definitions are never \"done\" — they're archived",
+		"Archive the playbook definition",
 		"flow archive <playbook-slug>",
 		"## Playbook activity",
 		"Each run does",
 		"Signals to watch for",
-		"Do not auto-fire `flow run playbook`",
+		"Require an explicit request to run a playbook",
 		"snapshot",
 		"Do not propose scheduling during playbook intake",
-		"the bootstrapped task\" includes playbook-run tasks",
+		"Check tasks and playbook runs on each turn",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing %q", want)
@@ -250,14 +250,13 @@ func TestSkillHasPlaybookSections(t *testing.T) {
 	}
 }
 
-func TestSkillSection414(t *testing.T) {
+func TestSkillHandlesScopeChanges(t *testing.T) {
 	got := skillCorpus(t)
 	for _, want := range []string{
-		"### 4.14 Substantive-unrelated-work check",
-		"ongoing check, not one-shot",
+		"Scope-creep detection",
+		"Check tasks and playbook runs on each turn",
 		"superpowers:brainstorming",
-		"Re-evaluate on every turn",
-		"Process-skill ordering",
+		"Bind a new driver before using a process",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing %q", want)
@@ -284,8 +283,8 @@ func TestSkillMentionsAutoMode(t *testing.T) {
 	for _, want := range []string{
 		"flow do --auto",
 		"flow run playbook <slug> --auto",
-		"Autonomous (background)",
-		"self-completes via `flow done`",
+		"Attachable background session",
+		"Unattended auto run",
 		"takes precedence over `--here` or `--bg`",
 	} {
 		if !strings.Contains(got, want) {
@@ -409,31 +408,19 @@ func TestSkillHasReportIssueWorkflow(t *testing.T) {
 	}
 }
 
-// TestSkillEmphasizesCloseOutValue pins §4.7's framing of `flow done`
-// as the load-bearing moment that persists the session's learnings —
-// it triggers the close-out sweep that writes KB + project update.
-// Without this content the skill treats closure as bookkeeping and
-// Claude never proactively offers to close, which means the user's
-// learnings stay locked in the transcript.
-func TestSkillEmphasizesCloseOutValue(t *testing.T) {
+func TestSkillRequiresResultBeforeCloseOut(t *testing.T) {
 	got := skillCorpus(t)
 	for _, want := range []string{
-		"Why closing matters",
-		"close-out sweep",
-		"that distillation never happens",
-		"silent loss of durable knowledge",
-		"Recognizing natural close-out moments",
-		// Expanded trigger list must include real-world wrap-up phrasing,
-		// not just the literal verbs the old skill listed.
+		"Write the result first.",
+		"get explicit confirmation before marking done",
+		"and reports where it is",
+		"best-effort basis",
 		"shipped",
 		"PR merged",
 		"deployed",
-		"that's working",
-		// Matching §8 anti-pattern reinforces the rule.
-		"Do not let work wrap up without prompting closure",
 	} {
 		if !strings.Contains(got, want) {
-			t.Errorf("skill missing close-out emphasis: %q", want)
+			t.Errorf("skill missing close-out guidance %q", want)
 		}
 	}
 }
@@ -571,7 +558,7 @@ func TestSkillCoreIsLean(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read SKILL.md: %v", err)
 	}
-	const ceiling = 54000 // bytes (~13.5K tokens); pre-split was 110769 (~27.7K)
+	const ceiling = 39450 // bytes, including 2 KiB of headroom
 	if len(main) > ceiling {
 		t.Errorf("SKILL.md is %d bytes, over the %d-byte lean-core ceiling; "+
 			"move rarely-used workflows into references/ instead of growing the resident core", len(main), ceiling)

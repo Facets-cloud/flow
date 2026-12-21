@@ -76,7 +76,7 @@ stop.
    - **New tab — skip permissions** — runs `flow run playbook <slug>
      --dangerously-skip-permissions`. Spawns a fresh tab without
      approval prompts (faster).
-   - **Autonomous (background)** — runs `flow run playbook <slug>
+   - **Unattended auto run** — runs `flow run playbook <slug>
      --auto`. Headless, no tab, no human: the run does the work and
      self-completes via `flow done`. Implies skip-permissions; cannot
      combine with `--here`. Pick this for unattended / scheduled runs.
@@ -101,7 +101,7 @@ stop.
    session — your job is to invoke the flow skill yourself and proceed
    against the snapshotted brief at `~/.flow/tasks/<run-slug>/brief.md`.
 
-**Anti-pattern (per Safety rules):** never auto-fire. Manual trigger only. Even if
+**Safety rule:** never auto-fire. Manual trigger only. Even if
 the user mentions a playbook name in passing, do not run it without an
 explicit verb ("run", "trigger", "fire", "start").
 
