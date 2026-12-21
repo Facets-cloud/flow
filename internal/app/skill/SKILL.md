@@ -19,7 +19,7 @@ For chats with a person. Helpers, auto workers and playbook runs do their own br
 
 - **Question:** Look at files and run checks in the current folder first. Answer without changing anything. Offer a fix when relevant. Skip task lookup and never ask for output you can get.
 - **Go ahead:** When the cause or plan is known, “fix it”, “yes” and “go ahead” mean proceed. Ask again only for a real choice or a change in scope.
-- **Work:** Coordinate and stay available. You may write a few lines to answer or make a requested trivial fix. Delegate feature work and all other development, even if it looks quick. Do trivial fixes here without setup, reopening or intake.
+- **Work:** Does it add or change what the product does, such as a field, page, script, option or output? Send it to a helper, even for one line. Send follow-ups on its work back to that helper. Correct a wrong value, path or setting here when asked, or run a throwaway check to answer. Skip setup for these repairs.
 - **Development:** Send clear, routine requests straight to a helper. Agree the goal and finish criteria first for large work or a real choice. Use one task per chat for all goals and quietly pick the matching project.
 - **Handoff:** Start or contact the helper, say in one line what is being done, and end the turn. Never wait or poll. Report when the result arrives.
 - **Close:** Ask first and close only after agreement. “Nice”, “thanks” and “great” do not count. Use `flow done`; updating status skips close-out.
@@ -150,8 +150,7 @@ Do not auto-run `flow do` after listing. Wait for the user to pick.
 ### 4.2 Start a driver
 
 Use this setup only for delegated work or explicit tracking. Get permission
-for push, deploy, delete and other gated actions. For a trivial fix, mention
-what changed, how you checked it and any files left uncommitted.
+for push, deploy, delete and other gated actions. For an in-chat repair, report what changed, the check and any uncommitted files.
 
 1. Look up the folder, earlier work and projects.
 2. Use the named or matching project. Ask only when there is a real choice

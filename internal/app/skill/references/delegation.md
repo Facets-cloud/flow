@@ -6,7 +6,7 @@ That bound session is the **driver**. Use the first decision in SKILL.md.
 ```
 user -> flow do <task>              (interactive, unchanged)
         driver session (bound)
-        |- design, decisions, answers, trivial fixes -> inline with the user
+        |- design, decisions, answers, repairs      -> inline with the user
         |- feature work                             -> flow auto helper
         |     child: headless -> flow message user/<driver> at milestones
         |            -> writes findings as an update note -> flow done

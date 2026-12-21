@@ -8,7 +8,7 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
-Use the first decision in the current skill for questions, trivial fixes
+Use the first decision in the current skill for questions, repairs
 and helper handoffs.
 
 ## v0.1.0

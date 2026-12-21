@@ -358,7 +358,7 @@ func ambientSkillHint() string {
 		"their org, and their work. Their tasks, projects, and KB already exist. " +
 		"Load the `flow` skill now — " + flowSkillHow() + " — and let it run alongside the " +
 		"conversation. Use the first decision in the skill. Answer questions from the current folder. " +
-		"Handle requested trivial fixes here. Set up a task only for delegated work or requested tracking. " +
+		"Set up a task only for delegated work or requested tracking. " +
 		"Look up the project and any existing flow task first; use a question tool if available " +
 		"for remaining choices. In replies, use plain work names and outcomes. " +
 		"\n\n" +
