@@ -11,7 +11,7 @@ session ID and points at `--force`. When you see it:
 
 1. Tell the user, in plain language, that the task already has a
    running session in another tab. Suggest they switch to that tab.
-2. Offer via AskUserQuestion (header: "Open another?", options:
+2. Offer the choice (header: "Open another?", options:
    "Switch to the existing tab" / "Open another anyway") whether to
    bypass the guard. On "Open another anyway", retry with `--force`.
 
@@ -72,8 +72,8 @@ task). A later `flow do <slug>` prints the command again — with
 `--resume`. When you see it:
 
 1. **Do not run the printed command yourself** — it starts an interactive
-   harness and would hang your Bash tool. Relay it to the user verbatim.
-2. Offer via AskUserQuestion (header: "No tab here", options:
+   harness and would hang the shell tool. Relay it to the user verbatim.
+2. Offer the choice (header: "No tab here", options:
    "I'll paste the command" / "Bind this session (--here)" /
    "Run it headless (--auto)"). `--here` only makes sense when the user
    is already inside the harness session they want to use for the task.
@@ -108,7 +108,7 @@ by the receiving session. Use this whenever the user references a
 file ("the brief in ~/notes/X.md", "the checklist at triage.md").
 
 **The flags are mutually exclusive.** If the user mixes them, ask via
-AskUserQuestion which one they meant.
+Ask the user which one they meant.
 
 **`--with` on a `done` task** auto-rolls it back to in-progress and
 proceeds. This is the supported lane for "nudge a parked task" — do

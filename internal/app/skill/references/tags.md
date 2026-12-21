@@ -29,7 +29,7 @@ and makes filtering useless.
 
 1. Run `flow list tags` and read the output. Note any existing tag
    that matches the user's intent.
-2. If a good match exists, propose it via AskUserQuestion (header:
+2. If a good match exists, propose it (header:
    "Use existing tag?", options: existing-tag candidates + "Use a
    new tag"). Skip this step if the user already named the exact
    tag.
@@ -42,7 +42,7 @@ and makes filtering useless.
 - `flow update task <ref> --remove-tag <tag1> --remove-tag <tag2>`
   removes specific tags (also repeatable).
 - `flow update task <ref> --clear-tags` removes all tags from a task.
-  Confirm via AskUserQuestion (header: "Clear all tags?", options:
+  Confirm (header: "Clear all tags?", options:
   "Yes, clear all" / "No, name specific tags") before mutating —
   clearing is destructive and per Safety rules every state mutation deserves
   a click.

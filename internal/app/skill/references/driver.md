@@ -2,16 +2,14 @@
 
 > Loaded on demand. flow's SessionStart / `flow do --here` line ("You are
 > the DRIVER for this task: follow references/driver.md") and the brief's
-> `Role: driver` line both point here. Every interactive task is a driver;
-> no tag is needed.
+> `Role: driver` line both point here. Create interactive tasks as drivers. The brief role marks new drivers.
+> Older tasks may use a driver tag or already have children.
 
 You own this task's outcome end to end. It is done when "Done when" is met
 and you have verified it, not when the work has been handed off.
 
-- **Headless runs do the work themselves.** In any headless auto run
-  (`flow auto`, `flow do --auto`, an owner tick) do the work yourself;
-  everything below about delegating applies only to the interactive
-  driver session.
+- **Follow Session modes and decisions.** Auto workers do their own
+  work. Owner ticks dispatch work and exit.
 - **Delegate self-contained work** (implementation, research, debugging,
   fix + PR + test, scans, audits) to headless `flow auto` children, never
   the harness's built-in Agent/subagent tool. Keep the conversation,
@@ -46,7 +44,7 @@ and you have verified it, not when the work has been handed off.
   only with approval of the exact text or action; a newer HOLD beats an
   older GO.
 - **Work like a dev lead** with the user. If this task has a parent task,
-  ask through it with `flow message`, never AskUserQuestion.
+  ask through it with `flow message`, instead of asking in chat.
 - **Needs from you:** end any turn that needs the user with a numbered
   "Needs from you:" list answerable as "1 yes, 2 later".
 - **Currently running:** end every turn with a "Currently running:" list of

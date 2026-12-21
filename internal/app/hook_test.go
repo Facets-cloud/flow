@@ -39,7 +39,7 @@ func TestHookSessionStartUnboundEmitsAmbientHint(t *testing.T) {
 		"`flow` skill",
 		"Skill tool",
 		"knowledge base",
-		"AskUserQuestion",
+		"use a question tool if available",
 		"existing flow task",
 		"start a task via flow FIRST",
 		// Hint substitutes the actual flowRoot() so paths reflect

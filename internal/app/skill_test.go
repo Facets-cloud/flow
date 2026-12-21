@@ -294,17 +294,20 @@ func TestSkillMentionsAutoMode(t *testing.T) {
 	}
 }
 
-func TestSkillUsesAskUserQuestionConsistently(t *testing.T) {
+func TestSkillExplainsSessionModes(t *testing.T) {
 	got := skillCorpus(t)
-	// The skill should have many AskUserQuestion references — at least one
-	// per major workflow that involves user choice.
-	count := strings.Count(got, "AskUserQuestion")
-	if count < 40 {
-		t.Errorf("expected at least 40 AskUserQuestion references in skill, got %d", count)
-	}
-	// §4a should set the policy explicitly.
-	if !strings.Contains(got, "always AskUserQuestion") {
-		t.Errorf("skill §4a should establish 'always AskUserQuestion' as the rule")
+	for _, want := range []string{
+		"**A person is present.**",
+		"or ask in chat",
+		"proceed only if your brief authorizes that action",
+		"only your own task done",
+		"**Auto run.** Decide within the brief",
+		"write a blocker",
+		"**Owner tick.** Observe, dispatch",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("skill missing session rule %q", want)
+		}
 	}
 }
 
@@ -327,9 +330,8 @@ func TestSkillHasPlaybookPersistAdjustmentsPattern(t *testing.T) {
 func TestSkillHasMidInterviewDriftRule(t *testing.T) {
 	got := skillCorpus(t)
 	for _, want := range []string{
-		"Mid-interview drift",
-		"sub-question has 2–4 discrete options",
-		"Don't keep typing prose just because you started",
+		"During an open-ended interview",
+		"offer options when the choices become clear",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing mid-interview-drift content %q", want)
@@ -387,7 +389,7 @@ func TestSkillHasReportIssueWorkflow(t *testing.T) {
 		"flow connector list",
 		"Redact",
 		"flow.db",
-		"AskUserQuestion",
+		"question tool",
 		"File it",
 		"Don't file",
 		"gh auth status",

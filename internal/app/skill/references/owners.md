@@ -22,7 +22,7 @@ workdir registry / `gh`, asking only the gaps; (4) **when to ask vs. act**;
 (5) **fallback interval** `--every` (optional, default 24h) — NOT a fixed
 schedule, just the heartbeat floor (ticks self-pace). Then `flow add owner
 "<name>" --work-dir <p> [--every <dur>] [--project <s>] [--slug <s>]`, write
-the manual into `charter.md` (Read stub once, then Write), and offer to `flow
+the manual into `charter.md` (read the stub before writing), and offer to `flow
 owner start <slug>`.
 
 **Model per owner.** `--model <m>` / `--effort <e>` on `flow add owner` pick
@@ -58,7 +58,7 @@ tasks`, which hides playbook runs); dispatch the needed runs/tasks/questions;
 **self-pace** the next wake (`flow owner next <slug> --in <dur> | --at
 <when>`); append a journal note (what it saw, dispatched-with-slugs, what to
 check next). The next tick starts blank and knows only the journal + task
-records. No AskUserQuestion, no blocking; conservative with
+records. No waiting for an answer; conservative with
 irreversible/outward actions unless the charter allows; never re-spawn an
 in-progress run.
 
@@ -73,10 +73,10 @@ runs / questions); `flow owner list` (all owners + next tick).
 
 **Waking on demand / the first tick.** Scheduled ticks fire automatically,
 but `flow owner tick <slug>` runs one **now** — interactive by default
-(spawns a tab the user drives; MAY use AskUserQuestion, can refine the
+(spawns a tab the user drives; can ask the user, can refine the
 charter live); `--auto` runs it headless. It's an extra tick, doesn't disturb
 the schedule. **Strongly prefer an interactive FIRST tick:** when an owner
-shows `last tick: (never)`, offer (via AskUserQuestion) to run it
+shows `last tick: (never)`, offer (via question tool) to run it
 interactively so the user navigates the agent and tunes the charter before it
 runs unattended (like playbook first-run capture, Run and update playbooks). Then let the
 scheduler take over.
@@ -113,7 +113,7 @@ preserved). Retire is reversible: `flow owner start <slug>` reactivates a
 paused OR retired owner (it un-archives and schedules a tick now). For a
 truly permanent removal, `--delete` hard-removes the row +
 `owners/<slug>/` dir (use instead of editing the DB; owned tasks survive).
-Confirm retire/delete via AskUserQuestion (`--delete` is destructive). Edit
+Confirm retire/delete (`--delete` is destructive). Edit
 the charter directly at `owners/<slug>/charter.md`.
 
 **Ensuring the tick scheduler (host setup, once per machine).** flow has **no
@@ -139,7 +139,7 @@ owner tick-due` ~every 60s:
   crontab.
 
 It's **opt-in** (owners then run unattended until paused/unloaded) — offer
-via AskUserQuestion; never install silently. Re-verify/respawn whenever the
+and wait for approval; never install silently. Re-verify/respawn whenever the
 user touches owners. **Stop all:** unload the plist; **stop one:** `flow
 owner pause`.
 

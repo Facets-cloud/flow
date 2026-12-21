@@ -7,8 +7,8 @@
 **Triggers:** the user says "report this", "file a bug", "open an issue",
 "raise this with the flow team" about flow itself or a flow connector. Also
 fires when YOU hit a clear flow bug (a `flow` command panics, contradicts
-this skill, or corrupts state) — then OFFER to report it via
-AskUserQuestion ("Report it" / "Not now"). Never draft or file unasked, and
+this skill, or corrupts state) — then OFFER to report it with the
+question tool when available ("Report it" / "Not now"). Never draft or file unasked, and
 never file without the human's explicit yes. A user mistake or a bug in the
 user's own project is not a flow bug — don't offer.
 
@@ -67,7 +67,7 @@ user's own project is not a flow bug — don't offer.
    ~~~
 
 4. **Confirm.** Show the full draft (title + body + target repo) to the human,
-   then AskUserQuestion (header "File issue?"): **"File it"** / **"Edit"** /
+   then ask (header "File issue?"): **"File it"** / **"Edit"** /
    **"Don't file"**. On Edit, apply their changes and re-ask. On Don't file,
    stop (you may keep the draft as an update note if they want). Never file
    without "File it". In a headless/auto run with no human, never file —

@@ -10,7 +10,7 @@ latest flow", "flow is stale", a bare `flow --version` typed as
 command-like input. Also fires when the SessionStart hook reports
 `flow-version-stale: <new-version>` in its additionalContext — when
 you see that signal, proactively offer the upgrade via
-`AskUserQuestion`.
+question tool.
 
 **How flow upgrades itself.** The SessionStart hook checks GitHub
 releases at most once a day. When a newer release exists, flow
@@ -41,7 +41,7 @@ cannot run or its last attempt failed. The log is
 3. **install.sh fallback.** The canonical install/upgrade procedure is
    `INSTALL.md` in the repo
    (`https://raw.githubusercontent.com/Facets-cloud/flow/main/INSTALL.md`).
-   Read it with `WebFetch`/`Read`; do not invent download URLs. The
+   Read it with available web or file tools; do not invent download URLs. The
    short version: re-running the one-line installer upgrades in place:
    ```
    curl -fsSL https://raw.githubusercontent.com/Facets-cloud/flow/main/install.sh | sh

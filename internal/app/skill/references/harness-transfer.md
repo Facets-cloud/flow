@@ -14,7 +14,7 @@ session history (`previous_sessions` in `flow show task <slug> --json`).
 Triggers: "move X to codex", "switch X to claude", "transfer this task to
 the other harness", "reopen X in codex" when X already has a session.
 
-**Before starting, confirm via AskUserQuestion** (header "Transfer?",
+**Before starting, confirm** (header "Transfer?",
 "Yes, transfer to <harness>" / "No, wait") — the new session starts from
 the brief, updates and handoff, not from the old session's memory.
 

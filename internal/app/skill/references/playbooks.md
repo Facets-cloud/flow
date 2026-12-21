@@ -24,23 +24,23 @@
 
 **Then before calling `flow add playbook`:**
 
-- Suggest 2-3 slug candidates via `AskUserQuestion` (header:
+- Suggest 2-3 slug candidates (header:
   "Pick a slug", one option per candidate plus "Other" for custom).
-- Project attachment via `AskUserQuestion` (header: "Attach to?",
+- Project attachment (header: "Attach to?",
   one option per existing project plus "None (floating playbook)").
   Skip the question if there are no projects.
-- `--mkdir` if work_dir doesn't exist — use `AskUserQuestion`
+- `--mkdir` if work_dir doesn't exist — use a question tool
   (header: "Create dir?", options: "Yes, create it" / "No, fix the
   path") as described in "Work directories".
 
-**Draft the brief, show to the user**, then use `AskUserQuestion`
+**Draft the brief, show to the user**, then use a question tool
 (header: "Brief", options: "Save it" / "Revise") to confirm. Do not
 run `flow add playbook` until the user picks "Save it". Then run it
-and overwrite the stub `brief.md` with the full content (Read once,
-then Edit/Write — see "Start a driver"). Use the playbook brief
+and overwrite the stub `brief.md` with the full content (read once,
+then edit — see "Start a driver"). Use the playbook brief
 template in "Brief templates".
 
-After save, use `AskUserQuestion` (header: "Run it now?", options:
+After save, use a question tool (header: "Run it now?", options:
 "Run it now" / "Just save the definition") to offer the first run.
 On "Run it now", follow "Run a playbook" below. On "Just save the definition",
 stop.
@@ -62,7 +62,7 @@ stop.
    in-session bind option is available. If it resolves a task, this
    session is already bound. Offer a new tab or an unattended run.
 
-2. Use AskUserQuestion to pick the run mode. **Unbound session — four
+2. Ask the user to pick the run mode. **Unbound session — four
    options** (header: "Run mode?"):
 
    - **In this session (bind here)** — runs `flow run playbook <slug> --here`.
@@ -127,22 +127,13 @@ adds a signal to watch for, narrows or expands scope. Tiny tactical
 tweaks ("skip step 4 today, the system is offline") don't count;
 durable changes do.
 
-**Recipe — use AskUserQuestion:**
+**When a person is present, ask what to keep.**
 
-```
-AskUserQuestion({
-  questions: [{
-    question: "Persist this change to the playbook so future runs include it?",
-    header: "Persist?",
-    options: [
-      { label: "Persist to playbook",  description: "Edit playbooks/<slug>/brief.md so future runs inherit the change" },
-      { label: "Just this run",         description: "Apply to this run only; future runs continue with the existing playbook" },
-      { label: "Both — persist + note", description: "Edit the live playbook AND log the rationale in playbooks/<slug>/updates/" }
-    ],
-    multiSelect: false
-  }]
-})
-```
+- **Persist to playbook** updates the live brief.
+- **Just this run** applies the change to this run only.
+- **Both** updates the live brief and adds a note in its `updates/` folder.
+
+In an auto run, record proposed changes in the result for interactive review.
 
 **Important rules:**
 
@@ -170,32 +161,19 @@ FIRST RUN OF THIS PLAYBOOK ⚡" — when the run-task is the only
 non-archived `kind=playbook_run` row for its `playbook_slug`. Treat
 that as your signal.
 
-**Behavior on first run — be more proactive than usual:**
+**First-run capture with a person present.** Auto runs record these
+candidates in their result for interactive review.
 
 1. **Scripts and commands.** When you write a script, settle on a
    concrete command, or develop a snippet that wasn't in the brief,
-   pause and AskUserQuestion *immediately*:
-
-   ```
-   AskUserQuestion({
-     questions: [{
-       question: "Capture this <script|command|decision> back to the playbook?",
-       header: "Capture?",
-       options: [
-         { label: "Add to playbook brief",  description: "Append/edit the relevant section of playbooks/<slug>/brief.md — future runs see it inline" },
-         { label: "Save as sidecar file",   description: "Write to playbooks/<slug>/<topic>.md (e.g., decision-tree.md, sample-script.md). Surfaced under other: for on-demand load" },
-         { label: "Just this run",          description: "Apply locally; don't change the playbook (rare for first run)" }
-       ],
-       multiSelect: false
-     }]
-   })
-   ```
+   offer to capture it in the live brief, choose **Save as sidecar file**,
+   or keep it for this run only.
 
 2. **Edge cases / signals.** When the user hits a condition the brief
-   didn't anticipate, AskUserQuestion whether to add it to the "Signals
+   didn't anticipate, ask the user whether to add it to the "Signals
    to watch for" section of the live brief.
 
-3. **End-of-run capture sweep.** Before `flow done`, AskUserQuestion:
+3. **End-of-run capture sweep.** Before `flow done`, ask:
 
    > "Capture anything from this run back to the playbook before closing?"
    > - Yes — walk me through what to capture
@@ -203,7 +181,7 @@ that as your signal.
 
    On "walk me through": list the candidate captures (scripts produced,
    decisions made, edge cases hit, commands actually used). Offer each
-   one via AskUserQuestion individually so the user can opt in
+   one individually so the user can opt in
    per-item.
 
 **Sidecar files vs brief edits:**

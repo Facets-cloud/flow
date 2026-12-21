@@ -10,7 +10,7 @@ run `flow list tasks` or `flow list projects` as a probe:
 - If the command **succeeds** (even with zero results): flow is
   initialized. Proceed normally. **Do not check again this session.**
 - If the command **errors** with a message about a missing database:
-  the user hasn't initialized flow yet. Use `AskUserQuestion` (header:
+  the user hasn't initialized flow yet. Use a question tool (header:
   "Set up flow?", options: "Yes, set it up" / "No, not now") with
   question text describing flow as a personal task and session
   manager that will store its data in `$FLOW_ROOT` (or `~/.flow` if
@@ -31,7 +31,7 @@ basics in this order:
    immediately.
 
 3. **Show how to start work.** After the first task exists, use
-   `AskUserQuestion` (header: "Open it now?", options:
+   question tool (header: "Open it now?", options:
    "Open it now" / "Later, just save") to ask whether to run
    `flow do <slug>`. Briefly explain in the question: a dedicated
    agent session gets the brief, updates, and repo conventions

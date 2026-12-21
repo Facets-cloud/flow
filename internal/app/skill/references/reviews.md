@@ -9,23 +9,22 @@ finished work".
 
 **Recipe:**
 
-- Single task/project: confirm via `AskUserQuestion` (header:
+- Single task/project: confirm (header:
   "Archive?", options: "Yes, archive `<slug>`" / "No, keep it"),
   then on "Yes" run `flow archive <ref>`.
 - Bulk "archive everything done": run `flow list tasks --status done`.
   Show the list to the user. Then, unless the user already said
-  "archive all done" explicitly, use `AskUserQuestion` (header:
+  "archive all done" explicitly, use a question tool (header:
   "Archive all?", options: "Yes, archive all listed" / "Pick one by
   one" / "Cancel"). On "Yes", iterate and archive them all, printing
-  each action. On "Pick one by one", run a single-task `AskUserQuestion`
-  for each. On "Cancel", stop.
+  each action. On "Pick one by one", ask about each task separately. On "Cancel", stop.
 - If the user regrets it: `flow unarchive <ref>`.
 
 Archive never deletes files on disk — brief.md and updates/ remain. Make
 sure the user knows this so they don't worry about losing notes.
 
 **Delete (permanent):** only when the user explicitly asks to *delete* a
-task or project (e.g. made by mistake) — confirm via AskUserQuestion
+task or project (e.g. made by mistake) — confirm
 ("Delete?", "Yes, delete `<slug>` for good" / "No, archive instead"),
 then `flow archive --delete task/<slug>` or `flow archive --delete project/<slug>`. It removes the row and its
 tasks/<slug>/ or projects/<slug>/ directory (brief, updates); child tasks
@@ -50,7 +49,7 @@ week", "friday review".
 1. `flow list tasks --status done --since monday` — what shipped.
 2. `flow list tasks --status in-progress` — what's still in flight. For
    each one, read the newest file in its `updates/` directory (via the
-   `Read` tool) to summarize the latest state in 1 line.
+   file tools) to summarize the latest state in 1 line.
 3. Call out any `⚠` stale tasks and any `waiting_on` tasks explicitly.
 4. `flow list tasks --status backlog --priority high` — what's queued.
 5. `flow workdir list` — surface any workdir that hasn't been used in

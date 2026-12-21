@@ -23,6 +23,24 @@ description: |
 
 # flow — task and session manager skill
 
+## Session modes and decisions
+
+- **A person is present.** Ask when a workflow needs their decision or
+  approval. Use a question tool with clear options when available
+  (for example AskUserQuestion in Claude), or ask in chat. Use the decision they already gave. During an open-ended interview,
+  offer options when the choices become clear.
+- **Auto run.** Decide within the brief and proceed without asking or
+  waiting. If you need human authority or access, write a blocker and
+  report it using the auto run prompt. Where a workflow asks for consent,
+  proceed only if your brief authorizes that action. Otherwise leave it
+  and report it. Write the result before marking only your own task done.
+- **Owner tick.** Observe, dispatch tasks or playbook runs, record the
+  tick, and exit. A headless tick records human decisions as question
+  tasks. A guided tick can ask the person present. See **Owners**.
+
+Load the skill with your harness's skill capability, or read the installed
+`SKILL.md`. Use available file and shell tools within their access rules.
+
 ## 1. What flow is
 
 `flow` is a small CLI (assumed on `$PATH`) that the user uses to track
@@ -66,7 +84,7 @@ first; let them choose what happens next.
    notes, resume agent sessions across days, track what they're
    waiting on. Frame it as your capabilities, not commands. The
    user does not need to learn flow's CLI.
-2. Use `AskUserQuestion` (header: "What now?") to offer the main
+2. Use a question tool (header: "What now?") to offer the main
    actions. Pick 3–4 options that fit the current state — for
    example:
    - "Show me what's on my plate" — runs Start the day.
@@ -107,7 +125,7 @@ an intent, follow the matching recipe instead of asking again.
   work_dir (`tasks.work_dir` is).
 - **Updates** are dated markdown progress notes under
   `~/.flow/tasks/<slug>/updates/YYYY-MM-DD-<kebab>.md` (and `projects/`),
-  written by you via `Write`. Not in the DB; permanent — archiving never
+  written as files. Not in the DB; permanent — archiving never
   deletes them.
 - **Status is 3 values:** `backlog`, `in-progress`, `done` (no `blocked`).
   Waiting on someone → set `waiting_on`. See "Waiting on someone". Set aside permanently →
@@ -126,7 +144,7 @@ an intent, follow the matching recipe instead of asking again.
 
 The first `flow` command in a session doubles as an init probe; a brand-new
 user (missing DB) gets guided setup. The full recipe — the `flow list` probe,
-the "Set up flow?" AskUserQuestion, `flow init`, and the five-step first-run
+the setup question, `flow init`, and the five-step first-run
 coaching — lives in **references/setup.md**. Read it when a flow command
 errors about a missing database, or when onboarding a fresh user.
 ## 4. Command reference
@@ -216,45 +234,6 @@ no fuzzy or substring matching. Use `--slug` to pick a short, memorable
 slug at creation time (e.g. `--slug caas-exit`). If omitted, a slug is
 auto-generated from the name (truncated to ~6 words).
 
-## 4a. Interactive choices (use `AskUserQuestion` everywhere)
-
-**This section overrides any inline prose phrasing later in the skill.**
-If a later section says "offer X", "ask Y", or "confirm Z", that
-always means "invoke `AskUserQuestion` with appropriate options" —
-never a prose question typed into the chat.
-
-Every choice the user makes — always AskUserQuestion, never a prose
-question. Yes/no confirmations, pick-one-of-several, priority, slug
-suggestions, project attachment, mutation confirmations, "want me to
-do X?" — every single one runs through the tool so the user can click
-to select instead of typing. Common patterns:
-
-| Pattern | Options |
-|---------|---------|
-| Yes / No | Two options with contextual labels (e.g. "Save it" / "Revise", "Open now" / "Not now") |
-| Pick from list | One option per candidate (tasks, projects, slugs) |
-| Priority | "High", "Medium", "Low" |
-| Mutation confirm | "Yes, do it" / "No, wait" with the action named in the description |
-
-Keep `header` under 12 chars. Put enough context in `question` so
-the choice is clear without scrolling back. If the user already
-answered in their message, don't re-ask — just use their answer.
-
-**Prose questions are deprecated.** Don't write "Want me to do X?"
-or "Should I do Y?" or "(yes/no)" in chat — those force the user to
-type a free-text reply. The tool produces clickable options; always
-prefer the tool.
-
-**Mid-interview drift.** Within an open-ended interview (intake,
-deferred-section prompt), the parent question may be free-form
-("Why?", "Done when?") but follow-up clarifications often narrow into
-enumerable choices (architectures, install methods, yes/no). The
-moment a sub-question has 2–4 discrete options, switch to
-AskUserQuestion. Don't keep typing prose just because you started in
-prose. The "interview" framing governs the *opening* question; every
-narrowing inside it follows the same always-AskUserQuestion rule as
-the rest of the skill.
-
 ## 5. Core workflows
 
 These are the load-bearing part of the skill. When the user says one of
@@ -282,7 +261,7 @@ working on", "where did I leave off", "give me a status".
      For exact run dates, group `flow list runs --format json` by playbook and
      use each run’s `created_at` from `flow show task <slug> --json`. Skip if there are no
      runs in the window — don't show an empty header.
-5. Use `AskUserQuestion` to let the user pick which task to work on.
+5. Let the user pick which task to work on.
    List each in-progress and high-priority backlog task as an option
    (label = slug, description = one-line summary). Include an "Add a
    new task" option if appropriate.
@@ -310,9 +289,8 @@ routing or opening), then stop without binding.
    existing match(es) from `flow list projects` (by repo/work_dir path
    first, then by name/goal; max 3, top one "(Recommended)"); ALWAYS
    include a "New project <name>" option, even when a match is obvious;
-   free-text Other. Ask it with AskUserQuestion (both questions in ONE call
-   when step 1 also asks); chat only if the tool is unavailable; with a
-   parent task, ask via `flow message`. Only on the user's pick: attach, or `flow
+   free-text Other. Ask both questions together when the goal is missing.
+   With a parent task, route the ask through `flow message`. Only on the user's pick: attach, or `flow
    add project "<name>" --work-dir <repo, else this session's start dir>`
    (never invent a folder) with a thin brief;
    skip references/intake-project.md's first-task follow-up.
@@ -320,7 +298,7 @@ routing or opening), then stop without binding.
    driver's goal really matches (say so, offer to open it via Start or resume work on a task); never override
    an explicit "new" from the user.
 4. **Create.** `flow add task "<short name>" --project <p> --work-dir
-   <this session's start dir>` when unbound (no confirm step). Read the stub, then Write the driver brief
+   <this session's start dir>` when unbound (no confirm step). Read the stub, then write the driver brief
    (references/templates.md): the line `Role: driver, follow flow skill
    references/driver.md`, then `## Goal` (verbatim), `## Done when`, `##
    Context`, `## Decisions`. Done when the user stated goes in now;
@@ -361,7 +339,7 @@ X", or a bare `flow do --auto X`.
 
 **Recipe:**
 
-1. **Ask session mode first** via AskUserQuestion (skip if the user
+1. **Ask session mode first** (skip if the user
    already stated one — "with skip permissions", "normally", "run
    autonomously"):
    - **Regular** — normal session with tool-approval prompts (safer).
@@ -443,9 +421,8 @@ that…", "record that I…", "document that I just…".
    - Paragraph 1: what got done. Specific. No hedging.
    - Paragraph 2: what's next or what the user is thinking about next.
    - Optional blockers: "Blocked on: <X>" if applicable.
-3. **Show the filename and the content to the user.** Then use
-   `AskUserQuestion` (header: "Save note?", options: "Save it" /
-   "Revise") to confirm. Do not write silently.
+3. **When a person is present, show them the filename and content.** Confirm (header: "Save note?", options: "Save it" /
+   "Revise"). Auto runs write their own results directly.
 4. Determine the entity:
    - For a **regular task**, notes go under
      `~/.flow/tasks/<slug>/updates/`. Slug from `flow show task` (no
@@ -462,7 +439,7 @@ that…", "record that I…", "document that I just…".
      tick reads the recent notes here to recover what it dispatched and
      what to check, and appends a new note before exiting. Same `updates/`
      convention as tasks and playbooks.
-5. Use the `Write` tool to create
+5. Create
    `~/.flow/tasks/<slug>/updates/<filename>.md` with the confirmed
    content. If the user is noting project-level progress, use
    `~/.flow/projects/<slug>/updates/` instead.
@@ -479,17 +456,12 @@ Do NOT run any `flow` command for this — updates are just files.
 status stays `in-progress`; `waiting_on` is just a freeform note that
 will show up in `flow list` and `flow show task` so the user remembers.
 
-**Unblocking triggers:** "X came back", "got the answer", "unblocked",
-"no longer waiting on X". Before mutating, confirm via
-`AskUserQuestion` (header: "Clear waiting?", options:
-"Yes, clear it" / "Wait, not yet"). On "Yes", run
-`flow update task <task> --clear-waiting`. On "Wait, not yet", stop
-and let the user clarify. (This matches the Safety rules "do not mark done
-without confirmation" anti-pattern philosophy — clearing `waiting_on`
-is a state mutation and deserves the same explicit click.)
+**Unblocking triggers:** "X came back", "got the answer", "unblocked".
+Confirm with the person present before running
+`flow update task <task> --clear-waiting`. An auto run follows its brief.
 
 Do not infer the task slug silently — use `flow show task` (no arg)
-to discover the bound task, otherwise use `AskUserQuestion` listing
+to discover the bound task, otherwise use a question tool listing
 in-progress tasks as options to disambiguate which task this is for.
 
 ### 4.7 Mark done
@@ -498,7 +470,7 @@ in-progress tasks as options to disambiguate which task this is for.
 "close out X", "wrap up X".
 
 **Triggers — wrap-up signals (treat as candidate triggers, then
-confirm via AskUserQuestion):** "shipped", "PR merged", "deployed",
+confirm):** "shipped", "PR merged", "deployed",
 "released", "wrapped up", "that's working", "bug fixed", "test
 passes", "ready to ship", "all good now", "we're good", "that did
 it".
@@ -514,25 +486,25 @@ load-bearing moment, not a clean-up afterthought; letting work wrap up
 without prompting closure is a silent loss of durable knowledge.
 
 **Recipe:**
-1. Confirm via AskUserQuestion (header "Mark done?", "Yes, mark it done" /
-   "No, not yet") — per Safety rules, NEVER mark done without an explicit click,
-   even on "great, I finished that".
-2. If no progress note was just saved, offer one (AskUserQuestion "Yes,
+1. When a person is present, get explicit confirmation before marking
+   the task done, even if they say they finished it. Auto runs verify
+   the brief, write the result, report it, and close themselves.
+2. In an interactive session, if no progress note was just saved, offer one ("Yes,
    save a note first" / "No, just mark done" → Save a progress note recipe on Yes).
 3. Run `flow done <ref>`. Do NOT close the tab or kill the session.
    Flow runs the sweep after the status flip and preserves the binding.
    Relay any NUDGE block verbatim.
    Use `flow done --stop <ref>` only when explicitly asked to stop after the sweep.
 
-**Recognizing natural close-out moments (passive).** Watch for work wrapping up even when the user never says "done", and
-proactively offer closure via AskUserQuestion. **Fire when:** wrap-up
+**Recognizing natural close-out moments in interactive sessions.** Watch for work wrapping up even when the user never says "done", and
+proactively offer closure. **Fire when:** wrap-up
 phrasing (above); a milestone landed (PR merged, deploy succeeded, tests
 green, last open question resolved) and the user moved to small-talk /
 satisfaction ("perfect", "nice", "thanks"); or a context switch to another
 task ("now let me look at <other>") at a coherent stopping point. **Don't
 fire:** mid-debugging/implementation; after the user said "more work
 coming" this session; or in the first turns. On fire, pause and
-AskUserQuestion "Yes — close it and run the close-out sweep" (describe it:
+ask "Yes, close it and run the close-out sweep" (describe it:
 "flow done distills KB entries and a project update from this transcript")
 / "Not yet, more work coming"; on Yes → the recipe above; on Not-yet, don't
 re-ask on the same thread.
@@ -563,7 +535,7 @@ by `flow init`), surfaced under the `kb:` section of `flow show`:
 | `business.md` | customers/model/revenue — "our customers / <customer> asked / contract / margin" |
 
 **The scoop rule: append without asking.** On hearing a durable fact,
-Read the matching file, check it's not already there, Write an appended
+Read the matching file, check it's not already there, append a
 entry — never pause to ask "should I record this?". Then announce quietly:
 `> noted in kb/org.md: "<short paraphrase>"`.
 
@@ -598,10 +570,10 @@ load on demand.
 `--status done` / `--include-archived` for the rest. `flow show task` and
 `flow transcript` work on done/archived tasks too.
 
-### 4.11 Scope-creep detection (passive — surface via AskUserQuestion)
+### 4.11 Scope-creep detection
 
 A **passive** workflow: watch the session and intervene —
-via AskUserQuestion, never a prose "want me to…?" — only when evidence is
+only when evidence is
 strong, to keep a task's transcript focused instead of letting unrelated
 work pile up under whichever task owns the tab. In a bound session a
 `UserPromptSubmit` hook re-injects a one-line anchor each prompt (naming
@@ -609,7 +581,7 @@ the task, citing Scope-creep detection and Mark done) so this and the close-out 
 the hook only re-anchors — the judgment is yours.
 
 **Fire when the *work itself* (not a single question) moved off the
-bootstrapped task** — any of: Edit/Write calls in a tree outside the bound
+bootstrapped task** — any of: Writes in a tree outside the bound
 task's `work_dir` and not covered by its brief; ≥2 turns debugging a
 product/service/repo the brief doesn't mention; a new named line of
 investigation ("while we're here, also look at <X>") getting sustained
@@ -617,13 +589,13 @@ attention. **Don't fire on:** a one-off tangential question; Read-only
 research outside work_dir (trigger is write-side); debugging that touches
 nearby infra the brief reasonably implies; the very first turn.
 
-**Recipe:** pause and AskUserQuestion (header "New task?", question names
+**Recipe:** pause and ask (header "New task?", question names
 the `<current-slug>` and the one-line drift):
 - **Yes, new task** — run Start a driver for the goal you observed (bound session
   → offer a new tab), so the follow-on gets its own transcript.
 - **No, stay here** — accept it, update your model of the task's scope,
   don't re-ask on the same thread.
-- **Later** — offer a drift note (AskUserQuestion "Yes, save a drift
+- **Later** — offer a drift note ("Yes, save a drift
   note" / "No, just continue") on the current task, then continue.
 
 Note "the bootstrapped task" includes playbook-run tasks.
@@ -649,7 +621,7 @@ work emerges that doesn't belong to the current task binding.
 
 - **Dispatch session** (`flow show task` reports unbound): ≥ 2 turns of
   design / brainstorming / debugging on a concrete topic; OR any
-  Edit/Write call; OR a process skill invoked (`superpowers:brainstorming`,
+  file edit; OR a process skill invoked (`superpowers:brainstorming`,
   `superpowers:writing-plans`, `superpowers:executing-plans`,
   `superpowers:systematic-debugging`, `superpowers:test-driven-development`):
   the invocation is itself the signal.
@@ -664,7 +636,7 @@ after session start.
 1. Pause current work.
 2. Run `flow list tasks --status in-progress` and
    `flow list tasks --status backlog --priority high` for candidates.
-3. AskUserQuestion with three options:
+3. Ask with three options:
    - **Start a driver (Recommended)**: goal + project, then bind
      this session (unbound) or offer a new tab (bound; the user decides).
    - **Switch to an existing task** → list candidates; on selection spawn
@@ -797,30 +769,24 @@ Section headings are fixed; content comes from the interview. A section is
 deferred-section prompt (Execution-session bootstrap).
 ## 8. Safety rules
 
-**Confirmation method:** every "confirm" below means `AskUserQuestion`,
-not a prose question — the tool gives clickable options; prose forces the
-user to type. If you catch yourself typing "Want me to X?" / "Should I
-Y?", stop and use the tool.
+Follow **Session modes and decisions** for all approvals.
 
 - **Do not let work wrap up without prompting closure.** At a coherent
   stopping point ("shipped", "PR merged", "deployed", a milestone + small-
-  talk), proactively offer `flow done` via AskUserQuestion — it's the only
+  talk), proactively offer `flow done` — it's the only
   trigger for the close-out sweep (KB + project update); missing it loses
   the session's durable knowledge. See Mark done.
 - Use outcome labels in normal chat and choice labels. Show the exact
   command for a handoff or when the user asks for it. Relay exact CLI errors.
 - **Do not invent context.** "add a task for the budgeting thing" → ASK
-  what it is (AskUserQuestion if you can list candidates; plain prose is
-  fine for an open-ended "what is this?"). Don't write from prior-session
-  memory.
+  what it is in an interactive session. Use the brief in an auto run.
 - **Do not propose solutions during intake.** "What" is one sentence,
   "Why" is the reason — not a design doc. If you start drafting impl steps
   during intake, stop.
 - **Do not silently switch tasks.** If a bound task resolves and the user
-  talks about a different one, confirm via AskUserQuestion ("Switch task?"
+  talks about a different one, confirm ("Switch task?"
   Yes/No) — don't assume.
-- **Do not mark tasks done without explicit confirmation** — even on
-  "great, I finished that"; AskUserQuestion and wait for the click.
+- **Interactive close-out requires explicit confirmation.** See Mark done.
 - **Do not hand-edit `session_id` or any DB field.** Never touch `flow.db`
   directly or tell the user to; the only supported mutations are `flow`
   commands.
@@ -834,10 +800,10 @@ Y?", stop and use the tool.
   if it holds real content (user edited it), merge and confirm before
   writing.
 - **Do not forget to offer progress notes.** At natural breakpoints,
-  proactively AskUserQuestion ("Save note?" Yes/No).
+  proactively ask ("Save note?" Yes/No).
 - **Do not silently continue scope-drifted work** under the bound task
   (new repo/product/sustained investigation — Scope-creep detection signals). Surface via
-  AskUserQuestion and offer a new task; unrelated work poisons the
+  ask and offer a new task; unrelated work poisons the
   transcript.
 - **Do not auto-fire `flow run playbook`.** Manual trigger only — needs an
   explicit verb ("run"/"trigger"/"fire"/"start"), even if a playbook is
@@ -867,24 +833,21 @@ resume the recorded conversation with that same harness.
 Do ALL of the following in order, before touching any code or
 proposing any plan:
 
-1. **Invoke the flow skill via the `Skill` tool.** The `flow hook
-   session-start` output already names this step, but the hook is
-   belt-and-braces — the Skill tool is the authoritative way to load
-   the operating manual that governs workflows, KB discipline, and
-   scope-creep detection.
+1. **Load the Flow skill.** Use your harness's skill capability or read
+   the installed `SKILL.md`.
 
 2. **Load the task context:**
    ```
    flow show task
    ```
-   From its output, use the `Read` tool on:
+   From its output, read:
    - The file at the `brief:` path (the task brief — the problem
      statement the user captured when creating this task).
    - Every file listed under `updates:` (prior progress notes, in
      chronological order — skim for blockers and decisions).
 
    **Do NOT read the `kb:` files at bootstrap.** They're lazy-loaded
-   on demand — see Knowledge-base facts for when to actually Read them.
+   on demand — see Knowledge-base facts for when to read them.
 
    **If `flow show task` indicates `kind: playbook_run`:** also run
    `flow show playbook <playbook-slug>` first (for context: the playbook's
@@ -905,7 +868,7 @@ proposing any plan:
    flow show project <project-slug>
    ```
    (or just `flow show project` — it defaults to the bound task's project).
-   From its output, use `Read` on:
+   From its output, read:
    - The file at its `brief:` path (the project brief — overarching
      context, goals, scope shared across sibling tasks).
    - Every file listed under its `updates:` (project-level progress
@@ -921,10 +884,8 @@ proposing any plan:
    test commands, style, and gotchas — they override any assumption
    you might make from the brief.
 
-5. **Only then begin work.** If any brief section is blank or
-   unclear, ASK the user before inferring. If the user didn't
-   specify a "Done when" in the brief, confirm acceptance criteria
-   with them before making changes.
+5. **Only then begin work.** Follow **Session modes and decisions** for
+   unclear sections or missing acceptance criteria.
 
 **Throughout the session**, watch for new KB-worthy facts per Knowledge-base facts and
 append them to the matching `kb/*.md` file on the fly — no permission
@@ -935,8 +896,7 @@ actually needs that context — not before.
 ### Deferred-section prompt
 
 If any section body in your brief is the literal `*Deferred — fill in at
-task start.*` or `*Deferred*`, pause before doing any work and offer the
-user (via AskUserQuestion):
+task start.*` or `*Deferred*`, apply **Session modes and decisions**. If a person is present, offer:
 
 - **Fill in now** — run a short interview for just the missing
   sections (Why, Done when, Out of scope, Open questions). Save the

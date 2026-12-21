@@ -10,7 +10,7 @@ Sections: **What / Why / Where / Scope**.
 No "done when" (projects are ongoing containers, not completable units).
 Confirm the `work_dir`. Draft. Show. Wait for "save it". Run `flow add
 project`, then update the stub `brief.md` with the drafted content
-(Read once, then Edit/Write — see "Start a driver").
+(read once, then edit — see "Start a driver").
 
 Do not offer `flow do` on the project itself — you `do` tasks, not
 projects.
@@ -34,7 +34,7 @@ why they made it. Immediately after `flow add project` succeeds:
    separate driver interviews. Don't try to batch-extract; one
    interview per task.
 5. Only after the first task exists (or the user has explicitly
-   declined), use `AskUserQuestion` (header: "Open it now?", options:
+   declined), use a question tool (header: "Open it now?", options:
    "Yes, open it" / "No, keep in backlog") to offer
    `flow do <first-task>`. If "Yes", see "Start or resume work on a task". If "No", stop.
 

@@ -230,7 +230,7 @@ func sessionStartBody(payload hookPayload) string {
 			"(4) read "+repoInstructionFiles+" in your work_dir and any nested ones under "+
 			"subdirectories you plan to modify. "+
 			"Only then proceed with the user's request. "+
-			"If any brief section is blank or unclear, ASK — do not infer. "+
+			"Follow Session modes and decisions for unclear brief sections. With a person present, ask using a question tool or chat. In an auto run, decide within the brief and report blockers that require human authority. "+
 			"The `kb:` section of `flow show task` lists the knowledge-base files "+
 			"(durable facts about the user, org, products, processes, business). "+
 			"DO NOT read these eagerly on every turn — lazy-load only when the current "+
@@ -365,7 +365,7 @@ func ambientSkillHint() string {
 		"conversation. When the user states work they want done in this session, start a task " +
 		"via flow FIRST; brainstorm inside it (brainstorming, planning and debugging skills run inside " +
 		"the task). Follow the skill's Start a driver section: one interaction asking the goal (if " +
-		"unstated) and which project it belongs to (AskUserQuestion if your harness has it, else ask in " +
+		"unstated) and which project it belongs to (use a question tool if available, else ask in " +
 		"chat), route to an existing flow task only when its goal really matches, else create one and " +
 		"bind this session to it. The user's work belongs in flow — don't silently proceed in an " +
 		"unbound transcript. A one-off question needs no task. " +
@@ -486,7 +486,7 @@ func cmdHookUserPromptSubmit(args []string) int {
 		role = " [driver]"
 	}
 	anchor := fmt.Sprintf(
-		"flow session → task %q (%s)%s. See Scope-creep detection and Mark done in the skill. If this prompt is "+
+		"flow session → task %q (%s)%s. See Scope-creep detection and Mark done in the skill. When a person is present, if this prompt is "+
 			"unrelated work, offer a new task; if it signals the task is done, "+
 			"offer to close it out. Else proceed silently.",
 		t.Name, t.Slug, role,
