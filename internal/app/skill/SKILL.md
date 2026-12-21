@@ -120,32 +120,20 @@ After a usage error, check help and confirm a retry is safe.
 
 ### 4.1 Start the day
 
-**Triggers:** "start my day", "what should I do today", "what am I
-working on", "where did I leave off", "give me a status".
+**Triggers:** “start my day”, “what should I do today”, “what's open or
+pending”, “what am I working on”, “where did I leave off”, “give me a status”.
 
-**Recipe:**
-
-1. Run `flow list projects` and `flow list tasks --status in-progress`.
-2. Run `flow list tasks --status backlog --priority high`.
-3. Read the `waiting_on` and stale markers in the tasks output.
-4. Summarize these items:
-   - **In flight** (`in-progress`): 1 bullet per task, include any ⚠
-     stale marker and any `[waiting: ...]` note.
-   - **High-priority backlog**: 1 bullet per backlog task marked high.
-   - **Waiting on someone**: pull out tasks with `waiting_on` set so the
-     user can see the whole block at once.
-   - **Stale** (anything with the ⚠ marker): call these out explicitly.
-   - **Active playbooks**: playbooks with runs updated in the past 7 days.
-     Use `flow list tasks --kind playbook_run --include-done --since 7d --format json`
-     for updates and `flow list runs --format json` to map run slugs to playbooks.
-     Show the latest update per playbook. Skip if there are no
-     runs in the window — don't show an empty header.
-5. Let the user pick which task to work on.
-   List each in-progress and high-priority backlog task as an option
-   (label = slug, description = one-line summary). Include an "Add a
-   new task" option if appropriate.
-
-Do not auto-run `flow do` after listing. Wait for the user to pick.
+1. Run `flow list projects`, `flow list tasks --status in-progress --kind all`
+   and `flow list tasks --status backlog --kind all`.
+2. Show in-progress work and the full backlog, highest priority first in
+   each group. Include the total open count if the list is long. Call out
+   stale items and who or what each waiting item needs.
+3. For active playbooks, use
+   `flow list tasks --kind playbook_run --include-done --since 7d --format json`
+   for updates and `flow list runs --format json` to map runs to playbooks.
+   Show the latest update per playbook. Skip the section if there are none.
+4. Offer in-progress and high-priority items as starting points, or a new
+   task if useful. Wait for the person to pick before opening work.
 
 ### 4.2 Start a driver
 
