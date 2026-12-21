@@ -33,7 +33,7 @@ func Run(args []string) int {
 	// and `--version` — those manage the skill themselves or need to
 	// run before any install state exists. See maybeAutoUpgradeSkill.
 	switch cmd {
-	case "init", "skill", "--version", "-v", "version", "-h", "--help", "help", "__auto-exec", "__owner-tick", selfUpgradeArg:
+	case "init", "skill", "--version", "-v", "version", "-h", "--help", "help", "__auto-exec", "__owner-tick", "__remind-tick", selfUpgradeArg:
 		// no auto-upgrade
 	default:
 		maybeAutoUpgradeSkill()
@@ -42,7 +42,7 @@ func Run(args []string) int {
 	// A hook-triggered DB upgrade saves notices nobody saw (a failed
 	// backup, demoted tasks); show them on the next interactive command.
 	switch cmd {
-	case "hook", "__auto-exec", "__owner-tick", selfUpgradeArg:
+	case "hook", "__auto-exec", "__owner-tick", "__remind-tick", selfUpgradeArg:
 	default:
 		if n := takeMigrationNotice(); n != "" {
 			fmt.Fprint(os.Stderr, n)
@@ -80,6 +80,8 @@ func runCommand(cmd string, rest []string) int {
 		// Hidden: the detached owner-tick supervisor. Invoked only by
 		// ownerTickLauncher (via `flow owner tick-due`).
 		return cmdOwnerTick(rest)
+	case "__remind-tick":
+		return cmdReminderTick(rest)
 	case selfUpgradeArg:
 		// Hidden: the detached automatic upgrade. Invoked only by
 		// startDetachedSelfUpgrade.
@@ -120,6 +122,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdHook(rest)
 	case "message", "msg":
 		return cmdMessage(rest)
+	case "remind":
+		return cmdRemind(rest)
 	case "wake":
 		return cmdWake(rest)
 	case "connector":
@@ -208,6 +212,10 @@ Message bus (directed + broadcast, CLI-only — see flow skill §4.18):
                                       --body "<text>". --options = answer choices, --fyi = never
                                       ping; both only for mail to the human. --attach copies a
                                       file in, repeatable: 25 MiB/file, 100 MiB, 20 files.)
+  flow remind (at <time> | in <duration>) (--with <instruction> | --with-file <path>) [--task <slug>]
+  flow remind when <cmd> --matches <regex> (--with <instruction> | --with-file <path>) [--every <duration>] [--expires <when>] [--task <slug>]
+  flow remind list [--task <slug>] [--json]
+  flow remind rm <id>
   flow wake log [<task>] [--json]                 (audit explicit wake attempts)
   flow wake <slug> --notice-file <file>           (explicit push to the task's live harness)
   flow wake log --notice-file <file>             (explicit push to a task named "log")

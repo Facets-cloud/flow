@@ -146,7 +146,7 @@ Create
                            [--priority high|medium|low] [--due <date>] [--assignee <name>]
                            [--tag <t> ...]
   flow add playbook "<name>" --work-dir <path> [--slug <s>] [--project <slug>] [--mkdir]
-  flow add owner    "<name>" --work-dir <path> --every <dur> [--slug <s>] [--project <slug>] [--mkdir] [--model/--effort]
+  flow add owner    "<name>" --work-dir <path> [--every <dur>] [--slug <s>] [--project <slug>] [--mkdir] [--model/--effort]
 
 Sessions
   flow do               <ref> [--harness claude|codex|prx|antigravity] [--fresh] [--dangerously-skip-permissions] [--force]
@@ -158,7 +158,7 @@ Sessions
   flow do --auto        <ref> [--with "<instruction>" | --with-file <path>]
                               (run headlessly in the background — no tab, no human; the
                                session does the work and self-completes via `flow done`.
-                               Implies --dangerously-skip-permissions. Cannot combine with --here.)
+                               Implies --dangerously-skip-permissions. Takes precedence over --here and --bg.)
   flow auto "<name>" --brief <file|-> [--slug <s>] [--priority p] [--work-dir <p>] [--mkdir] [--harness h]
                               (add task + write brief + do --auto in one shot; see §4.4a)
   flow done             [--stop] <ref>
@@ -278,9 +278,10 @@ working on", "where did I leave off", "give me a status".
    - **Waiting on someone**: pull out tasks with `waiting_on` set so the
      user can see the whole block at once.
    - **Stale** (anything with the ⚠ marker): call these out explicitly.
-   - **Active playbooks**: any playbook with a run in the past 7 days.
-     Pull from `flow list runs --since 7d` grouped by playbook; show
-     playbook slug + most recent run timestamp. Skip if there are no
+   - **Active playbooks**: playbooks with runs updated in the past 7 days.
+     Use `flow list tasks --kind playbook_run --include-done --since 7d --format json`
+     for updates and `flow list runs --format json` to map run slugs to playbooks.
+     Show the latest update per playbook. Skip if there are no
      runs in the window — don't show an empty header.
 5. Use `AskUserQuestion` to let the user pick which task to work on.
    List each in-progress and high-priority backlog task as an option
@@ -385,8 +386,7 @@ X", or a bare `flow do --auto X`.
 of a tab, returns immediately, does the work end-to-end and calls `flow
 done` on itself when "Done when" is met (still triggers the close-out
 sweep). It implies `--dangerously-skip-permissions` and
-**cannot be combined with `--here`** (`--here` binds the current session; `--auto`
-spawns its own). It CAN take `--with`/`--with-file`. Lifecycle surfaces on
+takes precedence over `--here` and `--bg`. It CAN take `--with`/`--with-file`. Lifecycle surfaces on
 the task: `flow show task` shows `auto_run: running (pid …) | completed |
 dead` + a log under `tasks/<slug>/auto-runs/`; `flow list tasks` has an
 `AUTO` column. `dead` = crashed/exited without closing (check the log);
@@ -714,6 +714,22 @@ true", "automate maintenance of <repo>", "own <repo>'s bug-fixing", "run this
 on a loop". The full workflow — the operational interview, the `owner:<slug>`
 tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 `flow add owner` / `flow owner start` commands → read **references/owners.md**.
+
+### Wait or wake a task
+
+| Situation | Action |
+| --- | --- |
+| Another task must act now | `flow message <assignee>/<task> "<body>"` with `--wake` |
+| No hurry | Plain `flow message` |
+| Come back at a time | `flow remind in` or `flow remind at` |
+| Come back when a condition is true | `flow remind when` |
+| Waiting on a person | `flow update task <slug> --waiting "<who>"` and set a nudge reminder |
+| Waiting on a child | End the turn. Its mail wakes your session if it is running. Otherwise the mail waits in the inbox. |
+
+Read **references/remind.md** for syntax and check results. End the turn after
+arming a reminder. Auto runs exit with the task open so it can resume.
+Read **references/messaging.md** for wake behavior, including Down and Done tasks.
+
 ### 4.18 Message bus (mail — unread/read)
 
 Mail between sessions and the human. A message is **unread** until
@@ -729,7 +745,7 @@ consumed, then **read**. Two purposes — pick the verb by intent:
    human: `flow message <peer> "…"` (never `<peer>/<task>`) →
    references/peers.md.
 2. **Collaborate with peers.** `flow message <assignee>/<task-slug> "<what
-   to DO>"` hands context to that task's session (no interruption). Add
+   to DO>"` queues mail for that task's session. Add
    `--reply-to <id>` so a routed reply carries lineage (the bus doesn't
    thread). `flow broadcast "<one-liner>"` FYIs whoever watches this
    task/project/assignee — never interrupts, you never pick recipients;
@@ -746,7 +762,7 @@ Bodies ≤500 chars, lead with the ask, name a task slug for context.
 **Consuming.** `flow inbox` lists unread; `--all` lists everything
 retained; `flow inbox read <id>` shows/acks one; `flow inbox pop` consumes
 the oldest. Leave human mail to the human. **Mail reaches a bound session
-automatically** (idle: push; busy: tool or Stop hook). Act on inline mail
+automatically** (idle: push where supported; busy: tool or Stop hook). Act on inline mail
 directly. Pop in the foreground only when the notice asks (overflow or
 count-only). Arm NO listener. With `FLOW_NO_WAKE=1`, only a BOUND session
 (never unbound) uses Claude's Monitor fallback. Subscribe with `flow watch <task|project|assignee>`.
@@ -829,8 +845,9 @@ Y?", stop and use the tool.
   named in passing.
 - **Do not edit a run-task's `brief.md` to change future behavior** — it's
   a frozen snapshot; edit the playbook's `brief.md` and start a new run.
-- **Do not propose scheduling during playbook intake** — out of scope for
-  v1; playbooks are manual.
+- **Do not propose scheduling during playbook intake.** This rule covers
+  playbook schedules. Use come-back reminders for individual tasks.
+- **Avoid harness timers, monitors, and sleep loops** for waits. Prefer `flow remind`.
 
 ## 9. The execution-session bootstrap contract
 
@@ -868,7 +885,7 @@ proposing any plan:
      chronological order — skim for blockers and decisions).
 
    **Do NOT read the `kb:` files at bootstrap.** They're lazy-loaded
-   on demand — see §5.10 for when to actually Read them.
+   on demand — see §4.10 for when to actually Read them.
 
    **If `flow show task` indicates `kind: playbook_run`:** also run
    `flow show playbook <playbook-slug>` first (for context: the playbook's
@@ -910,7 +927,7 @@ proposing any plan:
    specify a "Done when" in the brief, confirm acceptance criteria
    with them before making changes.
 
-**Throughout the session**, watch for new KB-worthy facts per §5.10 and
+**Throughout the session**, watch for new KB-worthy facts per §4.10 and
 append them to the matching `kb/*.md` file on the fly — no permission
 needed, no interview required. Just write and quietly note what you
 recorded. And lazy-read any kb file when you hit a question that

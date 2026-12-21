@@ -202,6 +202,7 @@ to prod", "may push a branch and open a PR, do NOT merge">
   a message (for example from the user via the hub) surfaces as a
   flow-bus notice before your next tool call: pop it in the foreground.
   If a decision truly needs the user, set waiting_on, message the driver, and exit.
+- For a slow external wait (CI or review), set `flow remind when ...` and exit instead of polling.
 - When Done when is met: flow done <slug>, then exit.
 ```
 
