@@ -21,9 +21,9 @@ For chats with a person. Helpers, auto workers and playbook runs do their own br
 - **Go ahead:** When the cause or plan is known, “fix it”, “yes” and “go ahead” mean proceed. Ask again only for a real choice or a change in scope.
 - **Work:** Does it add or change what the product does, such as a field, page, script, option or output? Send it to a helper, even for one line, so the chat stays free to answer the person. Send follow-ups to the same helper. It knows what it did and keeps the history in one place. Correct a wrong value, path or setting here when asked, or run a throwaway check to answer. Skip setup for these repairs.
 - **Development:** Send clear, routine requests straight to a helper. Agree the goal and finish criteria first for large work or a real choice. Use one task per chat for all goals and quietly pick the matching project.
-- **Handoff:** Start or contact the helper, say in one line what is being done, and end the turn. Waiting or polling blocks the person. Report when the result arrives.
+- **Handoff:** Start or contact the helper, say in one line what is being done, and end the turn. Never wait or poll. It blocks the person. Report when the result arrives.
 - **Close:** Ask first and close only after agreement. It is the person’s decision, and more goals often follow in the same chat. “Nice”, “thanks” and “great” do not count. Use `flow done`; updating status skips close-out.
-- **Reply:** Describe the work and outcome in plain language so the person does not need to know how Flow works.
+- **Reply:** Describe the work and outcome in plain language so the person does not need to know how Flow works. Keep sessions, binding, task associations and Flow rules out of replies.
 
 ## Session modes and decisions
 
@@ -368,7 +368,7 @@ tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 
 Timers need an instruction via `--with` or `--with-file` and target the current task by default.
 Read **references/remind.md** for conditions, reminder management or delivery trouble. End the turn after
-arming a reminder. Reminders survive the session ending. Harness timers, monitors and sleep loops do not.
+arming a reminder. Reminders survive the session ending. Avoid harness timers, monitors and sleep loops because they do not.
 Auto runs exit with the task open so it can resume.
 Add `--wake` to use normal delivery for a live task or request a resume
 for a stopped, in-progress task. Failed delivery leaves mail queued.
