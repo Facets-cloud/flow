@@ -2,7 +2,8 @@
 
 Set a one-shot reminder with instructions for what to do when it rings.
 End the turn after it arms. An auto run exits without `flow done` and
-resumes when the reminder rings. A done task reopens when its reminder rings.
+can resume when the reminder rings if it targets that task and delivery
+succeeds. A reminder targeting a done task reopens it on delivery.
 
 ## Commands
 
@@ -60,8 +61,10 @@ flow remind when 'gh pr checks 123 --json bucket --jq "if length > 0 and all(.[]
   --matches '^COMPLETE$' --with 'Inspect the PR check results' --expires 2h
 ```
 
-Arm this after GitHub reports at least one check. It wakes when all reported
-checks finish, including failures. Inspect their results before proceeding.
+Arm after GitHub reports at least one check. Run the exact check command
+first and verify that a non-match prints WAITING and exits 0. In JSON mode
+pending checks exit 0, while absent checks return an error. COMPLETE means
+all reported checks finished, including failures. Inspect the results.
 
 **Deployment rollout**
 

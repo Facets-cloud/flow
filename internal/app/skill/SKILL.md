@@ -117,7 +117,7 @@ an intent, follow the matching recipe instead of asking again.
 - **Owners** are durable, repo-scoped self-prompting controllers that own
   an outcome via recurring fresh headless ticks (a `charter.md` + ledger +
   clock, self-pacing via `flow owner next`; `--every` is the fallback
-  heartbeat floor). Status `active`/`paused`/`retired`. Managed tasks are
+  interval). Status `active`/`paused`/`retired`. Managed tasks are
   tagged `owner:<slug>`; a human-decision task is also tagged `question`.
   See Owners.
 - **Workdirs** is a convenience registry of known local repo paths for
@@ -311,13 +311,18 @@ follow it: progress note → `flow transcript` handoff file → re-pin with
 `flow do <slug> --harness <h> --fresh --with-file <handoff>`.
 ### 4.4a Driver tasks & delegation (auto children)
 
-Create interactive tasks as drivers: flow points each bound, human-driven
-session at references/driver.md (SessionStart / `do --here`). If your
-brief says `Role: driver`, read references/driver.md. Own the outcome; hand
-self-contained work to `flow auto` children, never harness subagents;
-No grandchildren. Auto runs and
-playbook runs get no pointer and do the work themselves. Child-brief
-template → **references/delegation.md**.
+Do one-step fixes yourself. Hand every other change to a `flow auto`
+helper, while you handle lookup, design, decisions and verification.
+Use only flow helpers and never let a helper spawn another one.
+
+Stay available to the person. Start the helper, say in one line what is
+being done, and end the turn. Never wait, poll or sleep for a helper.
+A new request is the next goal. Send changes to running work to its
+helper. Verify and report the result when it arrives.
+
+Read references/driver.md for running the conversation and
+**references/delegation.md** for launching, writing a child brief or recovering a failed launch.
+Auto and playbook runs do their own work.
 
 ### 4.5 Save a progress note
 
@@ -561,7 +566,7 @@ consumed, then **read**. Two purposes — pick the verb by intent:
    if someone must act, message them too. You can NEVER message your own
    address (flow rejects it).
 
-Keep messages under 500 characters, lead with the ask, and name the task.
+Keep local messages within 500 bytes, lead with the ask, and name the task.
 
 Broadcasts are for other tasks. Do not tell the user you sent or skipped one.
 

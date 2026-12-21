@@ -28,7 +28,7 @@ flow message user "blocked on your GCP login — state bucket perms broken" --ur
 - Use ONLY for the three cases above. NOT for routine progress, and not
   when the user is clearly active in this session (they'll see it live).
 - ONE message per wait — NEVER re-send.
-- Body ≤500 chars, lead with the ask, name the task slug for context.
+- Body ≤500 bytes, lead with the ask, name the task slug for context.
 - Files: `--attach <file>` (repeatable; any address) copies each into
   `$FLOW_ROOT/attachments/<id>/` — the recipient sees absolute paths in
   `flow inbox`/`pop`, and `--json` carries `"attachments"`
@@ -74,7 +74,8 @@ flow message user "deploy-v2: ship to prod now?" --options "Yes|No|After 6pm"
   25 closed tasks), pass it on to the human in the same reply you report the
   close in — once; never repeat it in later turns.
 - `--options` and `--fyi` are only for mail to the human (exit 2 on a
-  task address), and they don't combine with each other or with `--urgent`.
+  task address), and `--fyi` cannot combine with choices or urgency. An urgent ask
+  can offer choices.
 - How connectors work, and how to write one → read **references/connectors.md**.
 
 ### 2. Collaborate with peers
@@ -106,12 +107,10 @@ flow broadcast "imports done, 3 drifts left"     # FYI to watchers
 `<assignee>[/<task-slug>]`
 
 - `user` — the local human (tasks with no assignee belong to them).
-- `<name>` (e.g. `shashwat`) — another assignee. No cross-machine
-  transport yet: it queues locally with a warning; delivery lands with
-  flow-workspace.
+- `<name>` (e.g. `shashwat`) — another assignee. A configured peer alias routes to that hub. Otherwise
+  the message queues locally.
 - `<assignee>/<task-slug>` — the SESSION bound to that task. Sessions are
-  addressed ONLY this way: a bare token is always an assignee (a person),
-  never a task slug.
+  addressed this way. A bare name can identify an assignee or peer.
 - `self` is a legacy alias for `user`. `user` and `self` are reserved and
   can never be task slugs.
 - You can NEVER message your own address — a session cannot mail its own
@@ -175,8 +174,8 @@ machine-readable rows.
 
 ## Harness wake — mail reaches you, no listener
 
-A bound session arms NO listener: flow delivers mail itself (`flow
-message`, a watched `flow broadcast`, child reports, dead-child pings).
+Normal delivery needs no listener. Directed task mail can wake the session.
+A watched broadcast or FYI waits for the next session activity.
 
 Use `flow message user/<task> "<body>" --wake` when the task must act now.
 Flow attempts delivery according to the task's state.
@@ -299,8 +298,7 @@ path.
 
 ## For the user: notification UX is yours
 
-flow never notifies. Poll your queue from cron, a launchd job, a shell
-loop, or a dedicated monitor task, and pipe into any notifier:
+An installed connector can notify the human. To inspect the queue:
 
     flow inbox --as user --json            # non-destructive peek (unread)
     flow inbox read <id>                   # mark one read (from your terminal)

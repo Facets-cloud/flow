@@ -25,7 +25,7 @@ user's own project is not a flow bug — don't offer.
 1. **Gather** (run, don't guess):
    - `flow --version`
    - OS: `uname -sr`
-   - harness + version: `claude --version` or `codex --version`
+   - harness + version: the active harness version (Claude Code, Codex, prx or Antigravity)
    - `flow connector list` (connector bugs, or if connectors may be involved)
    - the exact command that failed, expected vs actual behavior
    - a minimal repro (fewest steps from a clean state)
@@ -57,7 +57,7 @@ user's own project is not a flow bug — don't offer.
    ### Environment
    - flow: <flow --version>
    - OS: <uname -sr>
-   - harness: <claude|codex> <version>
+   - harness: <active harness> <version>
    - connectors: <flow connector list, or "none">
 
    ### Logs (redacted)

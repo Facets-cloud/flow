@@ -89,23 +89,19 @@ func hasDriverBriefRole(slug string) bool {
 	return false
 }
 
-const driverPromptReminder = "You are the DRIVER for %s. Stay available for user input; delegate work to auto children unless it is very trivial (a quick read/lookup)."
+const driverPromptReminder = "You are the DRIVER for %s. Stay available for user input."
 
 // driverRoleBlock is the context a DRIVER task's session gets, at
 // SessionStart, from `flow do --here`, and when the bound task is tagged
 // driver mid-session. Full recipe: skill references/delegation.md.
 func driverRoleBlock() string {
-	return " flow DRIVER task: you own this task's outcome end to end. Hand any " +
-		"self-contained unit of work (implementation, research, debugging, fix + PR + " +
-		"test, scans, audits) to a headless `flow auto` child, never the harness's " +
-		"built-in Agent/subagent tool: write a brief (goal, where, Done when, gates, report " +
+	return " flow DRIVER task: you own this task's outcome end to end. Do one-step fixes yourself; hand every other change to a `flow auto` helper. Write a brief (goal, where, Done when, gates, report " +
 		"via flow message, never block waiting for a reply (it reaches your inbox; " +
-		"pop it when a flow-bus notice surfaces it)) then `flow auto \"<name>\" --slug <s> " +
+		"act on inline mail and pop only when a notice asks)) then `flow auto \"<name>\" --slug <s> " +
 		"--brief <file>`; list running work by its plain name. " +
 		"Keep with the user: the conversation, design and decisions, verifying each child's " +
 		"result (it names its update note) before reporting, and live/prod applies (children " +
-		"plan and gate only). Habits: never idle while children run; use the time on the " +
-		"user's open decisions; when the user returns or child mail arrives, lead with what " +
+		"plan and gate only). End the turn while children run. When the user returns or child mail arrives, lead with what " +
 		"changed (done / blocked / dead children); end any turn that needs the user with a " +
 		"numbered \"Needs from you:\" list answerable as \"1 yes, 2 later\". Children cannot " +
 		"spawn grandchildren. Recipe: flow skill references/delegation.md." +

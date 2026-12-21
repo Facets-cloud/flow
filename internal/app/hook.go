@@ -265,13 +265,9 @@ func agySandboxHint() string {
 // auto children instead of waiting to be told "flow auto" each time.
 // Full recipe: skill references/delegation.md.
 func driverDelegationBlock() string {
-	return " flow driver delegation: you may carve smaller " +
-		"deterministic subtasks off to headless auto children instead of doing them inline: " +
-		"scans, audits, fact-finding, repro debugging, bulk/mechanical passes, fix + PR + test " +
-		"with the PR binary. Keep inline with the user: design, ASCII diagrams, decisions, quick " +
-		"answers. Live/prod changes: the child plans and gates only; you apply them with the user. " +
+	return " flow driver delegation: do one-step fixes yourself; hand every other change to a helper. Live or production changes are planned by the helper and applied by you with the user. " +
 		"How: write a brief (goal, where, Done when, gates, report via flow message, never block waiting " +
-		"for a reply (it reaches your inbox; pop it when a flow-bus notice surfaces it)) then `flow auto \"<name>\" --slug <s> --brief <file>` (or --brief - " +
+		"for a reply (it reaches your inbox; act on inline mail and pop only when a notice asks)) then `flow auto \"<name>\" --slug <s> --brief <file>` (or --brief - " +
 		"from stdin). Do not ask first: list running work by its plain name. " +
 		"Prefer this over the harness's built-in Agent/subagent tool for multi-step work. When " +
 		"the child messages you, verify its result (it names its update note) before reporting " +

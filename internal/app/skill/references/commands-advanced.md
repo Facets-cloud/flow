@@ -91,8 +91,8 @@ source:
 ### Field edits — `flow update task` / `flow update project`
 
 `flow update task` is the canonical lane for in-place field edits on
-a task. `flow update project` is the same for project rows (priority
-and terminal group). All field setters live here — there are no per-field
+a task. `flow update project` is the same for project rows (priority,
+working directory and terminal group). All field setters live here — there are no per-field
 mini-commands like `flow priority` / `flow due` / `flow waiting` /
 `flow assignee` (those used to exist; they were folded into update).
 
@@ -133,7 +133,8 @@ When to use which flag:
   task with NULL session_id errors with a pointer at `flow do` /
   `flow do --here`. Starting work with `flow auto` or
   `flow run playbook` also attaches a session. Any non-backlog status
-  requires a session ID. Setting status to a value it already has is a no-op.
+  requires a session ID. Setting the existing status preserves the time of the status change,
+  but updates the task timestamp used by date filters.
 - **`--priority <p>`** — change a task or project priority. Same enum
   as creation: high|medium|low.
 - **`--terminal-group <name>` / `--clear-terminal-group`** (project) —

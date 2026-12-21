@@ -3,8 +3,8 @@
 > Loaded on demand from the flow skill's resident core (SKILL.md). Read it
 > when a `[flow-upgrade]` notice says flow was upgraded while your session
 > was running. Newest first; act on every entry newer than the version you
-> started on (if that version is unknown, the newest entry). Then re-load
-> the flow skill: SKILL.md and its references changed with the binary.
+> started on (if that version is unknown, check the latest guidance). Reload
+> the skill first, then use the notes to migrate an already-running session.
 >
 > Each section is a release tag (`## Unreleased` until it ships). Only
 > changes that alter how an agent should behave belong here.
@@ -184,11 +184,8 @@
   (never "no project"), create, bind, announce "Created driver task …".
   Never ask "driver or not?". While flow prints `INTAKE TURN`, end the turn
   at the goal + proposed Done when + "Needs from you:".
-- **`flow do --here` needs the directory the session STARTED in.** If you
-  `cd` into a worktree, `$PWD` is not that directory. When the bind is
-  refused, run the `flow update task … --work-dir` command only if it shows
-  a real path. If it shows `<real-cwd>`, or says the task is still bound to
-  another session, open the task in a new tab with `flow do <slug>`.
+- See references/binding.md if a session bind fails. Flow adopts the
+  session's start directory when it can resolve it.
 
 ## v0.1.0-alpha.38
 
@@ -200,8 +197,8 @@
   superseded for inline notices. Act directly on inline mail. When a
   notice asks you to pop, run `flow inbox pop` in the foreground and
   repeat until empty.
-  Exception: with `FLOW_NO_WAKE=1` set, keep the Monitor recipe in
-  references/messaging.md.
+  The Monitor fallback applies only to bound interactive Claude Code with
+  `FLOW_NO_WAKE=1` and without `bus:no-auto-wake`.
 - **Codex: run flow commands bare.** Regular Codex sessions run in the
   workspace-write sandbox; flow's exec-policy allow-list (`flow.rules`)
   only matches a bare top-level command. No `VAR=… flow`, no

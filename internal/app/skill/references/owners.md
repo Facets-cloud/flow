@@ -20,7 +20,7 @@ manual). Ask one at a time: (1) **what it owns** (one sentence); (2) **where**
 prod health) and do when off-target, bootstrapping from CLAUDE.md / KB /
 workdir registry / `gh`, asking only the gaps; (4) **when to ask vs. act**;
 (5) **fallback interval** `--every` (optional, default 24h) — NOT a fixed
-schedule, just the heartbeat floor (ticks self-pace). Then `flow add owner
+schedule, just the fallback interval (a tick can schedule the next run sooner). Then `flow add owner
 "<name>" --work-dir <p> [--every <dur>] [--project <s>] [--slug <s>]`, write
 the manual into `charter.md` (read the stub before writing), and offer to `flow
 owner start <slug>`.
@@ -42,7 +42,7 @@ NOT inherit them: pass `--model`/`--effort` on their `flow do --auto` /
 - A task it parks for a human is **also tagged `question`** (assigned to the
   user) — a normal task, **never `--auto`**, surfacing in the user's queue.
 
-**Orchestrate, never execute inline.** A tick is *sessionless* and never
+**Orchestrate, never execute inline.** A tick has no ordinary task binding and never
 calls `flow done`, so work done directly is lost to the KB (no sweep, no
 transcript). Route EVERY piece of work through a unit that self-closes:
 **recurring → a playbook** (`flow run playbook <slug> --auto`), **one-time →
@@ -97,9 +97,8 @@ tick dispatches a one-time task and exits:
   `flow owner tick <slug> --auto` for a **focused tick**, then close the task
   with `flow done` before exiting.
 - The triggered tick reads the journal (its normal step 3), sees the focus
-  note, acts on it, and re-sleeps at its normal cadence. (`flow owner tick
-  --auto` is overlap-guarded, so an event trigger that races a scheduled tick
-  won't double-fire.)
+  note and acts on it. The overlap guard protects a live tick only.
+  Leave the focus note actionable if a later tick needs to pick it up.
 
 This gives both modes from one primitive: cheap spaced **polling** by
 default, an event-driven **focused tick** on demand — without keeping a mind
@@ -145,8 +144,8 @@ owner pause`.
 
 **Anti-patterns:**
 - **Don't auto-create owners** — explicit request only (they run unattended).
-- **Don't let a tick execute work inline** — sessionless, no sweep/transcript;
+- **Don't let a tick execute work inline** — no task binding or task close-out;
   orchestrate via playbook/task runs that self-close.
 - **Don't `--auto` a `question`-tagged task** — it's for the human.
-- **Don't invoke `flow __owner-tick` / `flow owner tick-due` by hand** —
-  scheduler internals.
+- Use `flow owner tick` for ordinary manual ticks. Use `tick-due` manually
+  only for an authorized scheduler diagnostic.

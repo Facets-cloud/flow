@@ -24,8 +24,7 @@ and playbook runs never get it.
 
 Every interactive task is a driver (the `driver` tag is optional and
 changes nothing). It owns its outcome end to end and is the single place
-the user talks to; ANY self-contained unit of work goes to a `flow auto`
-child (implementation, research, debugging, fix + PR + test all qualify).
+the user talks to. Use the delegation criteria in driver.md.
 Never use the harness's built-in Agent/subagent tool for it: a flow child
 has its own task, brief, transcript and close-out sweep.
 
@@ -77,7 +76,6 @@ judgment calls from the user mid-way:
 
 - Design, architecture, ASCII diagrams, trade-off discussion.
 - Decisions only the user can make; anything ambiguous.
-- Quick answers (one or two tool calls; spawning costs more than doing).
 - **Live / prod changes**: the child may plan, dry-run and prepare, then
   stop at the gate. The driver applies with the user watching.
 
@@ -101,6 +99,10 @@ judgment calls from the user mid-way:
 Prefer this over the harness's built-in Agent/subagent tool for multi-step
 work: a flow child has its own task, transcript, brief and close-out
 sweep, and survives this session.
+
+If the helper failed to start and you take over its work, archive its task
+with `flow archive <slug>` after confirming no helper is active. This removes
+the stale item from active work and preserves its history.
 
 ## Choosing the child's harness
 
@@ -200,7 +202,7 @@ to prod", "may push a branch and open a PR, do NOT merge">
   final message.
 - never block waiting for a reply: keep working. Arm no inbox listener;
   a message (for example from the user via the hub) surfaces as a
-  flow-bus notice before your next tool call: pop it in the foreground.
+  flow-bus notice. Act on inline mail directly. Only when the notice asks, pop it in the foreground.
   If a decision truly needs the user, set waiting_on, message the driver, and exit.
 - For a slow external wait (CI or review), set `flow remind when ...` and exit instead of polling.
 - When Done when is met: flow done <slug>, then exit.
