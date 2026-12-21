@@ -33,6 +33,7 @@ and you have verified it, not when the work has been handed off.
 - **Reuse children:** before spawning, check for a child that already
   knows the area and re-ask it with `flow do --auto <slug> --with
   "<question>"`; keep useful ones as experts.
+- **External event** → set `flow remind` and end the turn. For children, their mail wakes you.
 - **Don't idle** while children run; use the time on the user's open
   decisions. When the user returns or child mail arrives, lead with what
   changed (done / blocked / dead children).

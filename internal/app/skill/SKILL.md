@@ -715,7 +715,20 @@ on a loop". The full workflow — the operational interview, the `owner:<slug>`
 tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 `flow add owner` / `flow owner start` commands → read **references/owners.md**.
 
-To come back later, use `flow remind in 30m --with "<what to do>"` (own task) or add `--task <slug>`. Or use `flow remind when '<cmd>' --matches '<re>' --with ...`. Done tasks reopen when reminders ring.
+### Wait or wake a task
+
+| Situation | Action |
+| --- | --- |
+| Another task must act now | `flow message <assignee>/<task> "<body>"` with `--wake` |
+| No hurry | Plain `flow message` |
+| Come back at a time | `flow remind in` or `flow remind at` |
+| Come back when a condition is true | `flow remind when` |
+| Waiting on a person | `flow update task <slug> --waiting "<who>"` and set a nudge reminder |
+| Waiting on a child | End the turn. Its mail wakes your session if it is running. Otherwise the mail waits in the inbox. |
+
+Read **references/remind.md** for syntax and check results. End the turn after
+arming a reminder. Auto runs exit with the task open so it can resume.
+Read **references/messaging.md** for wake behavior, including Down and Done tasks.
 
 ### 4.18 Message bus (mail — unread/read)
 
@@ -732,7 +745,7 @@ consumed, then **read**. Two purposes — pick the verb by intent:
    human: `flow message <peer> "…"` (never `<peer>/<task>`) →
    references/peers.md.
 2. **Collaborate with peers.** `flow message <assignee>/<task-slug> "<what
-   to DO>"` hands context to that task's session (no interruption). Add
+   to DO>"` queues mail for that task's session. Add
    `--reply-to <id>` so a routed reply carries lineage (the bus doesn't
    thread). `flow broadcast "<one-liner>"` FYIs whoever watches this
    task/project/assignee — never interrupts, you never pick recipients;
@@ -749,7 +762,7 @@ Bodies ≤500 chars, lead with the ask, name a task slug for context.
 **Consuming.** `flow inbox` lists unread; `--all` lists everything
 retained; `flow inbox read <id>` shows/acks one; `flow inbox pop` consumes
 the oldest. Leave human mail to the human. **Mail reaches a bound session
-automatically** (idle: push; busy: tool or Stop hook). Act on inline mail
+automatically** (idle: push where supported; busy: tool or Stop hook). Act on inline mail
 directly. Pop in the foreground only when the notice asks (overflow or
 count-only). Arm NO listener. With `FLOW_NO_WAKE=1`, only a BOUND session
 (never unbound) uses Claude's Monitor fallback. Subscribe with `flow watch <task|project|assignee>`.
@@ -832,8 +845,9 @@ Y?", stop and use the tool.
   named in passing.
 - **Do not edit a run-task's `brief.md` to change future behavior** — it's
   a frozen snapshot; edit the playbook's `brief.md` and start a new run.
-- **Do not propose scheduling during playbook intake** — out of scope for
-  v1; playbooks are manual.
+- **Do not propose scheduling during playbook intake.** This rule covers
+  playbook schedules. Use come-back reminders for individual tasks.
+- **Avoid harness timers, monitors, and sleep loops** for waits. Prefer `flow remind`.
 
 ## 9. The execution-session bootstrap contract
 
