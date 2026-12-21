@@ -306,7 +306,7 @@ func listReminders(slug string, asJSON bool) error {
 	return nil
 }
 
-func tickReminders() error {
+func tickTimedReminders() error {
 	root, err := flowRoot()
 	if err != nil {
 		return err
@@ -344,7 +344,7 @@ func tickReminders() error {
 	for _, m := range messages {
 		fmt.Println(wakeResume(db, m))
 	}
-	return tickReminderChecks(db)
+	return nil
 }
 
 func reminderMessage(r flowdb.Reminder, reason string) *flowdb.BusMessage {

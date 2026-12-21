@@ -81,7 +81,7 @@ func runCommand(cmd string, rest []string) int {
 		// ownerTickLauncher (via `flow owner tick-due`).
 		return cmdOwnerTick(rest)
 	case "__remind-tick":
-		return reminderError(tickReminders())
+		return cmdReminderTick(rest)
 	case selfUpgradeArg:
 		// Hidden: the detached automatic upgrade. Invoked only by
 		// startDetachedSelfUpgrade.

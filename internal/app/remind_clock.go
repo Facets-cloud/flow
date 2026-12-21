@@ -67,6 +67,7 @@ func installLaunchdReminder(home, root, bin string) error {
 <key>Label</key><string>%s</string>
 <key>ProgramArguments</key><array><string>%s</string><string>__remind-tick</string></array>
 <key>StartInterval</key><integer>60</integer>
+<key>AbandonProcessGroup</key><true/>
 <key>EnvironmentVariables</key><dict>
 <key>FLOW_ROOT</key><string>%s</string>
 <key>HOME</key><string>%s</string>
@@ -112,6 +113,7 @@ func installSystemdReminder(home, root, bin string) error {
 	quote := func(value string) string { return strconv.Quote(specifierEscape(value)) }
 	service := fmt.Sprintf(`[Service]
 Type=oneshot
+KillMode=process
 ExecStart=:%s __remind-tick
 Environment=%s %s
 Environment=%s
