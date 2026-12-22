@@ -29,9 +29,9 @@ has its own task, brief, transcript and close-out sweep.
 ```
  user ◀──▶ DRIVER (every interactive task)
            ├─ talk, design, decisions
-           ├─ verify every child result
+           ├─ check each child’s evidence
            ├─ live/prod applies
-           └─ feature work → flow auto children
+           └─ self-contained work → flow auto children
                   child dead → driver inbox gets a crash notice
 ```
 

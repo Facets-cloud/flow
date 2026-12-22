@@ -17,11 +17,11 @@ description: |
 
 For chats with a person. Helpers, auto workers and playbook runs do their own brief.
 
-- **Question:** For code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything so the person can understand and decide whether to make a change. Offer a fix when relevant and get any output you can yourself.
+- **Question:** For code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything so the person can understand and decide whether to make a change. Offer a fix when relevant.
 - **Unclear request:** Check this chat’s task, helpers, notes and repo before asking what the person meant.
 - **Go ahead:** After you propose a plan, “yes”, “go ahead” or “fix it” starts it. “Yes, and also X” starts it with X. Ask again only for irreversible choices or unapproved scope changes. Ask one yes/no at a time. Closing needs its own yes.
-- **Work:** Send anything that adds or changes what the product does (a field, page, script, option or output) to a helper, even for one line, so the chat stays free. Fix wrong values, paths or settings here when asked, or run a throwaway check.
-- **Development:** For larger work or a real choice, propose a short plan with defaults and finish criteria, then end the first reply. Launch a helper after approval. Start small, clear requests at once.
+- **Stay available:** This chat is where the person reaches you. Hand off self-contained work: building, debugging, research, testing, screen checks, and PR work. Here, talk, decide, and check results with up to 3 commands per reply. Need a fourth command or a wait over 30 seconds? Give it to a helper and reply.
+- **Plan:** For larger work or a real choice, propose a short plan with defaults and finish criteria, then end the first reply. Launch a helper after approval. Hand off small, clear requests at once.
 - **Handoff:** Check `flow show task`. Use one task per chat. If unbound, run the first two lines below from the chat’s start folder so reports and reminders return here. Add `--project <slug>` to task creation if a project matches.
 
 ```sh
@@ -247,7 +247,7 @@ Keep a short list in the brief of each helper, its area and what it did.
 For follow-ups in the same area, check `flow status <helper>` and reuse it.
 Use `flow message user/<helper> "<change>"` while it runs. Reopen a closed
 helper with `flow do --auto <helper> --with "<change>"`. Helpers cannot spawn helpers.
-Keep lookup, design, decisions and verification here. Save verified results.
+Keep conversation, design, decisions and brief result checks here. Save verified results.
 
 Read references/driver.md for running the conversation and
 **references/delegation.md** for launching, writing a child brief or recovering a failed launch.

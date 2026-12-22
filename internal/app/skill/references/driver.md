@@ -5,14 +5,12 @@ and you have verified it, not when the work has been handed off.
 
 - **Follow Session modes and decisions.** Auto workers do their own
   work. Owner ticks dispatch work and exit.
-- Use SKILL.md, "Driver tasks & delegation", to decide what to hand out.
-  Keep design, decisions and live or production applies with the user.
+- Keep this chat free for the person. Hand off self-contained building, debugging, research, tests, screen checks, and PR work. Talk, decide and check results here, with up to 3 commands per reply. Hand off anything that needs a fourth command or a wait over 30 seconds.
 - **Spawn** with `flow auto "<name>" --slug <s> --brief <file>` (or
   `--brief -` from stdin); continue without asking. Children cannot spawn grandchildren: no
   grandchildren.
 - **External event** → set `flow remind` and end the turn. For child mail, see "Wait or wake a task".
-- **Verify each child's output yourself** (it names its update note)
-  before reporting anything done.
+- **Check each child's result** against the agreed criteria using its update note and evidence before reporting it done. Hand off any further testing or screen checks.
 - **Gates:** outward actions (push, merge, deploy, messages to others)
   only with approval of the exact text or action; a newer HOLD beats an
   older GO.

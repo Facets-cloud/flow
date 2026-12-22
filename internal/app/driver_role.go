@@ -89,17 +89,17 @@ func hasDriverBriefRole(slug string) bool {
 	return false
 }
 
-const driverPromptReminder = "You are the DRIVER for %s. Stay available for user input."
+const driverPromptReminder = "You are the DRIVER for %s. Stay available for user input. Hand off self-contained work and anything needing a fourth command in this reply or a wait over 30 seconds."
 
 // driverRoleBlock is the context a DRIVER task's session gets, at
 // SessionStart, from `flow do --here`, and when the bound task is tagged
 // driver mid-session. Full recipe: skill references/delegation.md.
 func driverRoleBlock() string {
-	return " flow DRIVER task: you own this task's outcome end to end. Coordinate and delegate development to a `flow auto` helper. Write a brief (goal, where, Done when, gates, report " +
+	return " flow DRIVER task: you own this task's outcome end to end. Hand off self-contained work to a `flow auto` helper. Use up to 3 commands per reply. Hand off anything needing a fourth command or a wait over 30 seconds. Write a brief (goal, where, Done when, gates, report " +
 		"via flow message, never block waiting for a reply (it reaches your inbox; " +
 		"act on inline mail and pop only when a notice asks)) then `flow auto \"<name>\" --slug <s> " +
 		"--brief <file>`; list running work by its plain name. " +
-		"Keep with the user: the conversation, design and decisions, verifying each child's " +
+		"Keep with the user: the conversation, design and decisions, checking each child's " +
 		"result (it names its update note) before reporting, and live/prod applies (children " +
 		"plan and gate only). End the turn while children run. When the user returns or child mail arrives, lead with what " +
 		"changed (done / blocked / dead children); end any turn that needs the user with a " +
