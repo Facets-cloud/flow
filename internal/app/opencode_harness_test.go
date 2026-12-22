@@ -15,8 +15,8 @@ func TestHarnessByNameOpencode(t *testing.T) {
 	if !strings.Contains(registeredHarnessNames(), "opencode") {
 		t.Errorf("registered names missing opencode: %s", registeredHarnessNames())
 	}
-	if err := harness.CheckModelOpts(h, "example/model", ""); err == nil {
-		t.Error("opencode should reject --model until it implements ModelSelector")
+	if err := harness.CheckModelOpts(h, "example/model", ""); err != nil {
+		t.Errorf("opencode should accept --model: %v", err)
 	}
 }
 

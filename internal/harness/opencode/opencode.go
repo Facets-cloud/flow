@@ -47,7 +47,54 @@ func (o *opencode) Name() harness.Name      { return harness.NameOpencode }
 func (o *opencode) Binary() string          { return "opencode" }
 func (o *opencode) SessionIDEnvVar() string { return "OPENCODE_SESSION_ID" }
 
-func (o *opencode) NewSessionID(workDir string, _ harness.LaunchOpts) (string, error) {
+// SelectsModel: opencode honours --model (provider/model) and --effort (the
+// model variant) in every launch shape.
+func (o *opencode) SelectsModel() bool { return true }
+
+// modelRef is opencode's API form of provider/model#variant. ok is false when
+// no model was requested.
+func modelRef(opts harness.LaunchOpts) (ref map[string]string, ok bool, err error) {
+	if opts.Model == "" {
+		if opts.Effort != "" {
+			return nil, false, fmt.Errorf("opencode: --effort needs --model (it selects a variant of that model)")
+		}
+		return nil, false, nil
+	}
+	name, variant, _ := strings.Cut(opts.Model, "#")
+	provider, id, found := strings.Cut(name, "/")
+	if !found || provider == "" || id == "" {
+		return nil, false, fmt.Errorf("opencode: --model must be provider/model, got %q", opts.Model)
+	}
+	if opts.Effort != "" {
+		variant = opts.Effort
+	}
+	ref = map[string]string{"providerID": provider, "id": id}
+	if variant != "" {
+		ref["variant"] = variant
+	}
+	return ref, true, nil
+}
+
+// modelArgs is the `opencode run` form of the same choice.
+func modelArgs(opts harness.LaunchOpts) []string {
+	if opts.Model == "" {
+		return nil
+	}
+	name, variant, _ := strings.Cut(opts.Model, "#")
+	if opts.Effort != "" {
+		variant = opts.Effort
+	}
+	if variant != "" {
+		name += "#" + variant
+	}
+	return []string{"-m", name}
+}
+
+func (o *opencode) NewSessionID(workDir string, opts harness.LaunchOpts) (string, error) {
+	ref, hasModel, err := modelRef(opts)
+	if err != nil {
+		return "", err
+	}
 	id, err := mintSessionID()
 	if err != nil {
 		return "", err
@@ -55,6 +102,9 @@ func (o *opencode) NewSessionID(workDir string, _ harness.LaunchOpts) (string, e
 	body := map[string]any{"id": id, "title": "flow"}
 	if workDir != "" {
 		body["location"] = map[string]any{"directory": workDir}
+	}
+	if hasModel {
+		body["model"] = ref
 	}
 	payload, err := json.Marshal(body)
 	if err != nil {
@@ -115,8 +165,29 @@ func (o *opencode) cmd(sessionID, prompt string, opts harness.LaunchOpts) string
 	if opts.SkipPermissions {
 		base += " --auto"
 	}
+	// The TUI has no model flag, so a launch that names a model switches the
+	// session to it first. A bad model stops the launch instead of silently
+	// running on another one.
+	switchModel := ""
+	ref, hasModel, err := modelRef(opts)
+	if err != nil {
+		return "echo " + spawner.ShellQuote("flow: "+err.Error()) + " >&2; exit 1"
+	}
+	if hasModel {
+		data, err := json.Marshal(map[string]any{"model": ref})
+		if err != nil {
+			return "echo 'flow: could not encode the model' >&2; exit 1"
+		}
+		switchModel = "opencode api post /api/session/" + sessionID + "/model --data " + spawner.ShellQuote(string(data)) + " >/dev/null"
+	}
 	if prompt == "" {
+		if switchModel != "" {
+			return switchModel + " && " + base + " --session " + sessionID
+		}
 		return base + " --session " + sessionID
+	}
+	if switchModel == "" {
+		switchModel = ":"
 	}
 	payload, err := json.Marshal(map[string]string{"text": prompt})
 	if err != nil {
@@ -124,13 +195,14 @@ func (o *opencode) cmd(sessionID, prompt string, opts harness.LaunchOpts) string
 	}
 	body := fmt.Sprintf(`#!/bin/bash
 rm -- "$0"
+%s || { echo "flow: model selection failed" >&2; exit 1; }
 FLOW_OC_PAYLOAD=$(mktemp /tmp/flow-oc-inject.XXXXXX)
 cat > "$FLOW_OC_PAYLOAD" <<'FLOW_OC_EOF'
 %s
 FLOW_OC_EOF
 opencode api post /api/session/%s/prompt --data "$(cat "$FLOW_OC_PAYLOAD")" || { echo "flow: prompt injection failed" >&2; rm -f "$FLOW_OC_PAYLOAD"; exit 1; }
 rm -f "$FLOW_OC_PAYLOAD" && exec %s --session %s
-`, payload, sessionID, base, sessionID)
+`, switchModel, payload, sessionID, base, sessionID)
 	path, err := WriteScript(body)
 	if err != nil {
 		return "echo 'flow: could not create launch script' >&2; exit 1"
@@ -138,18 +210,24 @@ rm -f "$FLOW_OC_PAYLOAD" && exec %s --session %s
 	return "bash " + spawner.ShellQuote(path)
 }
 
-func (o *opencode) SkipPermissionsRun(prompt string, _ harness.LaunchOpts) error {
-	cmd := exec.Command("opencode", "run", "--auto", prompt)
+func (o *opencode) SkipPermissionsRun(prompt string, opts harness.LaunchOpts) error {
+	args := append([]string{"run", "--standalone", "--auto"}, modelArgs(opts)...)
+	cmd := exec.Command("opencode", append(args, prompt)...)
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
 	return cmd.Run()
 }
 
+// AutoRunArgv uses --standalone: the shared background service runs tools and
+// plugins in its own environment, so FLOW_AUTO_RUN and FLOW_ROOT would never
+// reach them.
 func (o *opencode) AutoRunArgv(sessionID, prompt string, opts harness.LaunchOpts) []string {
 	if opts.Inject != "" {
 		prompt += "\n\n" + harness.InjectionMarker + "\n" + opts.Inject
 	}
-	return []string{"opencode", "run", "--auto", "--session", sessionID, prompt}
+	argv := []string{"opencode", "run", "--standalone", "--auto", "--session", sessionID}
+	argv = append(argv, modelArgs(opts)...)
+	return append(argv, prompt)
 }
 
 func (o *opencode) LiveSessionIDs() (map[string]int, error) {
