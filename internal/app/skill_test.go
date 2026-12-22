@@ -286,7 +286,7 @@ func TestSkillMentionsAutoMode(t *testing.T) {
 		"flow run playbook <slug> --auto",
 		"Autonomous (background)",
 		"self-completes via `flow done`",
-		"cannot be combined with `--here`",
+		"takes precedence over `--here`",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("skill missing %q", want)

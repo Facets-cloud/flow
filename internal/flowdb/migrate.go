@@ -56,6 +56,52 @@ var migrations = []Migration{
 	{Version: 4, Name: "schema-meta-shape", Up: migrateSchemaMetaShape},
 	{Version: 5, Name: "wake-log", Up: migrateWakeLog},
 	{Version: 6, Name: "session-host", Up: migrateSessionHost},
+	{Version: 7, Name: "reminders", Up: migrateReminders},
+	{Version: 8, Name: "reminder-checks", Up: migrateReminderChecks},
+}
+
+func migrateReminders(q querier) error {
+	_, err := q.Exec(`CREATE TABLE IF NOT EXISTS reminders (
+		kind TEXT NOT NULL DEFAULT 'time',
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		task_slug TEXT NOT NULL REFERENCES tasks(slug) ON DELETE CASCADE,
+		instruction TEXT NOT NULL,
+		ring_at TEXT NOT NULL,
+		set_by TEXT NOT NULL,
+		created_at TEXT NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_reminders_ring_at ON reminders(ring_at);`)
+	return err
+}
+
+func migrateReminderChecks(q querier) error {
+	columns := []struct{ name, definition string }{
+		{"check_cmd", "TEXT NOT NULL DEFAULT ''"},
+		{"match_re", "TEXT NOT NULL DEFAULT ''"},
+		{"every_s", "INTEGER NOT NULL DEFAULT 0"},
+		{"expires_at", "TEXT NOT NULL DEFAULT ''"},
+		{"path_env", "TEXT NOT NULL DEFAULT ''"},
+		{"home_env", "TEXT NOT NULL DEFAULT ''"},
+		{"user_env", "TEXT NOT NULL DEFAULT ''"},
+		{"lang_env", "TEXT NOT NULL DEFAULT ''"},
+		{"fails", "INTEGER NOT NULL DEFAULT 0"},
+		{"last_error", "TEXT NOT NULL DEFAULT ''"},
+		{"last_output", "TEXT NOT NULL DEFAULT ''"},
+		{"last_checked_at", "TEXT NOT NULL DEFAULT ''"},
+		{"paused", "INTEGER NOT NULL DEFAULT 0"},
+	}
+	for _, col := range columns {
+		exists, err := columnExists(q, "reminders", col.name)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			if _, err := q.Exec("ALTER TABLE reminders ADD COLUMN " + col.name + " " + col.definition); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func migrateSessionHost(q querier) error {

@@ -109,8 +109,9 @@ flow message user/tekion-hub-network "answered: use us-east-1" --reply-to 80a7ae
 flow broadcast "imports done, 3 drifts left"     # FYI to watchers
 ```
 
-- `<assignee>/<task-slug>` delivers into that session's context — no interruption. Say what the
-  peer should DO with it.
+- Address the task as `<assignee>/<task-slug>` and say what the peer should
+  do. For urgent task work, use `--wake` to request a resume if it is Down.
+  For routine handoffs, send a plain message.
 - `--reply-to <id>` stamps the parent message id so a routed reply carries
   lineage — the receiver sees which message it answers (the bus doesn't
   thread, so without this a routed reply arrives contextless).
@@ -198,14 +199,34 @@ machine-readable rows.
 A bound session arms NO listener: flow delivers mail itself (`flow
 message`, a watched `flow broadcast`, child reports, dead-child pings).
 
-    sender inserts the row ──► session idle?  (hooks track it:
-                               UserPromptSubmit/PreToolUse = busy, Stop = idle)
-      idle → flow pushes a notice that starts a turn
-             Claude: cross-session socket (fallback: asyncRewake waiter
-                     `flow inbox wait --rewake`, armed by SessionStart+Stop)
-             Codex:  `codex queue --thread <id>` into the live TUI
-      busy → PreToolUse notice before your next tool call, or the Stop
-             check blocks the turn's end with the notice
+Use `flow message user/<task> "<body>" --wake` when the task must act now.
+Flow attempts delivery according to the task's state.
+
+- **Working.** A plain message queues for the next tool call or turn-end
+  hook. `--wake` uses that same delivery path and leaves the session running.
+- **Idle.** A plain message can start a turn if the harness has a live push
+  channel. Claude uses a socket or its fallback waiter. Codex uses its
+  thread queue. Mail can stay queued if a push is unavailable or fails.
+  `--wake` uses the same live delivery path.
+- **Down (stopped).** A plain message queues for the next session activity
+  or inbox read. `--wake` also attempts to resume an in-progress task.
+  Tasks with auto-run history resume as auto runs. Other sessions resume
+  in the background on their pinned harness. Claude and prx use their
+  own background launchers. Codex and Antigravity use tmux. Both former
+  terminal and background sessions are eligible when Flow reports Down.
+- **Done or archived.** Both forms reject the send. Message the human if
+  they need the information. A scheduled reminder can reopen a Done task
+  when it rings.
+
+If the push or resume fails, the message stays queued for later delivery
+or an inbox read. Read the wake line even when the message command succeeds. Run `flow wake log <task>` to see
+recorded attempts for that task, or omit the task for all entries. Each
+entry shows the time, sender, recipient, outcome and reason. Use `--json`
+for structured output. A push or resume records the wake result. The
+inbox tracks whether the message was read.
+
+Idle Antigravity sessions can leave mail queued (issue #253). A resumed
+background Codex session may wait for approval to run `flow done` (issue #254).
 
 A `[flow-bus wake]` notice shows up to five messages. Act on those
 messages directly. Pop in the foreground until empty when the notice
@@ -227,7 +248,7 @@ waiter re-nudge after roughly 30 seconds. Codex has no waiter, so a
 swallowed queue push waits for the next prompt or send. A wake notice
 never counts as the human typing.
 `flow message` prints what happened: `woke <slug>` or `stored: <reason>`.
-Push excludes closed tasks, auto runs, and the human. `flow inbox wait` is the non-acking wait (returns when unannounced
+Ordinary pushes skip closed tasks, running auto tasks, and the human. `flow inbox wait` is the non-acking wait (returns when unannounced
 mail lands; leaves it unread).
 
 ## Fallback: listener discipline (wake off: `FLOW_NO_WAKE=1`)
@@ -317,4 +338,4 @@ handed to a relay and awaiting the answer. Task close-out (`flow done` /
 `flow archive`) removes the task's undeliverable rows, its watches, and
 its nudge stamp.
 
-`flow message --wake` can resume a Down auto task. See `flow wake log [<task>]` for attempted wakes. Unread directed mail bounces when a task closes.
+Unread directed mail bounces when a task closes.

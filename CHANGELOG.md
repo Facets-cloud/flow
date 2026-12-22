@@ -7,6 +7,40 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.12] — 2026-12-21
+
+### Added
+
+- **`flow remind at` and `flow remind in` wake a task at a set time.** The
+  reminder carries an instruction, and the task's agent is woken with it.
+  Set one for the current task or for another one with `--task`. Each
+  reminder rings once and reopens a done task. On macOS and Linux a small
+  background job checks once a minute; flow installs it with the first
+  reminder. (#251)
+- **`flow remind when` wakes a task when a shell check matches.** Example:
+  wake me when this PR is merged. flow runs the check every 5 minutes by
+  default and gives up after a day, or after the time set with
+  `--expires`. Three failed checks in a row pause the reminder and send
+  one message. (#251)
+- **`flow remind list` and `flow remind rm`** show and remove reminders.
+  The list includes the shell command each check runs. (#251)
+
+### Changed
+
+- **The flow skill tells agents how to wait.** Agents use a reminder and
+  end their turn, instead of sleep loops or harness timers. It also says
+  when to use a plain message, `--wake`, or a reminder. (#251)
+- **The database moves to schema v8 on first use.** The two new steps add
+  the reminders table. (#251)
+
+### Fixed
+
+- **`flow broadcast` prints nothing when nobody is watching.** Agents used
+  to repeat the "no watchers yet" text to the user. (#261)
+- **Wrong commands in the flow skill are corrected.** Examples are
+  `flow list runs --since`, which does not exist, and a peer reply without
+  a message. (#251)
+
 ## [0.1.11] — 2026-12-18
 
 ### Added
