@@ -1,4 +1,4 @@
-"""Count Flow activity from local Claude Code and Codex transcripts."""
+"""Count interactive Flow activity from local Claude Code and Codex transcripts."""
 import argparse
 from collections import Counter
 from datetime import date, datetime
@@ -11,7 +11,11 @@ import shlex
 FLOW_TERMS = re.compile(r"\bflow (?:task|project|brief|skill|inbox|update)s?\b", re.I)
 FLOW_CONTEXT = ("You are running inside a flow execution session for task",
                 "flow session → task")
-CODEX_CONTEXT = ("<environment_context>", "# AGENTS.md instructions for ")
+USER_WRAPPERS = (
+    "<environment_context>", "# AGENTS.md instructions for ", "<task-notification>",
+    "<command-", "<system-reminder>", "[Request interrupted", "Another Claude session",
+    "Stop hook feedback", "[flow-bus wake]", "flow-bus:",
+)
 QUESTION_TOOLS = {"AskUserQuestion", "request_user_input"}
 SHELL_TOOLS = {"Bash", "exec_command", "shell_command"}
 VERSION = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*)?")
@@ -34,13 +38,35 @@ def records(path):
             for line in log:
                 try:
                     rec = mapping(json.loads(line))
-                    timestamp = datetime.fromisoformat(rec["timestamp"].replace("Z", "+00:00"))
-                    if timestamp.tzinfo is not None:
-                        yield timestamp, rec
-                except (KeyError, ValueError, AttributeError):
+                except ValueError:
                     continue
+                try:
+                    timestamp = datetime.fromisoformat(rec["timestamp"].replace("Z", "+00:00"))
+                except (KeyError, ValueError, AttributeError):
+                    timestamp = None
+                yield timestamp, rec
     except OSError:
         return
+
+
+def is_headless(rec):
+    entrypoint = rec.get("entrypoint")
+    if isinstance(entrypoint, str) and entrypoint.startswith("sdk-"):
+        return True
+    if rec.get("type") == "session_meta":
+        meta = mapping(rec.get("payload"))
+        return meta.get("source") == "exec" or meta.get("originator") == "codex_exec"
+    return False
+
+
+def claude_injected(rec):
+    source = rec.get("promptSource")
+    origin = mapping(rec.get("origin")).get("kind")
+    if rec.get("isMeta") or rec.get("isCompactSummary") or source == "system":
+        return True
+    if origin is not None:
+        return origin != "human"
+    return source not in (None, "typed", "queued")
 
 
 def blocks(content):
@@ -91,6 +117,7 @@ class Chat:
 
     def message(self, role, content, time, in_window, injected=False):
         text = text_content(content)
+        injected = injected or (role == "user" and text.lstrip().startswith(USER_WRAPPERS))
         bound = any(marker in text for marker in FLOW_CONTEXT)
         self.used_flow |= bound
         if in_window and (bound or injected or role == "developer"):
@@ -141,7 +168,8 @@ class Chat:
             return
         msg = mapping(rec.get("message"))
         content = msg.get("content")
-        self.message(role, content, time, in_window, rec.get("isMeta"))
+        injected = rec.get("isMeta") or (role == "user" and claude_injected(rec))
+        self.message(role, content, time, in_window, injected)
         if role == "assistant":
             usage = mapping(msg.get("usage"))
             total = sum(token_number(usage.get(key)) for key in (
@@ -167,10 +195,7 @@ class Chat:
         kind = item.get("type")
         if rec["type"] == "response_item":
             if kind == "message":
-                role = item.get("role")
-                content = text_content(item.get("content"))
-                injected = role == "user" and content.lstrip().startswith(CODEX_CONTEXT)
-                self.message(role, content, time, in_window, injected)
+                self.message(item.get("role"), item.get("content"), time, in_window)
             elif kind in ("function_call", "custom_tool_call"):
                 args = item.get("arguments", item.get("input"))
                 if isinstance(args, str):
@@ -210,14 +235,19 @@ def score(home, since, until):
         for path in directory.glob(pattern):
             chat = Chat()
             for timestamp, rec in records(path):
+                if is_headless(rec):
+                    break
+                if timestamp is None or timestamp.tzinfo is None:
+                    continue
                 in_window = since <= timestamp.astimezone().date() <= until
                 if isinstance(rec.get("type"), str):
                     read_record(chat, rec, timestamp, in_window)
-            if chat.used_flow and chat.times:
-                totals["chats"] += 1
-                totals.update(chat.counts)
-                seconds += chat.active_seconds()
-                versions.update(chat.versions)
+            else:
+                if chat.used_flow and chat.times:
+                    totals["chats"] += 1
+                    totals.update(chat.counts)
+                    seconds += chat.active_seconds()
+                    versions.update(chat.versions)
     return {**totals, "active_minutes": round(seconds / 60, 2),
             "flow_versions": sorted(versions)}
 
@@ -225,7 +255,8 @@ def score(home, since, until):
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Both dates are inclusive in the local timezone. Output is aggregate JSON.",
+        epilog="Dates are inclusive in the local timezone. Output is aggregate JSON. "
+               "Helper runs count launch commands from interactive chats.",
     )
     parser.add_argument("--since", type=date.fromisoformat, required=True, metavar="YYYY-MM-DD")
     parser.add_argument("--until", type=date.fromisoformat, required=True, metavar="YYYY-MM-DD")

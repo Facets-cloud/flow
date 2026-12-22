@@ -54,6 +54,18 @@ class BetaScorecardTest(unittest.TestCase):
         stdout = self.run_scorecard({
             ".claude/projects/example/chat.jsonl": [
                 row("user", start, message={"content": PRIVATE}),
+                row("user", start, entrypoint="cli", promptSource="typed", message={"content": PRIVATE}),
+                row("user", start, promptSource="queued", message={"content": PRIVATE}),
+                row("user", start, origin={"kind": "human"}, message={"content": PRIVATE}),
+                row("user", start, isCompactSummary=True, message={"content": PRIVATE}),
+                row("user", start, promptSource="system", message={"content": PRIVATE}),
+                row("user", start, promptSource="queued", origin={"kind": "peer"},
+                    message={"content": PRIVATE}),
+                *[row("user", start, message={"content": wrapper}) for wrapper in (
+                    "<task-notification>Done</task-notification>", "<command-name>example",
+                    "<system-reminder>Example", "[Request interrupted by user]",
+                    "Another Claude session sent a message", "Stop hook feedback: Example",
+                )],
                 row("user", start, isMeta=True, message={"content":
                     "flow-version-stale: v0.2.0 — the running flow binary is "
                     "v0.2.0-beta.1 but a newer release is available."}),
@@ -73,9 +85,20 @@ class BetaScorecardTest(unittest.TestCase):
                 }),
                 row("user", next_day, message={"content": "Outside the window"}),
             ],
+            ".claude/projects/example/sdk.jsonl": [
+                row("user", old, entrypoint="sdk-cli", message={"content": "Synthetic job"}),
+                row("assistant", end, message={
+                    "usage": {"output_tokens": 500},
+                    "content": [{"type": "tool_use", "name": "Bash",
+                                 "input": {"command": "flow auto example"}}],
+                }),
+            ],
             ".codex/sessions/2026/01/01/rollout-example.jsonl": [
                 tokens(old, 100),
                 message("user", start, PRIVATE),
+                message("user", start, " [flow-bus wake] Example"),
+                message("user", start, "flow-bus: Example"),
+                message("user", start, "<system-reminder>Example</system-reminder>"),
                 row("event_msg", start, payload={"type": "user_message", "message": PRIVATE}),
                 codex("function_call", middle, name="exec_command", call_id="example-1",
                       arguments=json.dumps({"cmd": "cd example\nflow do --fresh example --auto"})),
@@ -92,9 +115,19 @@ class BetaScorecardTest(unittest.TestCase):
                 message("assistant", end, "The river will flow?"),
                 tokens(end, 500),
             ],
+            **{
+                f".codex/sessions/extra/rollout-headless-{index}.jsonl": [
+                    {"type": "session_meta", "payload": meta},
+                    message("user", start, "Synthetic job"),
+                    message("developer", start, 'flow session → task "example" (example).'),
+                    message("assistant", end, "Open the flow task?"),
+                    tokens(end, 500),
+                ]
+                for index, meta in enumerate(({"source": "exec"}, {"originator": "codex_exec"}))
+            },
         })
         self.assertEqual(json.loads(stdout), {
-            "chats": 2, "user_messages": 2, "agent_questions": 2,
+            "chats": 2, "user_messages": 5, "agent_questions": 2,
             "flow_term_replies": 2, "helper_runs": 2, "tokens": 95,
             "active_minutes": 4.0, "flow_versions": ["v0.2.0-beta.1"],
         })
