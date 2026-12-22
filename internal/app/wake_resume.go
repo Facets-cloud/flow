@@ -23,6 +23,12 @@ func logWakeAttempt(db *sql.DB, a flowdb.WakeAttempt) {
 // wakeResume handles the explicit --wake on a message. Live tasks use the
 // ordinary bus path and only Down tasks are candidates for a new process.
 func wakeResume(db *sql.DB, message *flowdb.BusMessage) string {
+	reason, _ := wakeResumeResult(db, message)
+	return reason
+}
+
+// wakeResumeResult also reports whether the task needs a fallback notice.
+func wakeResumeResult(db *sql.DB, message *flowdb.BusMessage) (string, bool) {
 	slug := message.ToTaskSlug
 	sender := busSender{Assignee: message.FromAssignee, TaskSlug: message.FromTaskSlug}
 	a := flowdb.WakeAttempt{At: time.Now(), Sender: sender.identity(), Recipient: slug}
@@ -33,19 +39,19 @@ func wakeResume(db *sql.DB, message *flowdb.BusMessage) string {
 	}
 	t, err := flowdb.GetTask(db, slug)
 	if err != nil || t == nil {
-		return record("rejected", "wake: no such task")
+		return record("rejected", "wake: no such task"), true
 	}
 	if t.Status != "in-progress" || t.ArchivedAt.Valid {
-		return record("queued", "wake: not resumed (task is not active)")
+		return record("queued", "wake: not resumed (task is not active)"), true
 	}
-	claim, msg := claimWakeResume(db, t)
+	claim, msg, unavailable := claimWakeResume(db, t)
 	if claim == "" {
 		if pushed := wakeResults[message.ID]; pushed.Woke {
 			a.Outcome, a.Reason = "pushed", pushed.String()
 			logWakeAttempt(db, a)
-			return msg
+			return msg, false
 		}
-		return record("queued", msg)
+		return record("queued", msg), unavailable
 	}
 	keepClaim := false
 	defer func() {
@@ -57,7 +63,7 @@ func wakeResume(db *sql.DB, message *flowdb.BusMessage) string {
 	// The auto supervisor is recorded before cmdDo returns. Background
 	// launches still need the grace period for their first harness hook.
 	keepClaim = outcome == "resumed" && !hasAutoHistory(t)
-	return record(outcome, reason)
+	return record(outcome, reason), outcome == "failed"
 }
 
 func hasAutoHistory(t *flowdb.Task) bool {

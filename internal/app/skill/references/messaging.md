@@ -130,9 +130,8 @@ flow broadcast "imports done, 3 drifts left"     # FYI to watchers
 - `<name>` (e.g. `shashwat`) — another assignee. No cross-machine
   transport yet: it queues locally with a warning; delivery lands with
   flow-workspace.
-- `<assignee>/<task-slug>` — the SESSION bound to that task. Sessions are
-  addressed ONLY this way: a bare token is always an assignee (a person),
-  never a task slug.
+- `<assignee>/<task-slug>` — the session bound to that task. A bare open
+  task slug also works unless it matches a known assignee or peer.
 - `self` is a legacy alias for `user`. `user` and `self` are reserved and
   can never be task slugs.
 - You can NEVER message your own address — a session cannot mail its own

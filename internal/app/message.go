@@ -25,7 +25,8 @@ import (
 // A bare assignee (`user` = the local human) addresses a person: the
 // message stays pending until answered (their next reply in the sending
 // session acks it, or they `flow inbox read <id>` from their terminal). `<assignee>/<task-slug>`
-// addresses the session bound to that task. A sender can never message
+// addresses the session bound to that task. A bare open task slug also works
+// when no peer or known assignee has that name. A sender can never message
 // its own address.
 //
 // flow draws no attention itself — notification UX is the user's own
@@ -180,8 +181,15 @@ func cmdMessage(args []string) int {
 			fmt.Fprintf(os.Stderr, "error: %q is a peer hub — its task names are unknowable; message the peer itself: flow message %s \"...\"\n", p.Name, p.Name)
 			return 2
 		}
-	} else if p, _ := flowdb.GetPeer(db, addr); p != nil {
-		return sendToPeer(db, p, s, body, urgent, fyi, options, replyTo, srcs)
+	} else {
+		p, err := flowdb.GetPeer(db, addr)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			return 1
+		}
+		if p != nil {
+			return sendToPeer(db, p, s, body, urgent, fyi, options, replyTo, srcs)
+		}
 	}
 	if len(body) > busBodyMax {
 		return bodyTooLong(body, busBodyMax)
@@ -373,10 +381,31 @@ func parseBusAddress(db *sql.DB, addr string) (string, string, error) {
 		}
 		return assignee, slug, nil
 	}
-	// A bare token is ALWAYS an assignee (a person's queue); sessions are
-	// addressed only as <assignee>/<task-slug>. Treating a bare token as a
-	// task slug first let a task slugged after a person capture their mail.
-	return canonicalAssignee(addr), "", nil
+	if isReservedBusName(addr) {
+		return canonicalAssignee(addr), "", nil
+	}
+	t, err := flowdb.GetTask(db, addr)
+	if errors.Is(err, sql.ErrNoRows) {
+		return addr, "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if deliverableTask(t) != nil {
+		return addr, "", nil
+	}
+	known, err := flowdb.HasTaskAssignee(db, addr)
+	if err != nil {
+		return "", "", err
+	}
+	if known {
+		return addr, "", nil
+	}
+	assignee := canonicalAssignee(t.Assignee.String)
+	if assignee == "" {
+		assignee = busUser
+	}
+	return assignee, t.Slug, nil
 }
 
 // deliverableTask rejects addressing a session that can never read the

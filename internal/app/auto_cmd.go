@@ -53,10 +53,19 @@ func cmdAuto(args []string) int {
 	}
 	defer db.Close()
 
-	bound, _ := currentSessionTask(db)
+	bound, err := currentSessionTask(db)
+	if err != nil && !isNoBindingErr(err) {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		return 1
+	}
 	if isAutoRunSession(bound) {
 		fmt.Fprintln(os.Stderr, "error: flow auto refused inside an auto run: an auto child may not spawn a grandchild. "+
 			"Do the work yourself, or report that it needs splitting so the driver decides.")
+		return 1
+	}
+
+	if unboundAgentChat(bound) {
+		fmt.Fprintln(os.Stderr, "error: flow auto requires a task binding in this chat. "+bindChatHint)
 		return 1
 	}
 
