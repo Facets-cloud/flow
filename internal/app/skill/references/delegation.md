@@ -6,11 +6,11 @@ That bound session is the **driver**. Use the first decision in SKILL.md.
 ```
 user -> flow do <task>              (interactive, unchanged)
         driver session (bound)
-        |- design, decisions, answers, repairs      -> inline with the user
-        |- feature work                             -> flow auto helper
+        |- talk, design, decisions, answers          -> inline with the user
+        |- self-contained work                       -> flow auto helper
         |     child: headless -> flow message user/<driver> at milestones
         |            -> writes findings as an update note -> flow done
-        |- inbox event wakes the driver -> verify the result -> report
+        |- inbox event wakes the driver -> check the evidence -> report
         `- live/prod change: child plans + gates, driver applies with the user
 ```
 
@@ -88,8 +88,8 @@ judgment calls from the user mid-way:
    brings each report to you (Message bus): pop in the foreground when a
    flow-bus notice asks for it. Act on inline mail directly. No listener to arm.
 5. When the child says it is done, open the update note it names
-   (`flow show task <slug>` lists it), verify the result yourself, then
-   report to the user. Do not relay a child's claim unverified.
+   (`flow show task <slug>` lists it) and check its evidence against Done when, then report.
+   If the evidence is missing or weak, send the helper back or hand off a check.
 
 Prefer this over the harness's built-in Agent/subagent tool for multi-step
 work: a flow child has its own task, transcript, brief and close-out

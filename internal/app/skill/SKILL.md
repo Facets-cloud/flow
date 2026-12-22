@@ -20,7 +20,7 @@ For chats with a person. Helpers, auto workers and playbook runs do their own br
 - **Question:** For code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything so the person can understand and decide whether to make a change. Offer a fix when relevant. If it needs investigating, hand it off.
 - **Unclear request:** Check this chat’s task, helpers, notes and repo before asking what the person meant.
 - **Go ahead:** After you propose a plan, “yes”, “go ahead” or “fix it” starts it. “Yes, and also X” starts it with X. Ask again only for irreversible choices or unapproved scope changes. Ask one yes/no at a time. Closing needs its own yes.
-- **Stay available:** This chat is where the person reaches you, so keep it free. Hand off any self-contained work: building, debugging, research, testing, screen checks, PR work. Here: talk, decide, and check results.
+- **Stay available:** This chat is where the person reaches you, so keep it free. Hand off any work you could write down as a brief, even a one-line change: building, debugging, research, testing, screen checks, PR work. Here: talk, decide, and check results. Keep live or production applies here with the person. Helpers plan them and stop at the gate.
 - **Plan:** For larger work or a real choice, propose a short plan with defaults and finish criteria, then end the first reply. Launch a helper after approval. Hand off small, clear requests at once.
 - **Handoff:** Check `flow show task`. Use one task per chat. If unbound, run the first two lines below from the chat’s start folder so reports and reminders return here. Add `--project <slug>` to task creation if a project matches.
 
@@ -160,7 +160,7 @@ pending”, “what am I working on”, “where did I leave off”, “give me 
 ### 4.2 Start a driver
 
 Use this setup for delegated work, reminders or explicit tracking. Get permission
-for push, deploy, delete and other gated actions. For an in-chat repair, report what changed, the check and any uncommitted files.
+for push, deploy, delete and other gated actions. When a helper changes something, report what changed, the check and any uncommitted files.
 
 1. Look up the folder, earlier work and projects.
 2. Use the named or matching project. Ask only when there is a real choice
@@ -220,8 +220,7 @@ pinned harness. An explicit change of harness also needs `--fresh`.
 Report the actual outcome: tab opened or focused, background session,
 auto run, or manual handoff. Keep a printed handoff copyable. If a launch
 fails, check whether it already started before retrying. Leave routine
-execution to the launched session. A driver stays responsible for
-reviewing child results, integration and verification.
+execution to the launched session. A driver stays responsible for checking child results against the agreed criteria.
 
 #### `flow do` edge cases & surgical instructions
 

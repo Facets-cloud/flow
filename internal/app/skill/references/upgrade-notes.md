@@ -8,8 +8,7 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
-Use the first decision in the current skill for questions, repairs
-and helper handoffs.
+Drivers hand off all self-contained work, including small fixes, and answer questions directly.
 
 ## v0.1.12
 

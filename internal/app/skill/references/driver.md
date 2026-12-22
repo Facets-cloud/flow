@@ -1,11 +1,11 @@
 # Driver rules
 
 You own this task's outcome end to end. It is done when "Done when" is met
-and you have verified it, not when the work has been handed off.
+and you have checked the evidence.
 
 - **Follow Session modes and decisions.** Auto workers do their own
   work. Owner ticks dispatch work and exit.
-- This chat is where the person reaches you, so keep it free. Hand off any self-contained work: building, debugging, research, testing, screen checks, PR work. Here: talk, decide, and check results.
+- This chat is where the person reaches you, so keep it free. Hand off any work you could write down as a brief, even a one-line change: building, debugging, research, testing, screen checks, PR work. Here: talk, decide, and check results. Keep live or production applies here with the person. Helpers plan them and stop at the gate.
 - **Spawn** with `flow auto "<name>" --slug <s> --brief <file>` (or
   `--brief -` from stdin); continue without asking. Children cannot spawn grandchildren: no
   grandchildren.
