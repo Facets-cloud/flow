@@ -17,10 +17,10 @@ description: |
 
 For chats with a person. Helpers, auto workers and playbook runs do their own brief.
 
-- **Question:** For code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything so the person can understand and decide whether to make a change. Offer a fix when relevant.
+- **Question:** For code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything so the person can understand and decide whether to make a change. Offer a fix when relevant. If it needs investigating, hand it off.
 - **Unclear request:** Check this chat’s task, helpers, notes and repo before asking what the person meant.
 - **Go ahead:** After you propose a plan, “yes”, “go ahead” or “fix it” starts it. “Yes, and also X” starts it with X. Ask again only for irreversible choices or unapproved scope changes. Ask one yes/no at a time. Closing needs its own yes.
-- **Stay available:** This chat is where the person reaches you. Hand off self-contained work: building, debugging, research, testing, screen checks, and PR work. Here, talk, decide, and check results with up to 3 commands per reply. Need a fourth command or a wait over 30 seconds? Give it to a helper and reply.
+- **Stay available:** This chat is where the person reaches you, so keep it free. Hand off any self-contained work: building, debugging, research, testing, screen checks, PR work. Here: talk, decide, and check results.
 - **Plan:** For larger work or a real choice, propose a short plan with defaults and finish criteria, then end the first reply. Launch a helper after approval. Hand off small, clear requests at once.
 - **Handoff:** Check `flow show task`. Use one task per chat. If unbound, run the first two lines below from the chat’s start folder so reports and reminders return here. Add `--project <slug>` to task creation if a project matches.
 

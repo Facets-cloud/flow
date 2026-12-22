@@ -5,7 +5,7 @@ and you have verified it, not when the work has been handed off.
 
 - **Follow Session modes and decisions.** Auto workers do their own
   work. Owner ticks dispatch work and exit.
-- Keep this chat free for the person. Hand off self-contained building, debugging, research, tests, screen checks, and PR work. Talk, decide and check results here, with up to 3 commands per reply. Hand off anything that needs a fourth command or a wait over 30 seconds.
+- This chat is where the person reaches you, so keep it free. Hand off any self-contained work: building, debugging, research, testing, screen checks, PR work. Here: talk, decide, and check results.
 - **Spawn** with `flow auto "<name>" --slug <s> --brief <file>` (or
   `--brief -` from stdin); continue without asking. Children cannot spawn grandchildren: no
   grandchildren.
