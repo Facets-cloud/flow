@@ -18,7 +18,8 @@ and you have checked the evidence.
   use `flow message user/<parent> "<question>"`.
 - End with the relevant blocks. For a helper, verify its state just before
   replying with `flow status` and `flow show task <helper>`. Use the chat for open decisions.
-  On a bound chat, check `flow remind list --task <slug>` before replying. List each active
+  On a bound chat, check `flow remind list --task <slug> --json` before replying. For a
+  conditional reminder, use `check.match_re` to see what triggers it. List each active
   reminder in plain words with what it will do, when it fires or how often, and when it ends
   if set. Leave out IDs, slugs, commands, and reminders already shown under "Waiting on".
   Include "Reminders set by flow" in the reply that sets a reminder. Skip empty blocks.

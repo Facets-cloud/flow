@@ -77,11 +77,67 @@ flow remind when 'kubectl --context staging -n web rollout status deployment/api
 
 An in-progress rollout exits successfully with a status that does not match.
 
-**Review approval**
+**Wait for a new Slack reply or PR review**
+
+Save the chosen script in the task's work directory. Replace the example
+IDs and capture the cutoff just before arming. Each check prints READY
+for a new reply or submitted review from the named person and WAITING
+otherwise. API or authentication failures are check errors.
+
+For a Slack thread, save as `check-slack-reply.sh`. This macOS example reads
+a Slack user token with the conversation's history scope from Keychain.
+
+```bash
+set +x
+set -euo pipefail
+cutoff=$1
+channel=C012EXAMPLE       # Replace with the conversation ID.
+thread=1700000000.000100  # Replace with the parent message timestamp.
+author=U012EXAMPLE        # Replace with the responder's Slack user ID.
+token=$(security find-generic-password -a "$USER" -s slack-user-token -w)
+cursor=
+while :; do
+  page=$(printf 'Authorization: Bearer %s\n' "$token" |
+    curl -q -fsS -G -H @- 'https://slack.com/api/conversations.replies' \
+      --data-urlencode "channel=$channel" --data-urlencode "ts=$thread" \
+      --data-urlencode "oldest=$cutoff" --data-urlencode "cursor=$cursor" \
+      --data-urlencode 'limit=15')
+  status=$(jq -er --arg author "$author" --arg thread "$thread" --arg cutoff "$cutoff" '
+    if .ok != true then error("Slack thread lookup failed")
+    elif any(.messages[]; .user == $author and .ts != $thread and
+      (.ts | tonumber) > ($cutoff | tonumber)) then "READY"
+    else "WAITING" end' <<< "$page")
+  if [ "$status" = READY ]; then printf '%s\n' READY; exit 0; fi
+  cursor=$(jq -r '.response_metadata.next_cursor // empty' <<< "$page")
+  [ -n "$cursor" ] || break
+done
+printf '%s\n' WAITING
+```
 
 ```sh
-flow remind when 'gh pr view 123 --json reviewDecision --jq .reviewDecision' \
-  --matches '^APPROVED$' --with 'Read the latest review and check merge gates'
+cutoff=$(jq -nr 'now')
+flow remind when "bash ./check-slack-reply.sh '$cutoff'" \
+  --matches '^READY$' --with 'Read the Slack reply or follow up at expiry' --expires 2d
+```
+
+For a submitted GitHub review, save as `check-pr-review.sh`. Use an
+already authenticated `gh` account with read access to the PR.
+
+```bash
+set -euo pipefail
+cutoff=$1
+reviewer_id=123456789    # Replace with the reviewer's numeric GitHub user ID.
+reviews='repos/example-org/example-repo/pulls/123/reviews?per_page=100'  # Replace owner, repo and PR number.
+gh api --paginate "$reviews" |
+  jq -ers --arg cutoff "$cutoff" --argjson reviewer "$reviewer_id" '
+    if any(.[][]; .user.id == $reviewer and .submitted_at != null and
+      .submitted_at > $cutoff) then "READY" else "WAITING" end'
+```
+
+```sh
+cutoff=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+flow remind when "bash ./check-pr-review.sh '$cutoff'" \
+  --matches '^READY$' --with 'Read the PR review or follow up at expiry' --expires 2d
 ```
 
 **“Remind me at 9:30”**
@@ -94,8 +150,8 @@ flow remind at 09:30 --with 'Pick up the review'
 
 - Use a short, read-only check that returns a clear status and a bounded
   expiry. Put the next action in `--with`.
-- For a person, record who you are waiting on and set a nudge reminder if
-  needed. For a child or peer, rely on their mail.
+- For a person, record who you are waiting on. Use a conditional reminder
+  if you can check for a reply. For a child or peer, rely on their mail.
 - Avoid Claude Monitor, ScheduleWakeup, /loop, and CronCreate, Codex wait
   loops, and background shells that sleep or poll. Session-bound waits can
   end with the session, consume tokens, and vary across harnesses.
