@@ -97,7 +97,9 @@ func TestUpdateRejectsOptionAsRef(t *testing.T) {
 	setupFlowRoot(t)
 	db := openFlowDB(t)
 	for _, slug := range []string{"--fresh", "--misspelled", "task", "-literal", "---priority"} {
-		mkBusTask(t, db, slug, "")
+		if code := cmdAdd([]string{"task", "Example", "--slug", slug, "--work-dir", t.TempDir()}); code != 0 {
+			t.Fatalf("add task exit=%d", code)
+		}
 	}
 	for _, slug := range []string{"--mkdir", "project", "---priority"} {
 		if code := cmdAdd([]string{"project", "Example", "--slug", slug, "--work-dir", t.TempDir()}); code != 0 {
