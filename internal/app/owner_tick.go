@@ -33,6 +33,9 @@ import (
 // limitation: a tick that runs longer than `every` may overlap the next
 // dispatch — there is no run-liveness guard yet.
 
+// Owner ticks start a harness without binding it to a task.
+const ownerTickEnvVar = "FLOW_OWNER_TICK"
+
 // ownerTickRunner executes one headless, sessionless tick for the owner
 // via its harness. SkipPermissionsRun starts a FRESH session each call
 // (no pinned session id) — the owner's memory is its durable charter +
@@ -58,7 +61,7 @@ var ownerTickLauncher = func(slug, workDir, logPath string, env []string) (int, 
 
 	cmd := exec.Command(self, "__owner-tick", slug)
 	cmd.Dir = workDir
-	cmd.Env = env
+	cmd.Env = append(env, ownerTickEnvVar+"=1")
 	cmd.Stdin = nil
 	cmd.Stdout = logF
 	cmd.Stderr = logF
@@ -90,9 +93,9 @@ var ownerInteractiveLauncher = func(o *flowdb.Owner, prompt string) error {
 		return fmt.Errorf("new session id: %w", err)
 	}
 	command := h.LaunchCmd(sid, prompt, opts)
-	var spawnEnv map[string]string
+	spawnEnv := map[string]string{ownerTickEnvVar: "1"}
 	if root := os.Getenv("FLOW_ROOT"); root != "" {
-		spawnEnv = map[string]string{"FLOW_ROOT": root}
+		spawnEnv["FLOW_ROOT"] = root
 	}
 	return spawner.SpawnTab("owner: "+o.Slug, o.WorkDir, command, spawnEnv)
 }

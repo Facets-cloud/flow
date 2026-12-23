@@ -764,36 +764,39 @@ var wakeResumeClaimTTL = 2 * time.Minute
 // claimWakeResume decides, under a flock, whether this caller resumes t:
 // the session must be Down and no other wake may hold a fresh claim
 // ($FLOW_ROOT/harness/wake-claims/<slug>). It returns the claim path, or
-// "" and the reason not to resume.
-func claimWakeResume(db *sql.DB, t *flowdb.Task) (string, string) {
+// "" and the reason. The last result indicates when delivery cannot proceed.
+func claimWakeResume(db *sql.DB, t *flowdb.Task) (string, string, bool) {
 	dir := filepath.Join(harnessStateDir(), "wake-claims")
 	unlock, err := lockFile(filepath.Join(dir, ".lock"))
 	if err != nil {
-		return "", "wake: not resumed (claim lock: " + err.Error() + ")"
+		return "", "wake: not resumed (claim lock: " + err.Error() + ")", true
 	}
 	defer unlock()
 	claim := filepath.Join(dir, t.Slug)
 	if fi, err := os.Stat(claim); err == nil && time.Since(fi.ModTime()) < wakeResumeClaimTTL {
-		return "", "wake: not resumed (another wake is already resuming " + t.Slug + ")"
+		return "", "wake: not resumed (another wake is already resuming " + t.Slug + ")", false
 	}
 	current, err := flowdb.GetTask(db, t.Slug)
 	if err != nil || current == nil || current.Status != "in-progress" || current.ArchivedAt.Valid {
-		return "", "wake: not resumed (task is no longer active)"
+		return "", "wake: not resumed (task is no longer active)", true
 	}
 	*t = *current
 	// A previous harness event can still name the old pid when the new
 	// auto supervisor has started but its first hook hasn't landed yet.
 	if t.AutoRunStatus.String == "running" && t.AutoRunPID.Valid && processAlive(int(t.AutoRunPID.Int64)) {
-		return "", "wake: not resumed (auto run is active)"
+		return "", "wake: not resumed (auto run is active)", false
 	}
 	st := evalTaskHarnessState(db, t, time.Now())
+	if st.State == StateBacklog {
+		return "", "wake: not resumed (task has no session)", true
+	}
 	if st.State != StateDown {
-		return "", "wake: not resumed (session is " + st.State + "; the normal wake path delivers)"
+		return "", "wake: not resumed (session is " + st.State + "; the normal wake path delivers)", false
 	}
 	if err := os.WriteFile(claim, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600); err != nil {
-		return "", "wake: not resumed (claim: " + err.Error() + ")"
+		return "", "wake: not resumed (claim: " + err.Error() + ")", true
 	}
 	now := time.Now()
 	_ = os.Chtimes(claim, now, now)
-	return claim, ""
+	return claim, "", false
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"flow/internal/flowdb"
+	"flow/internal/harness"
 	"fmt"
 	"os"
 	"strings"
@@ -39,6 +40,25 @@ func currentSessionID() string {
 func currentSessionTask(db *sql.DB) (*flowdb.Task, error) {
 	return flowdb.TaskBySessionID(db, currentSessionID())
 }
+
+// unboundAgentChat distinguishes a chat from terminal and Flow-owned runs.
+func unboundAgentChat(bound *flowdb.Task) bool {
+	if bound != nil || isAutoRunSession(bound) || os.Getenv(ownerTickEnvVar) != "" {
+		return false
+	}
+	h := ambientHarness()
+	if h == nil {
+		return false
+	}
+	switch h.Name() {
+	case harness.NameClaude, harness.NameCodex, harness.NameAntigravity:
+		return true
+	default:
+		return false
+	}
+}
+
+const bindChatHint = `Connect this chat first: run flow add task "Current chat", then flow do --here <slug> using the slug it prints. Then retry.`
 
 // isNoBindingErr is a small predicate for the dispatch-session case.
 // Callers use it to differentiate "no current binding" from real
