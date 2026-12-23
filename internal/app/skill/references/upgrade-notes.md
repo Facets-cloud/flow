@@ -9,6 +9,14 @@
 > Each section is a release tag (`## Unreleased` until it ships). Only
 > changes that alter how an agent should behave belong here.
 
+## Unreleased
+
+- `flow message` accepts a bare open task slug unless the name belongs to
+  a known assignee or peer. Unknown and closed recipients return an error.
+- Bind an agent chat to a Flow task before running `flow auto` or setting
+  a reminder for a target that has never had a Flow session. If Flow cannot
+  resume a task when a reminder fires, it sends the reason to the human inbox.
+
 ## v0.1.12
 
 - `flow broadcast` prints nothing when nobody watches the task.
