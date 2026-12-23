@@ -19,6 +19,13 @@ USER_WRAPPERS = (
 )
 QUESTION_TOOLS = {"AskUserQuestion", "request_user_input"}
 SHELL_TOOLS = {"Bash", "exec_command", "shell_command"}
+# Shared commands such as init, status, stop, and --version need other Flow evidence.
+FLOW_SUBCOMMANDS = {
+    "add", "archive", "auto", "broadcast", "connector", "do", "done", "edit",
+    "harness-status", "hook", "human", "inbox", "list", "message", "msg",
+    "owner", "peer", "post", "remind", "run", "show", "skill", "stats",
+    "transcript", "unarchive", "update", "upgrade", "wake", "watch", "workdir",
+}
 VERSION = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*)?")
 VERSION_HINT = re.compile(
     r"flow-version-stale: " + VERSION.pattern + r" — the running flow binary is ("
@@ -143,10 +150,8 @@ class Chat:
         command = args.get("command", args.get("cmd"))
         if name in SHELL_TOOLS and isinstance(command, str):
             for argv in flow_commands(command):
-                # The JavaScript Flow type checker also uses these commands.
-                if argv and argv[0] in {"check", "status", "init", "version"}:
-                    continue
-                self.used_flow = True
+                if argv and argv[0] in FLOW_SUBCOMMANDS:
+                    self.used_flow = True
                 if argv == ["--version"] and isinstance(call_id, str):
                     self.version_calls.add(call_id)
                 if in_window and (argv[:1] == ["auto"] or

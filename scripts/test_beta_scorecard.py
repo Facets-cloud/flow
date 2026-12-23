@@ -148,14 +148,26 @@ class BetaScorecardTest(unittest.TestCase):
 
     def test_type_checker_calls_do_not_identify_flow_chats(self):
         time = "2026-01-02T00:00:00Z"
-        stdout = self.run_scorecard({
-            f".codex/sessions/rollout-{subcommand}.jsonl": [
+        files = {
+            f".codex/sessions/rollout-{index}.jsonl": [
                 codex("function_call", time, name="exec_command", call_id="example",
-                      arguments=json.dumps({"cmd": f"flow {subcommand}"})),
+                      arguments=json.dumps({"cmd": command})),
+                codex("function_call_output", time, call_id="example", output="v9.9.9"),
             ]
-            for subcommand in ("check", "status", "init", "version")
-        })
-        self.assertEqual(json.loads(stdout)["chats"], 0)
+            for index, command in enumerate((
+                "flow check", "flow status", "flow init", "flow version", "flow ast",
+                "flow", "flow --version", "flow unknown", "flow stop",
+            ))
+        }
+        files[".codex/sessions/rollout-bound.jsonl"] = [
+            codex("function_call", time, name="exec_command", call_id="version",
+                  arguments=json.dumps({"cmd": "flow --version"})),
+            codex("function_call_output", time, call_id="version", output="v0.2.0"),
+            message("developer", time, 'flow session → task "example" (example).'),
+        ]
+        report = json.loads(self.run_scorecard(files))
+        self.assertEqual(report["chats"], 1)
+        self.assertEqual(report["flow_versions"], ["v0.2.0"])
 
     def test_output_does_not_contain_transcript_text(self):
         time = "2026-01-02T00:00:00Z"
