@@ -34,7 +34,7 @@ func cmdUpdate(args []string) int {
 // Reject an option in the reference slot while permitting literal dash-prefixed refs.
 func parseUpdateFlags(fs *flag.FlagSet, args []string) bool {
 	dashRef := strings.HasPrefix(args[0], "-")
-	name, _, _ := strings.Cut(strings.TrimLeft(args[0], "-"), "=")
+	name, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(args[0], "-"), "-"), "=")
 	if !dashRef || fs.Lookup(name) == nil {
 		if err := parseFlagsAfterName(fs, args); err != nil {
 			return false

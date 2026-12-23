@@ -96,10 +96,10 @@ func TestWorkdirRejectsOptionsAfterTerminator(t *testing.T) {
 func TestUpdateRejectsOptionAsRef(t *testing.T) {
 	setupFlowRoot(t)
 	db := openFlowDB(t)
-	for _, slug := range []string{"--fresh", "--misspelled", "task", "-literal"} {
+	for _, slug := range []string{"--fresh", "--misspelled", "task", "-literal", "---priority"} {
 		mkBusTask(t, db, slug, "")
 	}
-	for _, slug := range []string{"--mkdir", "project"} {
+	for _, slug := range []string{"--mkdir", "project", "---priority"} {
 		if code := cmdAdd([]string{"project", "Example", "--slug", slug, "--work-dir", t.TempDir()}); code != 0 {
 			t.Fatalf("add project exit=%d", code)
 		}
@@ -127,5 +127,10 @@ func TestUpdateRejectsOptionAsRef(t *testing.T) {
 	}
 	if code := cmdUpdate([]string{"task", "-literal", "--priority", "high"}); code != 0 {
 		t.Errorf("valid dash-prefixed ref exit=%d", code)
+	}
+	for _, kind := range []string{"task", "project"} {
+		if code := cmdUpdate([]string{kind, "---priority", "--priority", "high"}); code != 0 {
+			t.Errorf("%s triple-hyphen ref exit=%d", kind, code)
+		}
 	}
 }
