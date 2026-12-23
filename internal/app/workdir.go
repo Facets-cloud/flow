@@ -141,7 +141,11 @@ func humanizeLastUsed(ts sql.NullString, now time.Time) string {
 // remote from .git/config, and upserts. Accepts --name and --description
 // anywhere in the arg list.
 func cmdWorkdirAdd(args []string) int {
-	name, rest, err := extractWorkdirStringFlag(args, "--name")
+	fs := flagSet("workdir add")
+	fs.String("name", "", "short nickname")                  // for -h rendering only
+	fs.String("description", "", "one-line free-form notes") // for -h rendering only
+	end := flagTerminatorIndex(fs, args)
+	name, rest, err := extractWorkdirStringFlag(args[:end], "--name")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 2
@@ -151,14 +155,12 @@ func cmdWorkdirAdd(args []string) int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 2
 	}
-	fs := flagSet("workdir add")
-	fs.String("name", "", "short nickname")                  // for -h rendering only
-	fs.String("description", "", "one-line free-form notes") // for -h rendering only
+	rest = append(rest, args[end:]...)
 	if err := parseFlagsWithRefHelp(fs, rest); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "error: workdir add requires exactly one path")
+		fmt.Fprintln(os.Stderr, "usage: flow workdir add [--name <name>] [--description <text>] <path>")
 		return 2
 	}
 	path := fs.Arg(0)
@@ -277,11 +279,11 @@ func cmdWorkdirRemove(args []string) int {
 // levels deep, finds .git directories, and either prints candidates or
 // upserts them with --add.
 func cmdWorkdirScan(args []string) int {
-	// --add may appear anywhere; extract it manually.
-	add, rest := extractWorkdirBoolFlag(args, "--add")
 	fs := flagSet("workdir scan")
 	fs.Bool("add", false, "register discovered candidates") // for -h only
-	if err := fs.Parse(rest); err != nil {
+	end := flagTerminatorIndex(fs, args)
+	add, rest := extractWorkdirBoolFlag(args[:end], "--add")
+	if err := fs.Parse(append(rest, args[end:]...)); err != nil {
 		return 2
 	}
 
@@ -294,7 +296,7 @@ func cmdWorkdirScan(args []string) int {
 		}
 		roots = []string{abs}
 	} else if fs.NArg() > 1 {
-		fmt.Fprintln(os.Stderr, "error: workdir scan takes at most one root")
+		fmt.Fprintln(os.Stderr, "usage: flow workdir scan [--add] [<root>]")
 		return 2
 	} else {
 		home, err := os.UserHomeDir()

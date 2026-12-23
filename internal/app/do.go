@@ -103,6 +103,9 @@ func doTask(args []string, wakeOnly bool) int {
 		fmt.Fprintln(os.Stderr, "error: do requires a task ref")
 		return 2
 	}
+	if rejectMutationTail(fs, args) {
+		return 2
+	}
 	query := fs.Arg(0)
 	if err := fs.Parse(fs.Args()[1:]); err != nil {
 		return 2
