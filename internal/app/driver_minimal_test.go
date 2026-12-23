@@ -247,11 +247,19 @@ func TestAddTaskWritesDriverStub(t *testing.T) {
 	}
 	// A legacy auto run: no env marker, but the bound task's run is running.
 	db := openFlowDB(t)
-	db.Exec(`UPDATE tasks SET session_id='sid-run', session_started=?, status='in-progress', auto_run_status='running' WHERE slug='sb'`, flowdb.NowISO())
+	db.Exec(`UPDATE tasks SET session_id='sid-run', session_started=?, status='in-progress', auto_run_status='running', auto_run_pid=? WHERE slug='sb'`, flowdb.NowISO(), os.Getpid())
 	db.Close()
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-run")
 	if got := add("legacykid"); got != plain("legacykid") {
 		t.Errorf("add from a running auto task: got %q", got)
+	}
+	db = openFlowDB(t)
+	if _, err := db.Exec(`UPDATE tasks SET auto_run_pid=-1 WHERE slug='sb'`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if got := add("stalekid"); got != driver("stalekid") {
+		t.Errorf("add from a stale auto task: got %q", got)
 	}
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	t.Setenv(autoRunEnvVar, "parent")

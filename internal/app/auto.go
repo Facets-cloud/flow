@@ -182,7 +182,8 @@ func isAutoRunSession(bound *flowdb.Task) bool {
 	if os.Getenv(autoRunEnvVar) != "" {
 		return true
 	}
-	return bound != nil && bound.AutoRunStatus.Valid && bound.AutoRunStatus.String == "running"
+	return bound != nil && bound.AutoRunStatus.Valid && bound.AutoRunStatus.String == "running" &&
+		bound.AutoRunPID.Valid && processAlive(int(bound.AutoRunPID.Int64))
 }
 
 // launchAutoRun creates the per-run log directory, starts the detached

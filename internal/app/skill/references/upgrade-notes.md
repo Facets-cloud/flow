@@ -8,7 +8,8 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
-Drivers hand off all self-contained work, including small fixes, and answer questions directly.
+- Drivers hand off all self-contained work, including small fixes, and answer questions directly.
+- If a helper exits with its task open, check `flow remind list --task <slug>` for a pending reminder before restarting it.
 
 ## v0.1.12
 

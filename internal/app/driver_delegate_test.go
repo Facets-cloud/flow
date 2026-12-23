@@ -57,7 +57,7 @@ func TestSessionStartAutoRunGetsNoDelegationBlock(t *testing.T) {
 	if rc := cmdAdd([]string{"task", "Child"}); rc != 0 {
 		t.Fatal("add task")
 	}
-	seedRunningAuto(t, "child", 999999)
+	seedRunningAuto(t, "child", os.Getpid())
 	t.Setenv("CLAUDE_CODE_SESSION_ID", fakeSessionID("child"))
 	if out := sessionStartOutput(t); strings.Contains(out, delegationMarker) {
 		t.Errorf("a running auto child must not get the delegation block (recursion):\n%s", out)

@@ -114,8 +114,8 @@ the path and checks that the file exists. Keep the file short and readable
 by the receiving session. Use this whenever the user references a
 file ("the brief in ~/notes/X.md", "the checklist at triage.md").
 
-**The flags are mutually exclusive.** If the user mixes them, ask via
-Ask the user which one they meant.
+**The flags are mutually exclusive.** If the user mixes them, ask
+which one they meant.
 
 **`--with` on a `done` task** auto-rolls it back to in-progress and
 proceeds. This is the supported lane for "nudge a parked task" — do
