@@ -6,7 +6,7 @@ legacy fallback for this session. Handle inline mail directly and pop
 only when a notice asks. In a sandboxed Codex session use bare flow
 commands when covered by its command approval rules.
 
-## Unreleased
+## v0.1.13
 
 - Drivers hand off all self-contained work, including small fixes, and answer questions directly.
 - If a helper exits with its task open, check `flow remind list --task <slug>` for a pending reminder before restarting it.
