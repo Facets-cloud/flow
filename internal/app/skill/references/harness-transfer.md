@@ -14,13 +14,13 @@ session history (`previous_sessions` in `flow show task <slug> --json`).
 Triggers: "move X to codex", "switch X to claude", "transfer this task to
 the other harness", "reopen X in codex" when X already has a session.
 
-**Before starting, confirm via AskUserQuestion** (header "Transfer?",
+**Before starting, confirm** (header "Transfer?",
 "Yes, transfer to <harness>" / "No, wait") — the new session starts from
 the brief, updates and handoff, not from the old session's memory.
 
 ## The recipe (old harness → new harness)
 
-1. **Save a progress note first** (§4.5) under
+1. **Save a progress note first** (Save a progress note) under
    `tasks/<slug>/updates/`. Updates are harness-agnostic files and every
    bootstrap reads them — this is flow's native cross-harness memory
    layer. For a task with lots of in-flight state, a "where things
@@ -47,7 +47,7 @@ the brief, updates and handoff, not from the old session's memory.
    session <id> kept in history`. The new session bootstraps normally
    (brief + updates), then gets "read instructions at <path>" as its first
    user message. Add `--dangerously-skip-permissions` (or use `--auto`)
-   per the user's session-mode choice (§4.4 step 1 still applies). Never
+   per the user's session-mode choice (see "Start or resume work on a task"). Never
    hand-edit `flow.db` for this — the CLI owns the switch.
 
 ## Caveats (tell the user)

@@ -1,18 +1,16 @@
 # Driver delegation: spawning auto children
 
 There is always a task the user drives interactively (`flow do <slug>`).
-That bound session is the **driver**. Inside it you should carve smaller
-deterministic subtasks off to headless `flow auto` children yourself,
-instead of waiting for the user to type "flow auto" each time.
+That bound session is the **driver**. Use the first decision in SKILL.md.
 
 ```
 user -> flow do <task>              (interactive, unchanged)
         driver session (bound)
-        |- design, ascii, decisions, quick answers  -> inline with the user
-        |- deterministic subtask                    -> flow auto child, announce it
+        |- talk, design, decisions, answers          -> inline with the user
+        |- self-contained work                       -> flow auto helper
         |     child: headless -> flow message user/<driver> at milestones
         |            -> writes findings as an update note -> flow done
-        |- inbox event wakes the driver -> verify the result -> report
+        |- inbox event wakes the driver -> check the evidence -> report
         `- live/prod change: child plans + gates, driver applies with the user
 ```
 
@@ -24,24 +22,21 @@ and playbook runs never get it.
 
 Every interactive task is a driver (the `driver` tag is optional and
 changes nothing). It owns its outcome end to end and is the single place
-the user talks to; ANY self-contained unit of work goes to a `flow auto`
-child (implementation, research, debugging, fix + PR + test all qualify).
+the user talks to. Use the delegation criteria in SKILL.md.
 Never use the harness's built-in Agent/subagent tool for it: a flow child
 has its own task, brief, transcript and close-out sweep.
 
 ```
  user ◀──▶ DRIVER (every interactive task)
            ├─ talk, design, decisions
-           ├─ verify every child result
+           ├─ check each child’s evidence
            ├─ live/prod applies
-           └─ everything else → flow auto children
+           └─ self-contained work → flow auto children
                   child dead → driver inbox gets a crash notice
 ```
 
 ### Driver habits
 
-- **Never idle.** While children run, work the user's open decisions or
-  the next piece of design. Do not sit waiting for a child.
 - **Lead with what changed.** When child mail arrives or the user comes
   back ("status", "what happened"), open with done / blocked / dead
   children before anything else. A dead child arrives as a crash notice
@@ -53,8 +48,8 @@ has its own task, brief, transcript and close-out sweep.
   1. Keep the 9 unread keys in app_secrets? (yes/no)
   2. PVC copy or fresh volume?
   ```
-  Route each answer to the child that asked (`flow message`, or re-run
-  it with `--with`).
+  Check the child’s state. Use `flow message user/<child> "<answer>"` while
+  it runs, or `flow do --auto <child> --with "<answer>"` if it is done.
 
 ## What qualifies (delegate without asking)
 
@@ -77,7 +72,6 @@ judgment calls from the user mid-way:
 
 - Design, architecture, ASCII diagrams, trade-off discussion.
 - Decisions only the user can make; anything ambiguous.
-- Quick answers (one or two tool calls; spawning costs more than doing).
 - **Live / prod changes**: the child may plan, dry-run and prepare, then
   stop at the gate. The driver applies with the user watching.
 
@@ -89,18 +83,21 @@ judgment calls from the user mid-way:
    session auto-watches it), writes brief.md, and launches
    `flow do --auto`. Optional: `--priority`, `--work-dir`, `--mkdir`,
    `--harness`. It refuses with no brief, or a blank one.
-3. Tell the user in one line: `spawning auto child: <slug>`. Do not ask
-   permission first, and keep working on the main thread.
+3. Mention running work by plain name only when it matters. End the turn once the helper starts so the user can continue the conversation.
 4. The child reports with `flow message user/<driver>`; harness wake
-   brings each report to you (§4.18): pop in the foreground when a
+   brings each report to you (Message bus): pop in the foreground when a
    flow-bus notice asks for it. Act on inline mail directly. No listener to arm.
 5. When the child says it is done, open the update note it names
-   (`flow show task <slug>` lists it), verify the result yourself, then
-   report to the user. Do not relay a child's claim unverified.
+   (`flow show task <slug>` lists it) and check its evidence against Done when, then report.
+   If the evidence is missing or weak, send the helper back or hand off a check.
 
 Prefer this over the harness's built-in Agent/subagent tool for multi-step
 work: a flow child has its own task, transcript, brief and close-out
 sweep, and survives this session.
+
+If the helper failed to start and you take over its work, archive its task
+with `flow archive <slug>` after confirming no helper is active. This removes
+the stale item from active work and preserves its history.
 
 ## Choosing the child's harness
 
@@ -119,7 +116,7 @@ switching, and never read usage numbers.
 ```
 
 - **Ask once.** Use the harness's question tool if it has one. Save the
-  answer to `kb/user.md` as a KB scoop entry (§4.10 format), e.g.
+  answer to `kb/user.md` as a KB entry using the format in "Knowledge-base facts", e.g.
   "prefers Codex for auto children". Reuse it after that without asking
   again.
 - The user can override per child ("run this one on Claude"): pass
@@ -166,14 +163,36 @@ everything the child would otherwise have to discover:
 - 2-3 example commands in the right shape
 - the steps, in order
 
-Keep the brief small. Pasting a whole skill doesn't help. In the
-2026-11-15 raptor benchmark a 4B model scored 14/24 with only top-level
-help, 20/24 with the exact subcommand help, and 19/24 when handed the
-whole skill.
+Keep the brief small. Pasting a whole skill doesn't help.
 
-For a tiny job (a skill wording change, a one-line fix) the prep pass
-costs more than it saves. Skip it and give the child the normal brief,
-or ask the user which model they want.
+## Complete launch example
+
+Run this from the repository in the driver chat after agreeing the goal
+and finish criteria. Adapt the work name, unique slug and brief to match.
+
+```sh
+brief_file=$(mktemp) && cat > "$brief_file" <<'BRIEF' &&
+# Add CSV export
+
+## Goal
+Add CSV export for the current filtered task list.
+
+## Where
+Use the repository and branch where this ran. Find the task list command and its tests.
+
+## Done when
+CSV preserves the active filters, includes a header, and escapes commas,
+quotes and newlines. Cover those cases with tests and run the app suite.
+
+## Gates
+Keep changes local. Ask the parent before any push, PR or deployment.
+
+## Report
+Follow the auto-run prompt for parent messages and the result note.
+Write the result before marking your task done.
+BRIEF
+flow auto "Add CSV export" --slug add-csv-export --work-dir "$PWD" --brief "$brief_file"
+```
 
 ## Child brief template
 
@@ -200,7 +219,7 @@ to prod", "may push a branch and open a PR, do NOT merge">
   final message.
 - never block waiting for a reply: keep working. Arm no inbox listener;
   a message (for example from the user via the hub) surfaces as a
-  flow-bus notice before your next tool call: pop it in the foreground.
+  flow-bus notice. Act on inline mail directly. Only when the notice asks, pop it in the foreground.
   If a decision truly needs the user, set waiting_on, message the driver, and exit.
 - For a slow external wait (CI or review), set `flow remind when ...` and exit instead of polling.
 - When Done when is met: flow done <slug>, then exit.

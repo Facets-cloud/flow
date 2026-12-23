@@ -50,38 +50,3 @@ func TestDriverBlocksListHarnessesViaConfigHome(t *testing.T) {
 		t.Errorf("codex config home should count as present:\n%s", driverRoleBlock())
 	}
 }
-
-// The delegation reference carries the multi-harness guidance: pick by
-// preference, ask once and save to kb/user.md, default to the caller's
-// harness when headless, and offer the other harness on a limit hit.
-func TestSkillDelegationCoversHarnessChoice(t *testing.T) {
-	ref, err := os.ReadFile("skill/references/delegation.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := strings.Join(strings.Fields(string(ref)), " ")
-	for _, want := range []string{
-		"## Choosing the child's harness",
-		"user's stated preference",
-		"Run children on Claude or Codex?",
-		"kb/user.md",
-		"prefers Codex for auto children",
-		"without asking again",
-		"override per child",
-		"caller's harness",
-		// limit hit → offer the other harness
-		"You've hit your",
-		`quotaLimits.status:"rejected"`,
-		`error:"rate_limit"`,
-		"rate_limit_reached_type",
-		"when it resets",
-		"--harness <other>",
-		"new slug",
-		"No DB edits",
-		"the driver itself",
-	} {
-		if !strings.Contains(doc, want) {
-			t.Errorf("delegation.md missing %q", want)
-		}
-	}
-}

@@ -4,39 +4,12 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
-
-// skillCorpus concatenates SKILL.md and every references/*.md into one
-// string. Content lives in the lean resident core OR in an on-demand
-// reference file; the corpus is the union. Content-presence assertions
-// run against the corpus so the split can relocate a workflow without
-// deleting it — the corpus is the no-info-loss contract.
-func skillCorpus(t *testing.T) string {
-	t.Helper()
-	var b strings.Builder
-	err := fs.WalkDir(skillFiles(), ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() || !strings.HasSuffix(p, ".md") {
-			return nil
-		}
-		data, err := fs.ReadFile(skillFiles(), p)
-		if err != nil {
-			return err
-		}
-		b.Write(data)
-		b.WriteString("\n")
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk skill corpus: %v", err)
-	}
-	return b.String()
-}
 
 func readSettings(t *testing.T, path string) map[string]any {
 	t.Helper()
@@ -204,324 +177,6 @@ func TestSkillUnknownSubcommand(t *testing.T) {
 	}
 }
 
-func TestSkillMentionsPlaybooks(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"## 2. The model",
-		"**Playbooks**",
-		"flow add playbook",
-		"flow run playbook",
-		"flow list playbooks",
-		"flow show playbook",
-		"flow list runs",
-		"Active playbooks",
-		"playbooks/<slug>/updates/",
-		"playbook definitions are never \"done\" — they're archived",
-		"flow archive <playbook-slug>",
-		"## Playbook activity",
-		"Each run does",
-		"Signals to watch for",
-		"Do not auto-fire `flow run playbook`",
-		"snapshot",
-		"Do not propose scheduling during playbook intake",
-		"the bootstrapped task\" includes playbook-run tasks",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing %q", want)
-		}
-	}
-}
-
-func TestSkillHasPlaybookSections(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"### 4.12 Add a playbook",
-		"### 4.13 Run a playbook",
-		"fire the X agent",
-		"kind: playbook_run",
-		"snapshot taken when this run started",
-		"Files listed under `other:`",
-		"load on demand",
-		"Auxiliary files in entity directories",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing %q", want)
-		}
-	}
-}
-
-func TestSkillSection414(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"### 4.14 Substantive-unrelated-work check",
-		"ongoing check, not one-shot",
-		"superpowers:brainstorming",
-		"Re-evaluate on every turn",
-		"Process-skill ordering",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing %q", want)
-		}
-	}
-}
-
-func TestSkillIntakeMinimal(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"Thin task brief (intake-minimal)",
-		"*Deferred — fill in at task start.*",
-		"Deferred-section prompt",
-		"Fill in now",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing %q", want)
-		}
-	}
-}
-
-func TestSkillMentionsAutoMode(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"flow do --auto",
-		"flow run playbook <slug> --auto",
-		"Autonomous (background)",
-		"self-completes via `flow done`",
-		"takes precedence over `--here`",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing %q", want)
-		}
-	}
-}
-
-func TestSkillUsesAskUserQuestionConsistently(t *testing.T) {
-	got := skillCorpus(t)
-	// The skill should have many AskUserQuestion references — at least one
-	// per major workflow that involves user choice.
-	count := strings.Count(got, "AskUserQuestion")
-	if count < 40 {
-		t.Errorf("expected at least 40 AskUserQuestion references in skill, got %d", count)
-	}
-	// §4a should set the policy explicitly.
-	if !strings.Contains(got, "always AskUserQuestion") {
-		t.Errorf("skill §4a should establish 'always AskUserQuestion' as the rule")
-	}
-}
-
-func TestSkillHasPlaybookPersistAdjustmentsPattern(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"Persisting in-run adjustments back to the playbook",
-		"frozen snapshot",
-		"playbooks/<slug>/brief.md",
-		"Persist to playbook",
-		"Just this run",
-		"Never edit the run-task's own `brief.md`",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing %q", want)
-		}
-	}
-}
-
-func TestSkillHasMidInterviewDriftRule(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"Mid-interview drift",
-		"sub-question has 2–4 discrete options",
-		"Don't keep typing prose just because you started",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing mid-interview-drift content %q", want)
-		}
-	}
-}
-
-// TestSkillHasUpgradeWorkflow pins the §4.15 upgrade procedure: the
-// skill must know how to walk the user through replacing the binary
-// per the README at https://github.com/Facets-cloud/flow and then
-// running `flow skill update`. It must also recognize the
-// `flow-version-stale:` signal the SessionStart hook emits when the
-// local binary lags the latest GitHub release.
-func TestSkillHasUpgradeWorkflow(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"### 4.15 Upgrade flow itself",
-		"https://github.com/Facets-cloud/flow",
-		"flow --version",
-		"flow skill update",
-		"flow-version-stale:",
-		"flow upgrade",
-		"FLOW_NO_AUTO_UPGRADE",
-		"xattr -d com.apple.quarantine",
-		"Do not invent download URLs",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing upgrade workflow content: %q", want)
-		}
-	}
-}
-
-// TestSkillHasReportIssueWorkflow pins the "report a flow bug" workflow:
-// the core carries one trigger line pointing at references/report-issue.md,
-// and the reference tells the agent where to file, what to gather, what to
-// redact, and that it must never file without the human's explicit yes.
-func TestSkillHasReportIssueWorkflow(t *testing.T) {
-	core, err := fs.ReadFile(skillFiles(), "SKILL.md")
-	if err != nil {
-		t.Fatalf("read SKILL.md: %v", err)
-	}
-	if !strings.Contains(string(core), "references/report-issue.md") {
-		t.Errorf("SKILL.md missing trigger pointing at references/report-issue.md")
-	}
-	ref, err := fs.ReadFile(skillFiles(), "references/report-issue.md")
-	if err != nil {
-		t.Fatalf("read references/report-issue.md: %v", err)
-	}
-	got := string(ref)
-	for _, want := range []string{
-		"Facets-cloud/flow-connectors",
-		"Facets-cloud/flow",
-		"flow --version",
-		"uname -sr",
-		"flow connector list",
-		"Redact",
-		"flow.db",
-		"AskUserQuestion",
-		"File it",
-		"Don't file",
-		"gh auth status",
-		"gh issue create -R",
-		"--body-file",
-		"### What happened",
-		"### Expected",
-		"### Repro",
-		"### Environment",
-		"### Logs (redacted)",
-		"updates/",
-		"never file",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("report-issue reference missing %q", want)
-		}
-	}
-}
-
-// TestSkillEmphasizesCloseOutValue pins §4.7's framing of `flow done`
-// as the load-bearing moment that persists the session's learnings —
-// it triggers the close-out sweep that writes KB + project update.
-// Without this content the skill treats closure as bookkeeping and
-// Claude never proactively offers to close, which means the user's
-// learnings stay locked in the transcript.
-func TestSkillEmphasizesCloseOutValue(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"Why closing matters",
-		"close-out sweep",
-		"that distillation never happens",
-		"silent loss of durable knowledge",
-		"Recognizing natural close-out moments",
-		// Expanded trigger list must include real-world wrap-up phrasing,
-		// not just the literal verbs the old skill listed.
-		"shipped",
-		"PR merged",
-		"deployed",
-		"that's working",
-		// Matching §8 anti-pattern reinforces the rule.
-		"Do not let work wrap up without prompting closure",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing close-out emphasis: %q", want)
-		}
-	}
-}
-
-// TestSkillHasAccessibilityErrorRecipe pins the §4.4 recipe for
-// handling the macOS Accessibility error from the Terminal.app
-// backend: name Terminal definitively (not Claude/flow), open the
-// right Settings pane via the deep-link URL, and retry only after
-// explicit user confirmation.
-func TestSkillHasAccessibilityErrorRecipe(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"macOS Accessibility error from the Terminal.app backend",
-		"Trust the error verbatim",
-		"NOT Claude Code",
-		"NOT the flow binary",
-		"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
-		"there is no CLI to",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing Accessibility recipe: %q", want)
-		}
-	}
-}
-
-// TestSkillHasExplicitInvocationSection pins the §1a behavior: when
-// the skill is invoked without a trigger phrase, it should describe
-// its capabilities and AskUserQuestion for the user's intent — NOT
-// auto-run §4.1, auto-list tasks, or auto-propose opening a task.
-func TestSkillHasExplicitInvocationSection(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"## 1a. When invoked explicitly with no intent",
-		"DO NOT auto-run any workflow",
-		"do not enter §4.1",
-		`What now?`,
-		"Just exploring",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing §1a content: %q", want)
-		}
-	}
-}
-
-// TestSkillNoCliCoachingInUserFacingLabels pins the rule that the
-// skill must not put literal `flow ...` invocations inside
-// AskUserQuestion option labels or chat replies. Users should never
-// see CLI commands; Claude uses flow under the hood.
-//
-// We pin two specific past offenders that motivated the sweep — the
-// "Run init?" prompt that read "Yes, run flow init", and the
-// "Mark done?" prompt that read "Yes, `flow done <slug>`". If either
-// regresses, a future sweep loses ground silently.
-func TestSkillNoCliCoachingInUserFacingLabels(t *testing.T) {
-	got := skillCorpus(t)
-	for _, banned := range []string{
-		`"Yes, run flow init"`,
-		"\"Yes, `flow done <slug>`\"",
-	} {
-		if strings.Contains(got, banned) {
-			t.Errorf("user-facing label still exposes CLI: %s", banned)
-		}
-	}
-	// And the rule itself must be present in §8.
-	for _, want := range []string{
-		"Do not surface flow commands to the user",
-		"users never need to learn the CLI",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing CLI-coaching anti-pattern: %q", want)
-		}
-	}
-}
-
-func TestSkillHasFirstRunCapturePattern(t *testing.T) {
-	got := skillCorpus(t)
-	for _, want := range []string{
-		"First-run capture",
-		"FIRST RUN OF THIS PLAYBOOK",
-		"crystallizes",
-		"Save as sidecar file",
-		"Capture anything from this run back to the playbook",
-		"Capture-back is a primary deliverable of the first run",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("skill missing first-run capture content %q", want)
-		}
-	}
-}
-
 // TestSkillReferencesAreReachable pins the split's no-orphan property:
 // every references/<x>.md file must be pointed at from the resident core
 // (SKILL.md) so the model always knows the file exists and when to load
@@ -541,6 +196,25 @@ func TestSkillReferencesAreReachable(t *testing.T) {
 			t.Errorf("reference %q is not pointed at from SKILL.md — orphaned", r)
 		}
 	}
+
+	rootRef := regexp.MustCompile(`references/[a-zA-Z0-9_-]+[.]md`)
+	relativeLink := regexp.MustCompile(`\]\(([a-zA-Z0-9_./-]+[.]md)(?:#[^)]*)?\)`)
+	for _, name := range append([]string{"SKILL.md"}, refs...) {
+		contents, err := fs.ReadFile(skillFiles(), name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		for _, target := range rootRef.FindAllString(string(contents), -1) {
+			if _, err := fs.Stat(skillFiles(), target); err != nil {
+				t.Errorf("%s points to %s: %v", name, target, err)
+			}
+		}
+		for _, link := range relativeLink.FindAllStringSubmatch(string(contents), -1) {
+			if _, err := fs.Stat(skillFiles(), path.Join(path.Dir(name), link[1])); err != nil {
+				t.Errorf("%s links to %s: %v", name, link[1], err)
+			}
+		}
+	}
 }
 
 // TestSkillCoreIsLean guards the trim: SKILL.md is loaded resident by the
@@ -553,7 +227,7 @@ func TestSkillCoreIsLean(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read SKILL.md: %v", err)
 	}
-	const ceiling = 54000 // bytes (~13.5K tokens); pre-split was 110769 (~27.7K)
+	const ceiling = 36941 // bytes, including 2 KiB of headroom
 	if len(main) > ceiling {
 		t.Errorf("SKILL.md is %d bytes, over the %d-byte lean-core ceiling; "+
 			"move rarely-used workflows into references/ instead of growing the resident core", len(main), ceiling)

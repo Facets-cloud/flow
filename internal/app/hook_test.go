@@ -39,9 +39,8 @@ func TestHookSessionStartUnboundEmitsAmbientHint(t *testing.T) {
 		"`flow` skill",
 		"Skill tool",
 		"knowledge base",
-		"AskUserQuestion",
+		"use a question tool if available",
 		"existing flow task",
-		"start a task via flow FIRST",
 		// Hint substitutes the actual flowRoot() so paths reflect
 		// $FLOW_ROOT (default ~/.flow). Match the suffix only.
 		"/kb/ holds durable facts",
@@ -116,6 +115,11 @@ func TestHookSessionStartRequiresSkillInvocation(t *testing.T) {
 	if strings.Contains(ctx, "register-session") {
 		t.Errorf("additionalContext should not mention register-session (pre-allocated by flow do):\n%s", ctx)
 	}
+	for _, want := range []string{"every file listed under `updates:`", "last 3 project updates listed", "Search the full update list by topic"} {
+		if !strings.Contains(ctx, want) {
+			t.Errorf("SessionStart bootstrap lacks %q", want)
+		}
+	}
 	if !strings.Contains(ctx, "some-slug") {
 		t.Errorf("additionalContext should mention the task slug, got:\n%s", ctx)
 	}
@@ -164,10 +168,8 @@ func TestHookUserPromptSubmitBoundEmitsAnchor(t *testing.T) {
 	for _, want := range []string{
 		"Redesign Billing Page", // task name
 		"redesign-billing-page", // slug
-		"§4.11",
-		"§4.7",
-		"new task",
-		"close it out",
+		"New work is this driver's next goal.",
+		"Close only after all goals are finished.",
 	} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("anchor missing %q; got:\n%s", want, ctx)

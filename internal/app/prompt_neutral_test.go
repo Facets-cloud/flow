@@ -20,13 +20,21 @@ func TestPromptsAreHarnessNeutral(t *testing.T) {
 		"playbook-first": buildPlaybookRunBootstrapPrompt("r1", "pb", true),
 		"auto":           buildAutoBootstrapPrompt("t1", "regular", "", ""),
 		"auto-child":     buildAutoBootstrapPrompt("t1", "regular", "", "parent"),
+		"auto-playbook":  buildAutoBootstrapPrompt("r1", "playbook_run", "pb", ""),
 		"sweep":          buildCloseoutSweepPrompt("t1", "proj"),
 		"owner":          buildOwnerTickPrompt("o1", "/x/owners/o1"),
 		"owner-inter":    buildOwnerTickPromptInteractive("o1", "/x/owners/o1"),
 	}
 	for name, p := range prompts {
-		if !strings.Contains(p, codexSkill) {
-			t.Errorf("%s prompt lacks the Codex skill path %s:\n%s", name, codexSkill, p)
+		want := codexSkill
+		if name == "auto" || name == "auto-child" {
+			want = filepath.Join(filepath.Dir(codexSkill), "references", "helper.md")
+			if strings.Contains(p, codexSkill) {
+				t.Errorf("%s also directs the helper to the core skill", name)
+			}
+		}
+		if !strings.Contains(p, want) {
+			t.Errorf("%s prompt lacks the installed path %s:\n%s", name, want, p)
 		}
 		if strings.Contains(p, "Invoke the flow skill via the Skill tool.") ||
 			strings.Contains(p, "Invoke the flow skill via the Skill tool —") {

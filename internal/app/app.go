@@ -204,7 +204,7 @@ Edit / mutate:
   flow archive   <ref> [--delete]                                             (--delete: permanently remove a task or project row + its directory)
   flow unarchive <ref>
 
-Message bus (directed + broadcast, CLI-only — see flow skill §4.18):
+Message bus (directed + broadcast, CLI-only — see Message bus in the flow skill):
   flow message <assignee>[/<task-slug>] "<body>" [--urgent] [--options "A|B"] [--fyi] [--attach <file>]
                                      (message a human — "user" is the local human — or the
                                       session bound to a task; never your own address; alias: msg.
@@ -262,7 +262,7 @@ Playbooks:
   flow show playbook  <ref>
   flow list playbooks [--project <slug>] [--include-archived]
 
-Owners (autonomous, self-prompting controllers — see flow skill §4.17):
+Owners (autonomous, self-prompting controllers — see Owners in the flow skill):
   flow add owner     "<name>" --work-dir <path> [--every <dur>] [--slug <s>] [--project <slug>] [--mkdir] [--model <m>] [--effort <e>]
   flow owner list                              (alias: flow list owners)
   flow owner show    <slug>                     (alias: flow show owner <slug>)
