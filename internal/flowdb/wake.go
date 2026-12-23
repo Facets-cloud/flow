@@ -27,8 +27,12 @@ import (
 //
 // bus_session_state tracks whether the task's session is mid-turn (busy)
 // or waiting for input (idle), written by flow's own hooks:
-// UserPromptSubmit/PreToolUse → busy (+activity), Stop → idle. A busy
-// session is left to its hooks; only an idle one is pushed a notice.
+// UserPromptSubmit/PreToolUse → busy (+activity), Stop → idle, for every
+// session including headless auto runs (the wake side skips auto runs on
+// its own). A session whose process exits without a Stop is settled idle
+// by the auto-run supervisor, the stale-run reconcile, and the Down read
+// of `flow status`. A busy session is left to its hooks; only an idle one
+// is pushed a notice.
 
 // Session states recorded by flow's hooks.
 const (
@@ -214,6 +218,20 @@ func TouchSessionActivity(db *sql.DB, slug string, now time.Time) error {
         ON CONFLICT(task_slug) DO UPDATE SET last_activity=excluded.last_activity,
             changed_at=CASE WHEN state='busy' THEN changed_at ELSE excluded.changed_at END,
             state='busy'`, slug, ts, ts)
+	return err
+}
+
+// SettleBusySession flips a "busy" session to idle without counting as
+// activity: the session's process is gone (an auto run exited, or the
+// recorded harness pid died), so no Stop hook will ever end the turn. It
+// is a no-op for any other state or a task with no row. db may be a
+// *sql.Tx, so a caller can settle in the same transaction that releases an
+// auto run's ownership of the task.
+func SettleBusySession(db interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}, slug string, now time.Time) error {
+	_, err := db.Exec(`UPDATE bus_session_state SET state='idle', changed_at=?
+        WHERE task_slug=? AND state='busy'`, now.UTC().Format(time.RFC3339Nano), slug)
 	return err
 }
 

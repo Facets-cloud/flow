@@ -184,12 +184,23 @@ func intakeTurnBlock(slug string) string {
 // human as an FYI instead — a row addressed to a closed task is never
 // read (its bus footprint was already cleaned at close-out).
 func notifyParentOfDeadChild(db *sql.DB, child *flowdb.Task) {
+	notifyParentOfUnclosedChild(db, child, "ended dead")
+}
+
+// notifyParentOfEndedChild tells the parent a child exited cleanly (harness
+// exit 0 after a normal turn end) without running `flow done`. Not an
+// alarm for the human, but the parent delegated work that is not closed.
+func notifyParentOfEndedChild(db *sql.DB, child *flowdb.Task) {
+	notifyParentOfUnclosedChild(db, child, "exited cleanly")
+}
+
+func notifyParentOfUnclosedChild(db *sql.DB, child *flowdb.Task, how string) {
 	if !child.ParentSlug.Valid || child.ParentSlug.String == "" {
 		return
 	}
 	parent := child.ParentSlug.String
-	body := fmt.Sprintf("auto child %s ended dead without closing itself; check `flow show task %s` "+
-		"and its auto-run log, then re-run or take it over", child.Slug, child.Slug)
+	body := fmt.Sprintf("auto child %s %s without closing itself; check `flow show task %s` "+
+		"and its auto-run log, then re-run or take it over", child.Slug, how, child.Slug)
 	m := &flowdb.BusMessage{
 		ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
 		FromAssignee: busUser, FromTaskSlug: child.Slug,
@@ -198,8 +209,8 @@ func notifyParentOfDeadChild(db *sql.DB, child *flowdb.Task) {
 	err := flowdb.InsertBusMessage(db, m)
 	if errors.Is(err, flowdb.ErrBusRecipientClosed) {
 		m.ToTaskSlug, m.RequireOpenTask, m.FYI = "", false, true
-		m.Body = fmt.Sprintf("FYI: auto child %s of closed task %s ended dead without closing itself; "+
-			"check `flow show task %s` and its auto-run log", child.Slug, parent, child.Slug)
+		m.Body = fmt.Sprintf("FYI: auto child %s of closed task %s %s without closing itself; "+
+			"check `flow show task %s` and its auto-run log", child.Slug, parent, how, child.Slug)
 		err = flowdb.InsertBusMessage(db, m)
 	}
 	if err != nil {

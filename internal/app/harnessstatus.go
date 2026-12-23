@@ -360,6 +360,13 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		}
 		return s
 	}
+	// The process the hooks recorded is gone, so no Stop hook will end a
+	// turn it left open: settle the bus state so wake and other readers of
+	// bus_session_state stop treating the session as mid-turn. Not on
+	// pid < 0 (nothing found by lookup), which is weaker evidence.
+	if dead && (pid > 0 || host != nil) {
+		_ = flowdb.SettleBusySession(db, t.Slug, now)
+	}
 	doneAt := parseTS(t.StatusChangedAt.String)
 	switch {
 	case t.Status == "done" && (!r.inTurn || dead):

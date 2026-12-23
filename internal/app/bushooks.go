@@ -372,8 +372,8 @@ func nudgeBackoffFor(attempts int) time.Duration {
 
 // cmdHookStop fires when a turn ends. Two jobs, in order:
 //
-//  1. Wake catch (harness wake on, not an auto run): record the session
-//     idle, THEN claim (HOOK record) any mail no hook showed — mail that
+//  1. Record the session idle (every session, auto runs included). Wake
+//     catch (harness wake on, not an auto run): THEN claim (HOOK record) any mail no hook showed — mail that
 //     landed after the turn's last tool call, when a sender's wake saw
 //     the session busy, or whose push was swallowed. If the claim wins anything,
 //     block the stop with the notice so the turn continues and pops it
@@ -417,8 +417,11 @@ func cmdHookStop(args []string) int {
 		return 0
 	}
 	slug := t.Slug
+	// The turn is over for every session, auto runs included: an auto run
+	// left "busy" (PreToolUse marks it) stays busy forever, because nothing
+	// else ever ends its turn. The wake catch below stays interactive-only.
+	_ = flowdb.SetSessionState(db, slug, flowdb.SessionIdle, time.Now())
 	if !isAutoRunSession(t) {
-		_ = flowdb.SetSessionState(db, slug, flowdb.SessionIdle, time.Now())
 		autoWake := wakeActive() && !suppressesAutoWake(db, slug)
 		if autoWake && inlineWakeEnabled() {
 			batch := claimHookWake(db, slug)
