@@ -153,7 +153,7 @@ func TestBareMessageRejectsUnknownNames(t *testing.T) {
 		out := stderrOf(t, func() {
 			rc = cmdMessage(append([]string{"releasee", "check again"}, flags...))
 		})
-		const want = "error: nobody by that name: \"releasee\". Nothing sent. Run flow list tasks to find the task, then send again."
+		const want = "error: nobody by that name: \"releasee\". Nothing sent. Use a task assignee or registered peer name, or run flow list tasks to find a task."
 		if rc != 2 || strings.TrimSpace(out) != want {
 			t.Errorf("flags=%v exit=%d stderr=%q", flags, rc, out)
 		}

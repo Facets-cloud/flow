@@ -246,10 +246,8 @@ func cmdMessage(args []string) int {
 					At: time.Now(), Sender: s.identity(), Recipient: toSlug, Outcome: "rejected", Reason: err.Error(),
 				})
 			}
-			if !strings.Contains(addr, "/") {
-				if task, loadErr := flowdb.GetTask(db, toSlug); loadErr == nil && deliverableTask(task) != nil {
-					err = closedMessageRecipient(task)
-				}
+			if task, loadErr := flowdb.GetTask(db, toSlug); loadErr == nil && deliverableTask(task) != nil {
+				err = closedMessageRecipient(task)
 			}
 		}
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -386,8 +384,8 @@ func parseBusAddress(db *sql.DB, addr string) (string, string, error) {
 		if err != nil || t == nil {
 			return "", "", fmt.Errorf("no task %q for address %q", slug, addr)
 		}
-		if err := deliverableTask(t); err != nil {
-			return "", "", err
+		if deliverableTask(t) != nil {
+			return "", "", closedMessageRecipient(t)
 		}
 		return assignee, slug, nil
 	}
@@ -403,7 +401,7 @@ func parseBusAddress(db *sql.DB, addr string) (string, string, error) {
 	}
 	t, err := flowdb.GetTask(db, addr)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", "", fmt.Errorf("nobody by that name: %q. Nothing sent. Run flow list tasks to find the task, then send again.", addr)
+		return "", "", fmt.Errorf("nobody by that name: %q. Nothing sent. Use a task assignee or registered peer name, or run flow list tasks to find a task.", addr)
 	}
 	if err != nil {
 		return "", "", err

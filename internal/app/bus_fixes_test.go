@@ -494,8 +494,8 @@ func TestF6ReservedSlugsAndBareAddresses(t *testing.T) {
 		t.Fatal(err)
 	}
 	out = captureStdout(t, func() { _ = cmdMessage([]string{"user/person", "late"}) })
-	if strings.Contains(out, "message self") || !strings.Contains(out, "flow message user") {
-		t.Errorf("closed-task error should point at `flow message user`: %s", out)
+	if strings.Contains(out, "message self") || !strings.Contains(out, "flow update task 'person' --status in-progress") {
+		t.Errorf("closed-task error should explain how to reopen: %s", out)
 	}
 	// Help text no longer suggests --as self.
 	for _, f := range []string{"inbox.go", "watch.go", "broadcast.go", "message.go"} {
