@@ -374,6 +374,12 @@ tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 
 One conditional reminder covers “when they reply or by Friday.” It rings once, when the check matches or at expiry. Re-arm it to keep watching.
 Use a read-only check that exits 0 and prints a status word. Match the success word with `--matches`. The check must succeed without matching when you set it.
+The check can be any shell command. If one command can't answer it, write a short script that prints `READY` or `WAITING`, save it in the task folder next to `brief.md`, and use it as the check.
+
+```sh
+flow remind when 'bash "<task folder>/check.sh"' --matches '^READY$' --expires 2d --with "<next step>"
+```
+
 Set the reminder on this chat’s task and put the next action in `--with` or `--with-file`. See **references/remind.md** for recipes and troubleshooting.
 End the turn once the reminder is set. Flow can wake the task after the session ends. Avoid harness timers, monitors and background polling. Auto runs exit with the task open so it can resume.
 Add `--wake` to use normal delivery for a live task or request a resume
