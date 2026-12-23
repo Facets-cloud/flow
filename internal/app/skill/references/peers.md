@@ -12,11 +12,11 @@ chat (use Slack for that).
 hub A (alice)                                        hub B (bob)
 task t: flow message bob "ship?" --options "Yes|No"
   row: peer=bob, delivery=dispatched
-  └► A's peer connector `run send` ──► B: flow peer deliver --at <A> --ref <idA>
+  └► A's peer connector `run send` ──► B: flow peer deliver --at <A> --ref <idA> "ship?"
                                         └► B's user mail, from=alice (pinged)
                                   B's human: flow human reply <idB> "Yes"
   B's peer connector ◄── row: peer=alice, reply_to=<idB> ◄┘
-  └► A: flow peer deliver --ref <idB> --reply-to-ref <idA>
+  └► A: flow peer deliver --at <B> --ref <idB> --reply-to-ref <idA> "Yes"
         └► A's user/t inbox, reply_to=<idA>
 ```
 
@@ -148,7 +148,7 @@ all key on `seen_at`, the same as for local mail.
   to agent**. It marks the mail seen, then runs
   `flow auto "Answer <peer>: …" --brief -`. The brief carries the question,
   the human's note, and the instruction to reply with
-  `flow message <peer> --reply-to <id>` and then `flow done`. This is the
+  `flow message <peer> "<answer>" --reply-to <id>` and then `flow done`. This is the
   connector's own logic, not a flow feature.
 
 ## Out of scope (v0)
