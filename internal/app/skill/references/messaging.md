@@ -22,10 +22,10 @@ The recipient sees paths in the inbox and `--json` includes
 `<assignee>[/<task-slug>]`
 
 - `user` — the local human (tasks with no assignee belong to them).
-- `<name>` (e.g. `shashwat`) — another assignee. A configured peer alias routes to that hub. Otherwise
-  the message queues locally.
-- `<assignee>/<task-slug>` — the SESSION bound to that task. Sessions are
-  addressed this way. A bare name can identify an assignee or peer.
+- `<name>` — a recorded local assignee or a registered peer. For an
+  unknown name, check `flow list tasks` for the address and retry.
+- `<assignee>/<task-slug>` — the session bound to that task. A bare open
+  task slug also works unless it matches a known assignee or peer.
 - `self` is a legacy alias for `user`. `user` and `self` are reserved and
   can never be task slugs.
 - You can NEVER message your own address — a session cannot mail its own
