@@ -421,6 +421,9 @@ func parseBusAddress(db *sql.DB, addr string) (string, string, error) {
 func closedMessageRecipient(t *flowdb.Task) error {
 	ref := spawner.ShellQuote(t.Slug)
 	if t.ArchivedAt.Valid {
+		if t.Status == "done" {
+			return fmt.Errorf("task %q is done and archived. Run flow unarchive -- %s, then flow update task %s --status in-progress", t.Slug, ref, ref)
+		}
 		return fmt.Errorf("task %q is archived. Reopen it with flow unarchive -- %s", t.Slug, ref)
 	}
 	return fmt.Errorf("task %q is done. Reopen it with flow update task %s --status in-progress", t.Slug, ref)

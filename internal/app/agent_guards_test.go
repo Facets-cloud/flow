@@ -169,15 +169,20 @@ func TestBareMessageRejectsClosedTasksWithRecovery(t *testing.T) {
 	db := openFlowDB(t)
 	mkBusTask(t, db, "finished", "finished-session")
 	mkBusTask(t, db, "archived", "")
+	mkBusTask(t, db, "both", "both-session")
 	if _, err := db.Exec("UPDATE tasks SET status='done', assignee='teammate' WHERE slug='finished'"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec("UPDATE tasks SET archived_at=? WHERE slug='archived'", flowdb.NowISO()); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.Exec("UPDATE tasks SET status='done', archived_at=? WHERE slug='both'", flowdb.NowISO()); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct{ slug, want string }{
 		{"finished", `error: task "finished" is done. Reopen it with flow update task 'finished' --status in-progress`},
 		{"archived", `error: task "archived" is archived. Reopen it with flow unarchive -- 'archived'`},
+		{"both", `error: task "both" is done and archived. Run flow unarchive -- 'both', then flow update task 'both' --status in-progress`},
 	} {
 		var rc int
 		out := stderrOf(t, func() { rc = cmdMessage([]string{tc.slug, "check again", "--wake"}) })
