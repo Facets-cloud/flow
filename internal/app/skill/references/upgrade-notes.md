@@ -8,6 +8,7 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
+- Driver replies end with a "Reminders set by flow" block when the chat has active reminders beyond those shown under "Waiting on".
 - Drivers hand off all self-contained work, including small fixes, and answer questions directly.
 - If a helper exits with its task open, check `flow remind list --task <slug>` for a pending reminder before restarting it.
 - `flow message` accepts a bare open task slug unless the name belongs to

@@ -45,7 +45,7 @@ flow remind when 'test ! -f export.ready || printf "READY\n"' --matches '^READY$
 Use the date for tomorrow because a bare time can mean today. Say what started, stopped, was sent or will be reported only after the command succeeds so the person can rely on it. End the turn after handoff or reminder setup. Waiting or polling blocks the person.
 
 - **Close:** Ask first and close only after agreement. It is the person’s decision, and more goals often follow in the same chat. “Nice”, “thanks” and “great” do not count. Use `flow done`; updating status skips close-out.
-- **Reply:** Use plain words. Omit slugs, sessions, binding, inbox and Flow rules, and end with the blocks in **references/driver.md** only for a helper, reminder or open decision in this chat. Name Flow only if it woke you, remembered earlier work or worked while the person was away.
+- **Reply:** Use plain words. Omit slugs, sessions, binding, inbox and Flow rules, and end with the blocks in **references/driver.md** only for a helper, reminder or open decision in this chat. Outside the blocks, name Flow only if it woke you, remembered earlier work or worked while the person was away.
 
 ## Session modes and decisions
 
