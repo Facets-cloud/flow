@@ -22,6 +22,14 @@ jobs:
     env:
       ASSET: flow-${{ matrix.goos }}-${{ matrix.goarch }}
     steps:
+      - name: Validate release tag
+        run: |
+          # Keep this in sync with releaseTagRe in internal/app/selfupgrade.go.
+          release_tag_re='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$'
+          if [[ ! $GITHUB_REF_NAME =~ $release_tag_re ]]; then
+            printf 'Invalid Flow release tag: %s\n' "$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
@@ -65,3 +73,4 @@ jobs:
             dist/SHA256SUMS
           generate_release_notes: true
           fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
