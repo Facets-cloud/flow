@@ -3,6 +3,7 @@ package app
 import (
 	"database/sql"
 	"errors"
+	"flag"
 	"flow/internal/flowdb"
 	"flow/internal/spawner"
 	"fmt"
@@ -28,6 +29,22 @@ func cmdUpdate(args []string) int {
 	}
 	fmt.Fprintf(os.Stderr, "error: unknown update target %q (expected 'task' or 'project')\n", args[0])
 	return 2
+}
+
+// Reject an option in the reference slot while permitting literal dash-prefixed refs.
+func parseUpdateFlags(fs *flag.FlagSet, args []string) bool {
+	dashRef := strings.HasPrefix(args[0], "-")
+	name, _, _ := strings.Cut(strings.TrimLeft(args[0], "-"), "=")
+	if !dashRef || fs.Lookup(name) == nil {
+		if err := parseFlagsAfterName(fs, args); err != nil {
+			return false
+		}
+		if !dashRef || fs.NArg() == 0 {
+			return true
+		}
+	}
+	fmt.Fprintf(os.Stderr, "usage: flow %s <ref> [flags] (put the ref first)\n", fs.Name())
+	return false
 }
 
 // cmdUpdateTask implements `flow update task <ref> [--work-dir <path>]
@@ -70,7 +87,7 @@ func cmdUpdateTask(args []string) int {
 	clearTags := fs.Bool("clear-tags", false, "remove all tags from the task")
 	project := fs.String("project", "", "move the task into this project (work_dir is unchanged)")
 	clearProject := fs.Bool("clear-project", false, "detach the task from its project (make it floating)")
-	if err := parseFlagsAfterName(fs, args); err != nil {
+	if !parseUpdateFlags(fs, args) {
 		return 2
 	}
 	if *mkdir && *workDir == "" {
@@ -454,7 +471,7 @@ func cmdUpdateProject(args []string) int {
 	mkdir := fs.Bool("mkdir", false, "create --work-dir if it does not exist")
 	terminalGroup := fs.String("terminal-group", "", "where flow do opens this project's task tabs (Rex session label)")
 	clearTerminalGroup := fs.Bool("clear-terminal-group", false, "open task tabs wherever flow do runs from")
-	if err := parseFlagsAfterName(fs, args); err != nil {
+	if !parseUpdateFlags(fs, args) {
 		return 2
 	}
 	group := strings.TrimSpace(*terminalGroup)

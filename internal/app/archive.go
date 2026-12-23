@@ -38,6 +38,9 @@ func setArchivedAt(args []string, archive bool) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	if rejectMutationTail(fs, args) {
+		return 2
+	}
 	if fs.NArg() > 1 {
 		rest := append(append([]string{}, fs.Args()[1:]...), fs.Arg(0))
 		if err := fs.Parse(rest); err != nil {
