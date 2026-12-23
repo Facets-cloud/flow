@@ -35,17 +35,17 @@ Checks: Run the export tests.
 EOF
 ```
 
-Launch helpers with this shell command. No special tool is needed. Pass the brief with `--brief -` rather than a temporary file. For reminders, bind first as above if needed, then use the appropriate command:
+Launch helpers with this shell command. No special tool is needed. Pass the brief with `--brief -` rather than a temporary file. For reminders, bind first as above if needed. Read the recipes in **references/remind.md** before writing a check.
 
 ```sh
 flow remind at "$(date -v+1d +%F 2>/dev/null || date -d tomorrow +%F) 10:00" --with "Review the export"
-flow remind when 'test ! -f export.ready || printf "READY\n"' --matches '^READY$' --with "Check the export"
+flow remind when 'test ! -f export.ready || printf "READY\n"' --matches '^READY$' --with "Check the export" --expires 2h
 ```
 
-Use the date for tomorrow because a bare time can mean today. Say what started, stopped, was sent or will be reported only after the command succeeds so the person can rely on it. End the turn after handoff or reminder setup. Waiting or polling blocks the person.
+Use the date for tomorrow because a bare time can mean today. Report actions only after the command succeeds. End the turn after handoff or reminder setup.
 
 - **Close:** Ask first and close only after agreement. It is the person’s decision, and more goals often follow in the same chat. “Nice”, “thanks” and “great” do not count. Use `flow done`; updating status skips close-out.
-- **Reply:** Use plain words. Omit slugs, sessions, binding, inbox and Flow rules, and end with the blocks in **references/driver.md** only for a helper, reminder or open decision in this chat. Name Flow only if it woke you, remembered earlier work or worked while the person was away.
+- **Reply:** Use plain words. Omit slugs, sessions, binding, inbox and Flow rules, and end with the blocks in **references/driver.md** only for a helper, reminder or open decision in this chat. Outside the blocks, name Flow only if it woke you, remembered earlier work or worked while the person was away.
 
 ## Session modes and decisions
 
@@ -367,14 +367,21 @@ tag contract, the orchestrate-never-execute rule, the tick procedure, and the
 | --- | --- |
 | Another task must act now | `flow message <assignee>/<task> "<body>" --wake` |
 | Another task can act later | `flow message <assignee>/<task> "<body>"` |
-| Come back at a time or after a check | Use the reminder commands above. |
-| Waiting on a person | `flow update task <slug> --waiting "<who>"` and set a nudge reminder |
+| Wait for a reply, PR, CI, file or deploy you can check | Use `flow remind when` with `--expires`. |
+| Come back at a time with no condition to check | Use `flow remind at` or `flow remind in`. |
+| Waiting on a person | Record who with `flow update task <slug> --waiting "<who>"`. Use the same reminder rules. |
 | Waiting on a child | End the turn. Directed mail can wake a live session. Otherwise it waits in the inbox. |
 
-Set reminders on this chat’s task so they can wake it. Use `--with` or `--with-file` for the instruction.
-Read **references/remind.md** for conditions, reminder management or delivery trouble. End the turn after
-arming a reminder. Reminders survive the session ending. Avoid harness timers, monitors and sleep loops because they do not.
-Auto runs exit with the task open so it can resume.
+One conditional reminder covers “when they reply or by Friday.” It rings once, when the check matches or at expiry. Re-arm it to keep watching.
+Use a read-only check that exits 0 and prints a status word. Match the success word with `--matches`. The check must succeed without matching when you set it.
+The check can be any shell command. If one command can't answer it, write a short script that prints `READY` or `WAITING`, save it in the task folder next to `brief.md`, and use it as the check.
+
+```sh
+flow remind when 'bash "<task folder>/check.sh"' --matches '^READY$' --expires 2d --with "<next step>"
+```
+
+Set the reminder on this chat’s task and put the next action in `--with` or `--with-file`. See **references/remind.md** for recipes and troubleshooting.
+End the turn once the reminder is set. Flow can wake the task after the session ends. Avoid harness timers, monitors and background polling. Auto runs exit with the task open so it can resume.
 Add `--wake` to use normal delivery for a live task or request a resume
 for a stopped, in-progress task. Failed delivery leaves mail queued.
 

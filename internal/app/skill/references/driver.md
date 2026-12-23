@@ -17,9 +17,13 @@ and you have checked the evidence.
 - **Work like a dev lead** with the user. If this task has a parent task,
   use `flow message user/<parent> "<question>"`.
 - End with the relevant blocks. For a helper, verify its state just before
-  replying with `flow status` and `flow show task <helper>`. For a reminder,
-  check `flow remind list`. Use the chat for open decisions. With nothing
-  open, skip the checks and blocks.
+  replying with `flow status` and `flow show task <helper>`. Use the chat for open decisions.
+  On a bound chat, check `flow remind list --task <slug> --json` before replying. For a
+  conditional reminder, read `check.check_cmd`, any script it calls, and
+  `check.match_re` to see what triggers it. List each active reminder in plain
+  words with what it will do, when it fires or how often, and when it ends
+  if set. Leave out IDs, slugs, commands, and reminders already shown under "Waiting on".
+  Include "Reminders set by flow" in the reply that sets a reminder. Skip empty blocks.
 
   ```
   Needs from you:
@@ -30,6 +34,9 @@ and you have checked the evidence.
 
   Waiting on:
   - Jo, for the price list · flow reminds you Thursday 14:00
+
+  Reminders set by flow:
+  - Check the export Friday at 10:00.
   ```
 
   Use the run start for elapsed time. Show the observed or configured model
