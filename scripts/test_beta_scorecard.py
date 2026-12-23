@@ -179,7 +179,8 @@ class BetaScorecardTest(unittest.TestCase):
                 codex("function_call", time, name="exec_command", call_id=PRIVATE,
                       arguments=json.dumps({"cmd": "flow --version"})),
                 codex("function_call_output", time, call_id=PRIVATE,
-                      output=f"Final output:\n{PRIVATE}\n"),
+                      output=f"Final output:\nv0.2.0-{PRIVATE}\nv0.2.0-beta\n"
+                         "v0.2.0-alpha.1\nv0.2.0-beta.2\nv0.2.0-rc1\n"),
                 message("assistant", time, f"Open the flow task {PRIVATE}?"),
             ],
         })
@@ -187,7 +188,8 @@ class BetaScorecardTest(unittest.TestCase):
         self.assertEqual(json.loads(stdout), {
             "chats": 1, "user_messages": 1, "agent_questions": 1,
             "flow_term_replies": 1, "helper_runs": 0, "tokens": 0,
-            "active_minutes": 0.0, "flow_versions": [],
+            "active_minutes": 0.0,
+            "flow_versions": ["v0.2.0-alpha.1", "v0.2.0-beta.2", "v0.2.0-rc1"],
         })
 
 

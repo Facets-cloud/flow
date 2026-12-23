@@ -26,7 +26,7 @@ FLOW_SUBCOMMANDS = {
     "owner", "peer", "post", "remind", "run", "show", "skill", "stats",
     "transcript", "unarchive", "update", "upgrade", "wake", "watch", "workdir",
 }
-VERSION = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*)?")
+VERSION = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc)\.?[0-9]+)?")
 VERSION_HINT = re.compile(
     r"flow-version-stale: " + VERSION.pattern + r" — the running flow binary is ("
     + VERSION.pattern + r") but a newer release is available\."
