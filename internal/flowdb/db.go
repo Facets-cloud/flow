@@ -202,6 +202,24 @@ func HasTaskAssignee(db *sql.DB, name string) (bool, error) {
 	return exists, err
 }
 
+// ListTaskAssignees returns the names recorded on local tasks.
+func ListTaskAssignees(db *sql.DB) ([]string, error) {
+	rows, err := db.Query("SELECT DISTINCT assignee FROM tasks WHERE assignee IS NOT NULL AND assignee != ''")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+
 // TaskBySessionID returns the task bound to the given Claude session
 // UUID, or sql.ErrNoRows if none. The partial unique index on
 // tasks(session_id) WHERE session_id IS NOT NULL guarantees at most

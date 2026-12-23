@@ -530,6 +530,7 @@ func TestF7ReadByIDOnlyRecipientChangesState(t *testing.T) {
 	db := openFlowDB(t)
 	mkBusTask(t, db, "a", "sid-a")
 	mkBusTask(t, db, "b", "sid-b")
+	setBusAssignee(t, db, "a", "shashwat")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-a")
 	captureStdout(t, func() {
 		if rc := cmdMessage([]string{"user/b", "for b only"}); rc != 0 {
@@ -733,6 +734,7 @@ func TestF10PopJSONShowsRealStatus(t *testing.T) {
 	db := openFlowDB(t)
 	mkBusTask(t, db, "a", "sid-a")
 	mkBusTask(t, db, "b", "sid-b")
+	setBusAssignee(t, db, "a", "shashwat")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-a")
 	captureStdout(t, func() {
 		_ = cmdMessage([]string{"shashwat", "to a person"})

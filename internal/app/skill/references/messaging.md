@@ -127,9 +127,8 @@ flow broadcast "imports done, 3 drifts left"     # FYI to watchers
 `<assignee>[/<task-slug>]`
 
 - `user` — the local human (tasks with no assignee belong to them).
-- `<name>` (e.g. `shashwat`) — another assignee. No cross-machine
-  transport yet: it queues locally with a warning; delivery lands with
-  flow-workspace.
+- `<name>` — a recorded local assignee or a registered peer. Unknown
+  names are rejected, with nearby addresses when available.
 - `<assignee>/<task-slug>` — the session bound to that task. A bare open
   task slug also works unless it matches a known assignee or peer.
 - `self` is a legacy alias for `user`. `user` and `self` are reserved and

@@ -143,3 +143,111 @@ func TestAutoAndReminderRequireBindingInAnAgentChat(t *testing.T) {
 		})
 	}
 }
+
+func TestBareMessageRejectsUnknownNames(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	for _, slug := range []string{"task", "release", "releases", "release-x", "closed"} {
+		mkBusTask(t, db, slug, "")
+	}
+	if err := flowdb.AddPeer(db, &flowdb.Peer{Name: "release-y", Connector: "fixture", At: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE tasks SET assignee='release-z', archived_at=? WHERE slug='closed'", flowdb.NowISO()); err != nil {
+		t.Fatal(err)
+	}
+	for _, flags := range [][]string{nil, {"--wake"}, {"--urgent"}, {"--options", "Yes|No"}} {
+		var rc int
+		out := stderrOf(t, func() {
+			rc = cmdMessage(append([]string{"releasee", "check again"}, flags...))
+		})
+		if rc != 2 || !strings.Contains(out, "nobody by that name") ||
+			!strings.Contains(out, "user/release") || strings.Count(out, "flow message ") != 3 {
+			t.Errorf("flags=%v exit=%d stderr=%q", flags, rc, out)
+		}
+	}
+	var rc int
+	out := stderrOf(t, func() { rc = cmdMessage([]string{"taks", "check again"}) })
+	if rc != 2 || !strings.Contains(out, `flow message user/task "..."`) {
+		t.Errorf("transposed name exit=%d stderr=%q", rc, out)
+	}
+
+	var count int
+	if err := db.QueryRow("SELECT COUNT(*) FROM bus_messages").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("stored messages=%d err=%v", count, err)
+	}
+}
+
+func TestBareMessageRejectsClosedTasksWithRecovery(t *testing.T) {
+	setupFlowRoot(t)
+	db := openFlowDB(t)
+	mkBusTask(t, db, "finished", "finished-session")
+	mkBusTask(t, db, "archived", "")
+	if _, err := db.Exec("UPDATE tasks SET status='done', assignee='teammate' WHERE slug='finished'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE tasks SET archived_at=? WHERE slug='archived'", flowdb.NowISO()); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		slug string
+		want []string
+	}{
+		{"finished", []string{"done", "flow update task finished --status in-progress", `flow message teammate/finished "..." --wake`}},
+		{"archived", []string{"archived", "flow unarchive archived", "flow do archived", `flow message user/archived "..." --wake`}},
+	} {
+		var rc int
+		out := stderrOf(t, func() { rc = cmdMessage([]string{tc.slug, "check again", "--wake"}) })
+		if rc != 2 {
+			t.Errorf("%s exit=%d stderr=%q", tc.slug, rc, out)
+		}
+		for _, part := range tc.want {
+			if !strings.Contains(out, part) {
+				t.Errorf("%s missing %q in %q", tc.slug, part, out)
+			}
+		}
+	}
+	var count int
+	if err := db.QueryRow("SELECT COUNT(*) FROM bus_messages").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("stored messages=%d err=%v", count, err)
+	}
+}
+
+func TestMessageShowsNextStepForUndeliveredTaskMail(t *testing.T) {
+	setupFlowRoot(t)
+	t.Setenv(wakeOffEnv, "1")
+	db := openFlowDB(t)
+	const sid = "00000000-0000-4000-8000-000000000001"
+	mkBusTask(t, db, "down", sid)
+	mkBusTask(t, db, "backlog", "")
+	oldAlive, oldFind := harnessAlive, harnessFindPID
+	t.Cleanup(func() { harnessAlive, harnessFindPID = oldAlive, oldFind })
+	harnessAlive = func(int) bool { return false }
+	harnessFindPID = func(string) int { return 0 }
+	now := time.Now()
+	writeEvents(t, sid, now, evAt(now, time.Hour, evTurnEnd))
+
+	for _, tc := range []struct {
+		slug string
+		wake bool
+		want string
+	}{
+		{"down", false, `flow message user/down "..." --wake`},
+		{"backlog", false, "flow do backlog"},
+		{"backlog", true, "flow do backlog"},
+	} {
+		out := captureStdout(t, func() {
+			args := []string{tc.slug, "check again"}
+			if tc.wake {
+				args = append(args, "--wake")
+			}
+			if rc := cmdMessage(args); rc != 0 {
+				t.Errorf("message %s exit=%d", tc.slug, rc)
+			}
+		})
+		if !strings.Contains(out, "Not delivered yet") || !strings.Contains(out, tc.want) ||
+			(tc.slug == "backlog" && strings.Contains(out, `"..." --wake`)) {
+			t.Errorf("%+v output=%q", tc, out)
+		}
+	}
+}
