@@ -248,7 +248,7 @@ func cmdMessage(args []string) int {
 			}
 			if !strings.Contains(addr, "/") {
 				if task, loadErr := flowdb.GetTask(db, toSlug); loadErr == nil && deliverableTask(task) != nil {
-					err = closedMessageRecipient(db, task)
+					err = closedMessageRecipient(task)
 				}
 			}
 		}
@@ -268,13 +268,9 @@ func cmdMessage(args []string) int {
 	} else {
 		fmt.Printf("messaged session %s/%s [%s] — %s\n", toAssignee, toSlug, m.ID, wakeOutcome(m.ID))
 		if wake {
-			reason, unavailable := wakeResumeResult(db, m)
-			fmt.Println(reason)
-			if unavailable {
-				printQueuedMessageHint(db, m, true)
-			}
-		} else if !wakeResults[m.ID].Woke && wakeResults[m.ID].Reason != "already read" {
-			printQueuedMessageHint(db, m, false)
+			fmt.Println(wakeResume(db, m))
+		} else if result := wakeResults[m.ID]; !result.Woke && result.Reason != "already read" && canResumeForMessage(db, toSlug) {
+			fmt.Println("Not delivered yet. Use --wake on future sends to resume the task.")
 		}
 	}
 	_ = flowdb.SweepBus(db, time.Now())
@@ -407,103 +403,40 @@ func parseBusAddress(db *sql.DB, addr string) (string, string, error) {
 	}
 	t, err := flowdb.GetTask(db, addr)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", "", unknownMessageRecipient(db, addr)
+		return "", "", fmt.Errorf("nobody by that name: %q. Nothing sent. Run flow list tasks to find the task, then send again.", addr)
 	}
 	if err != nil {
 		return "", "", err
 	}
-	if t.Status == "done" || t.ArchivedAt.Valid {
-		return "", "", closedMessageRecipient(db, t)
+	if deliverableTask(t) != nil {
+		return "", "", closedMessageRecipient(t)
 	}
-	return taskMessageAssignee(t), t.Slug, nil
-}
-
-func taskMessageAssignee(t *flowdb.Task) string {
-	if t.Assignee.String == "" {
-		return busUser
-	}
-	return canonicalAssignee(t.Assignee.String)
-}
-
-func closedMessageRecipient(db *sql.DB, t *flowdb.Task) error {
-	status := "done"
-	var next []string
-	ref := messageShellArg(t.Slug)
-	if t.ArchivedAt.Valid {
-		status = "archived"
-		next = append(next, "flow unarchive "+messageRefArg(t.Slug))
-	}
-	if t.SessionID.String == "" {
-		next = append(next, "flow do "+messageRefArg(t.Slug))
-	} else {
-		next = append(next, "flow update task "+ref+" --status in-progress")
-	}
-	next = append(next, messageRetryCommand(taskMessageAddress(db, taskMessageAssignee(t), t.Slug), true))
-	return fmt.Errorf("task %q is %s. To reach it, run in order:\n  %s", t.Slug, status, strings.Join(next, "\n  "))
-}
-
-func printQueuedMessageHint(db *sql.DB, m *flowdb.BusMessage, wakeTried bool) {
-	t, err := flowdb.GetTask(db, m.ToTaskSlug)
-	if err != nil {
-		return
-	}
-	if !wakeTried && t.AutoRunStatus.String == "running" && t.AutoRunPID.Valid && processAlive(int(t.AutoRunPID.Int64)) {
-		return
-	}
-	switch {
-	case t.Status == "done" || t.ArchivedAt.Valid:
-		fmt.Printf("Not delivered yet. %v\n", closedMessageRecipient(db, t))
-	case t.Status != "in-progress" || t.SessionID.String == "":
-		fmt.Printf("Not delivered yet. Run flow do %s to open the task and read its queued mail.\n", messageRefArg(t.Slug))
-	case wakeTried || evalTaskHarnessState(db, t, time.Now()).State == StateDown:
-		flags := ""
-		if !wakeTried && hasAutoHistory(t) {
-			flags = "--auto "
-		}
-		fmt.Printf("Not delivered yet. Run flow do %s%s to open the task and read its queued mail.\n", flags, messageRefArg(t.Slug))
-		if !wakeTried && !strings.HasPrefix(t.Slug, "-") {
-			h, err := harnessForTask(t)
-			if err == nil && t.WorkDir != "" && h.ValidateSessionID(t.SessionID.String) == nil {
-				fmt.Printf("For future sends, request a resume with:\n  %s\n", messageRetryCommand(taskMessageAddress(db, m.ToAssignee, t.Slug), true))
-			}
-		}
-	}
-}
-
-func taskMessageAddress(db *sql.DB, assignee, slug string) string {
-	peer, _ := flowdb.GetPeer(db, assignee)
-	if peer != nil || strings.Contains(assignee, "/") {
+	assignee := canonicalAssignee(t.Assignee.String)
+	if assignee == "" {
 		assignee = busUser
 	}
-	return assignee + "/" + slug
+	return assignee, t.Slug, nil
 }
 
-func messageRefArg(ref string) string {
-	if strings.HasPrefix(ref, "-") {
-		return "-- " + messageShellArg(ref)
+func closedMessageRecipient(t *flowdb.Task) error {
+	ref := spawner.ShellQuote(t.Slug)
+	if t.ArchivedAt.Valid {
+		return fmt.Errorf("task %q is archived. Reopen it with flow unarchive -- %s", t.Slug, ref)
 	}
-	return messageShellArg(ref)
+	return fmt.Errorf("task %q is done. Reopen it with flow update task %s --status in-progress", t.Slug, ref)
 }
 
-func messageRetryCommand(address string, wake bool) string {
-	if strings.HasPrefix(address, "-") && wake {
-		return `flow message --wake ` + messageRefArg(address) + ` "..."`
+func canResumeForMessage(db *sql.DB, slug string) bool {
+	t, err := flowdb.GetTask(db, slug)
+	if err != nil || t.Status != "in-progress" || t.ArchivedAt.Valid || t.SessionID.String == "" ||
+		t.WorkDir == "" || strings.HasPrefix(slug, "-") {
+		return false
 	}
-	command := `flow message ` + messageRefArg(address) + ` "..."`
-	if wake {
-		command += " --wake"
+	if t.AutoRunStatus.String == "running" && t.AutoRunPID.Valid && processAlive(int(t.AutoRunPID.Int64)) {
+		return false
 	}
-	return command
-}
-
-func messageShellArg(arg string) string {
-	if strings.IndexFunc(arg, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' ||
-			r >= '0' && r <= '9' || strings.ContainsRune("-_./", r))
-	}) == -1 {
-		return arg
-	}
-	return spawner.ShellQuote(arg)
+	h, err := harnessForTask(t)
+	return err == nil && h.ValidateSessionID(t.SessionID.String) == nil && evalTaskHarnessState(db, t, time.Now()).State == StateDown
 }
 
 // deliverableTask rejects addressing a session that can never read the

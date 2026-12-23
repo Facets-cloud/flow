@@ -147,31 +147,17 @@ func TestAutoAndReminderRequireBindingInAnAgentChat(t *testing.T) {
 func TestBareMessageRejectsUnknownNames(t *testing.T) {
 	setupFlowRoot(t)
 	db := openFlowDB(t)
-	for _, slug := range []string{"task", "release", "releases", "release-x", "closed"} {
-		mkBusTask(t, db, slug, "")
-	}
-	if err := flowdb.AddPeer(db, &flowdb.Peer{Name: "release-y", Connector: "fixture", At: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec("UPDATE tasks SET assignee='release-z', archived_at=? WHERE slug='closed'", flowdb.NowISO()); err != nil {
-		t.Fatal(err)
-	}
+	mkBusTask(t, db, "release", "")
 	for _, flags := range [][]string{nil, {"--wake"}, {"--urgent"}, {"--options", "Yes|No"}} {
 		var rc int
 		out := stderrOf(t, func() {
 			rc = cmdMessage(append([]string{"releasee", "check again"}, flags...))
 		})
-		if rc != 2 || !strings.Contains(out, "nobody by that name") ||
-			!strings.Contains(out, "user/release") || strings.Count(out, "flow message ") != 3 {
+		const want = "error: nobody by that name: \"releasee\". Nothing sent. Run flow list tasks to find the task, then send again."
+		if rc != 2 || strings.TrimSpace(out) != want {
 			t.Errorf("flags=%v exit=%d stderr=%q", flags, rc, out)
 		}
 	}
-	var rc int
-	out := stderrOf(t, func() { rc = cmdMessage([]string{"taks", "check again"}) })
-	if rc != 2 || !strings.Contains(out, `flow message user/task "..."`) {
-		t.Errorf("transposed name exit=%d stderr=%q", rc, out)
-	}
-
 	var count int
 	if err := db.QueryRow("SELECT COUNT(*) FROM bus_messages").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("stored messages=%d err=%v", count, err)
@@ -189,24 +175,17 @@ func TestBareMessageRejectsClosedTasksWithRecovery(t *testing.T) {
 	if _, err := db.Exec("UPDATE tasks SET archived_at=? WHERE slug='archived'", flowdb.NowISO()); err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct {
-		slug string
-		want []string
-	}{
-		{"finished", []string{"done", "flow update task finished --status in-progress", `flow message teammate/finished "..." --wake`}},
-		{"archived", []string{"archived", "flow unarchive archived", "flow do archived", `flow message user/archived "..." --wake`}},
+	for _, tc := range []struct{ slug, want string }{
+		{"finished", `error: task "finished" is done. Reopen it with flow update task 'finished' --status in-progress`},
+		{"archived", `error: task "archived" is archived. Reopen it with flow unarchive -- 'archived'`},
 	} {
 		var rc int
 		out := stderrOf(t, func() { rc = cmdMessage([]string{tc.slug, "check again", "--wake"}) })
-		if rc != 2 {
+		if rc != 2 || strings.TrimSpace(out) != tc.want {
 			t.Errorf("%s exit=%d stderr=%q", tc.slug, rc, out)
 		}
-		for _, part := range tc.want {
-			if !strings.Contains(out, part) {
-				t.Errorf("%s missing %q in %q", tc.slug, part, out)
-			}
-		}
 	}
+
 	var count int
 	if err := db.QueryRow("SELECT COUNT(*) FROM bus_messages").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("stored messages=%d err=%v", count, err)
@@ -230,11 +209,11 @@ func TestMessageShowsNextStepForUndeliveredTaskMail(t *testing.T) {
 	for _, tc := range []struct {
 		slug string
 		wake bool
-		want string
+		hint bool
 	}{
-		{"down", false, `flow message user/down "..." --wake`},
-		{"backlog", false, "flow do backlog"},
-		{"backlog", true, "flow do backlog"},
+		{"down", false, true},
+		{"backlog", false, false},
+		{"backlog", true, false},
 	} {
 		out := captureStdout(t, func() {
 			args := []string{tc.slug, "check again"}
@@ -245,8 +224,8 @@ func TestMessageShowsNextStepForUndeliveredTaskMail(t *testing.T) {
 				t.Errorf("message %s exit=%d", tc.slug, rc)
 			}
 		})
-		if !strings.Contains(out, "Not delivered yet") || !strings.Contains(out, tc.want) ||
-			(tc.slug == "backlog" && strings.Contains(out, `"..." --wake`)) {
+		const hint = "Not delivered yet. Use --wake on future sends to resume the task."
+		if strings.Contains(out, hint) != tc.hint || strings.Contains(out, "Run flow do ") {
 			t.Errorf("%+v output=%q", tc, out)
 		}
 	}
