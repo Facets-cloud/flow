@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from datetime import date, datetime
+from itertools import chain
 import json
 from pathlib import Path
 import re
@@ -89,20 +90,20 @@ def flow_commands(command):
     lexer = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
-    try:
-        words = list(lexer)
-    except ValueError:
-        return
     args = []
-    for word in [*words, ";"]:
-        if all(char in ";&|()\n" for char in word):
-            while args and re.match(r"^[a-zA-Z_]\w*=", args[0]):
-                args.pop(0)
-            if args and args[0].rsplit("/", 1)[-1] == "flow":
-                yield args[1:]
-            args = []
-        else:
-            args.append(word)
+    try:
+        for word in chain(lexer, (";",)):
+            if all(char in ";&|()\n" for char in word):
+                while args and re.match(r"^[a-zA-Z_]\w*=", args[0]):
+                    args.pop(0)
+                if args and args[0].rsplit("/", 1)[-1] == "flow":
+                    yield args[1:]
+                args = []
+            else:
+                args.append(word)
+    except ValueError:
+        # Earlier complete commands have already been yielded.
+        return
 
 
 class Chat:
@@ -142,6 +143,9 @@ class Chat:
         command = args.get("command", args.get("cmd"))
         if name in SHELL_TOOLS and isinstance(command, str):
             for argv in flow_commands(command):
+                # The JavaScript Flow type checker also uses these commands.
+                if argv and argv[0] in {"check", "status", "init", "version"}:
+                    continue
                 self.used_flow = True
                 if argv == ["--version"] and isinstance(call_id, str):
                     self.version_calls.add(call_id)

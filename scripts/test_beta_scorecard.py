@@ -132,6 +132,31 @@ class BetaScorecardTest(unittest.TestCase):
             "active_minutes": 4.0, "flow_versions": ["v0.2.0-beta.1"],
         })
 
+    def test_keeps_flow_calls_before_lexer_failure(self):
+        time = "2026-01-02T00:00:00Z"
+        stdout = self.run_scorecard({
+            ".codex/sessions/rollout-example.jsonl": [
+                codex("function_call", time, name="exec_command", call_id="example",
+                      arguments=json.dumps({"cmd": "flow auto example; flow --version\n"
+                                            "cat <<EOF\nit's text\nEOF"})),
+                codex("function_call_output", time, call_id="example", output="v0.2.0"),
+            ],
+        })
+        report = json.loads(stdout)
+        self.assertEqual(report["helper_runs"], 1)
+        self.assertEqual(report["flow_versions"], ["v0.2.0"])
+
+    def test_type_checker_calls_do_not_identify_flow_chats(self):
+        time = "2026-01-02T00:00:00Z"
+        stdout = self.run_scorecard({
+            f".codex/sessions/rollout-{subcommand}.jsonl": [
+                codex("function_call", time, name="exec_command", call_id="example",
+                      arguments=json.dumps({"cmd": f"flow {subcommand}"})),
+            ]
+            for subcommand in ("check", "status", "init", "version")
+        })
+        self.assertEqual(json.loads(stdout)["chats"], 0)
+
     def test_output_does_not_contain_transcript_text(self):
         time = "2026-01-02T00:00:00Z"
         stdout = self.run_scorecard({
