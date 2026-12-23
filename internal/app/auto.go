@@ -152,11 +152,12 @@ func autoChildEnv() []string {
 	in := os.Environ()
 	out := make([]string, 0, len(in))
 	for _, kv := range in {
-		// A stale auto marker from an enclosing auto run never leaks: the
-		// launcher re-adds the right one for the run it starts.
-		isSessionEnv := strings.HasPrefix(kv, autoRunEnvVar+"=")
+		// The launcher supplies the run's own marker. Do not inherit the
+		// enclosing auto run or owner tick's marker.
+		key, _, _ := strings.Cut(kv, "=")
+		isSessionEnv := key == autoRunEnvVar || key == ownerTickEnvVar
 		for _, h := range allHarnesses() {
-			if strings.HasPrefix(kv, h.SessionIDEnvVar()+"=") {
+			if key == h.SessionIDEnvVar() {
 				isSessionEnv = true
 				break
 			}

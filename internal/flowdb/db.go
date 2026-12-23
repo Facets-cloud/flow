@@ -195,6 +195,13 @@ func GetTask(db *sql.DB, slug string) (*Task, error) {
 	return ScanTask(row)
 }
 
+// HasTaskAssignee reports whether a name is recorded as a task assignee.
+func HasTaskAssignee(db *sql.DB, name string) (bool, error) {
+	var exists bool
+	err := db.QueryRow("SELECT EXISTS (SELECT 1 FROM tasks WHERE assignee = ?)", name).Scan(&exists)
+	return exists, err
+}
+
 // TaskBySessionID returns the task bound to the given Claude session
 // UUID, or sql.ErrNoRows if none. The partial unique index on
 // tasks(session_id) WHERE session_id IS NOT NULL guarantees at most

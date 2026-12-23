@@ -1,6 +1,7 @@
 package app
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -158,6 +159,9 @@ func setReminder(args []string) int {
 	}
 	if slug == "" {
 		if bound == nil {
+			if unboundAgentChat(bound) {
+				return reminderError(errors.New("flow remind requires a task binding for this target. " + bindChatHint))
+			}
 			return reminderError(errors.New("not bound to a task; add --task <slug>"))
 		}
 		slug = bound.Slug
@@ -168,6 +172,9 @@ func setReminder(args []string) int {
 	}
 	if err != nil {
 		return reminderError(err)
+	}
+	if target.SessionID.String == "" && unboundAgentChat(bound) {
+		return reminderError(fmt.Errorf("task %q has never had a session. %s", slug, bindChatHint))
 	}
 	label := slug
 	if !provided["task"] {
@@ -341,9 +348,28 @@ func tickTimedReminders() error {
 	if err != nil {
 		return err
 	}
+	var deliveryErr error
 	for _, m := range messages {
-		fmt.Println(wakeResume(db, m))
+		deliveryErr = errors.Join(deliveryErr, deliverReminder(db, m))
 	}
+	return deliveryErr
+}
+
+func deliverReminder(db *sql.DB, m *flowdb.BusMessage) error {
+	reason, unavailable := wakeResumeResult(db, m)
+	fmt.Println(reason)
+	if !unavailable {
+		return nil
+	}
+	notice := &flowdb.BusMessage{
+		ID: newBusID(), CreatedAt: flowdb.NowISO(), Kind: "message",
+		FromAssignee: busUser, ToAssignee: busUser,
+		Body: fmt.Sprintf("Task %q: %s\n%s", m.ToTaskSlug, m.Body, reason),
+	}
+	if err := flowdb.InsertBusMessage(db, notice); err != nil {
+		return fmt.Errorf("notify user of reminder for %q: %w", m.ToTaskSlug, err)
+	}
+	maybeDispatch(notice)
 	return nil
 }
 

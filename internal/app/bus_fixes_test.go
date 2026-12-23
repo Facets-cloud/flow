@@ -377,7 +377,7 @@ func TestF5RecordsConsumerIdentity(t *testing.T) {
 }
 
 // F6: `user`/`self` are reserved bus names, never task slugs; a bare
-// address token is always an assignee; `self` is an alias for `user`.
+// known assignee takes precedence over a task slug; `self` is an alias for `user`.
 func TestF6ReservedSlugsAndBareAddresses(t *testing.T) {
 	setupFlowRoot(t)
 	t.Setenv("FLOW_AUTO_RUN", "")
@@ -403,19 +403,22 @@ func TestF6ReservedSlugsAndBareAddresses(t *testing.T) {
 		t.Error("auto slug produced a task named user")
 	}
 
-	// A bare token that happens to be a task slug is still an ASSIGNEE.
-	mkBusTask(t, db, "anshul", "sid-anshul")
+	// A known assignee keeps their address when a task shares the name.
+	mkBusTask(t, db, "person", "sid-person")
 	mkBusTask(t, db, "sender", "sid-sender")
+	if _, err := db.Exec("UPDATE tasks SET assignee = ? WHERE slug = ?", "person", "sender"); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-sender")
 	captureStdout(t, func() {
-		if rc := cmdMessage([]string{"anshul", "hi person"}); rc != 0 {
-			t.Fatal("message anshul")
+		if rc := cmdMessage([]string{"person", "hi person"}); rc != 0 {
+			t.Fatal("message person")
 		}
 	})
 	var toA, toS string
 	_ = db.QueryRow(`SELECT to_assignee, COALESCE(to_task_slug,'') FROM bus_messages WHERE body='hi person'`).Scan(&toA, &toS)
-	if toA != "anshul" || toS != "" {
-		t.Errorf("bare token routed to %q/%q, want assignee anshul", toA, toS)
+	if toA != "person" || toS != "" {
+		t.Errorf("bare token routed to %q/%q, want assignee person", toA, toS)
 	}
 
 	// `self` aliases to `user` when addressing and consuming.
@@ -435,12 +438,12 @@ func TestF6ReservedSlugsAndBareAddresses(t *testing.T) {
 	}
 
 	// Errors never tell agents to `flow message self`.
-	if _, err := db.Exec(`UPDATE tasks SET status='done' WHERE slug='anshul'`); err != nil {
+	if _, err := db.Exec(`UPDATE tasks SET status='done' WHERE slug='person'`); err != nil {
 		t.Fatal(err)
 	}
-	out = captureStdout(t, func() { _ = cmdMessage([]string{"user/anshul", "late"}) })
-	if strings.Contains(out, "message self") || !strings.Contains(out, "flow message user") {
-		t.Errorf("closed-task error should point at `flow message user`: %s", out)
+	out = captureStdout(t, func() { _ = cmdMessage([]string{"user/person", "late"}) })
+	if strings.Contains(out, "message self") || !strings.Contains(out, "flow update task 'person' --status in-progress") {
+		t.Errorf("closed-task error should explain how to reopen: %s", out)
 	}
 	// Help text no longer suggests --as self.
 	for _, f := range []string{"inbox.go", "watch.go", "broadcast.go", "message.go"} {
@@ -468,6 +471,7 @@ func TestF7ReadByIDOnlyRecipientChangesState(t *testing.T) {
 	db := openFlowDB(t)
 	mkBusTask(t, db, "a", "sid-a")
 	mkBusTask(t, db, "b", "sid-b")
+	setBusAssignee(t, db, "a", "shashwat")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-a")
 	captureStdout(t, func() {
 		if rc := cmdMessage([]string{"user/b", "for b only"}); rc != 0 {
@@ -626,6 +630,7 @@ func TestF10PopJSONShowsRealStatus(t *testing.T) {
 	db := openFlowDB(t)
 	mkBusTask(t, db, "a", "sid-a")
 	mkBusTask(t, db, "b", "sid-b")
+	setBusAssignee(t, db, "a", "shashwat")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-a")
 	captureStdout(t, func() {
 		_ = cmdMessage([]string{"shashwat", "to a person"})

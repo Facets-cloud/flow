@@ -10,6 +10,14 @@ commands when covered by its command approval rules.
 
 - Drivers hand off all self-contained work, including small fixes, and answer questions directly.
 - If a helper exits with its task open, check `flow remind list --task <slug>` for a pending reminder before restarting it.
+- `flow message` accepts a bare open task slug unless the name belongs to
+  a known assignee or peer. Unknown and closed recipients return an error.
+- Quote names containing spaces in `flow add task` and `flow add project`.
+  Both commands reject extra words after the name with exit code 2.
+- `flow auto` exits with code 1 in an unbound Claude, Codex, or Antigravity
+  chat. Bind the chat to a Flow task before retrying. Bind first to set a
+  reminder for a target that has never had a Flow session. If Flow cannot
+  resume a task when a reminder fires, it sends the reason to the human inbox.
 
 ## v0.1.12
 

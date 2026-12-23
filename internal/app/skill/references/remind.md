@@ -19,9 +19,11 @@ flow remind rm <id>
 - `at` takes a local `HH:MM` (the next occurrence), a local
   `YYYY-MM-DD HH:MM`, or an RFC3339 timestamp.
 - Setting a reminder defaults to your bound task. Use `--task <slug>` to
-  target another task or when unbound. `list` shows all reminders unless
-  filtered by task, including each conditional check command. Use the
-  reminder ID to remove it.
+  target another task or to set a reminder from a terminal. In an unbound
+  agent chat, `--task` works only if the target has had a Flow session.
+  For a new target, bind the chat to a Flow task first and retry.
+  `list` shows all reminders unless filtered by task, including each
+  conditional check command. Use the reminder ID to remove it.
 - The scheduler ticks every minute. Timed reminders can ring about a
   minute late in normal operation. Conditional reminders also wait for
   the next check and for it to finish.

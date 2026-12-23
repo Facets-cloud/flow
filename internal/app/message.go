@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"flow/internal/flowdb"
+	"flow/internal/spawner"
 )
 
 // cmdMessage implements the directed half of the message bus:
@@ -25,7 +26,8 @@ import (
 // A bare assignee (`user` = the local human) addresses a person: the
 // message stays pending until answered (their next reply in the sending
 // session acks it, or they `flow inbox read <id>` from their terminal). `<assignee>/<task-slug>`
-// addresses the session bound to that task. A sender can never message
+// addresses the session bound to that task. A bare open task slug also works
+// when no peer or known assignee has that name. A sender can never message
 // its own address.
 //
 // flow draws no attention itself — notification UX is the user's own
@@ -180,8 +182,15 @@ func cmdMessage(args []string) int {
 			fmt.Fprintf(os.Stderr, "error: %q is a peer hub — its task names are unknowable; message the peer itself: flow message %s \"...\"\n", p.Name, p.Name)
 			return 2
 		}
-	} else if p, _ := flowdb.GetPeer(db, addr); p != nil {
-		return sendToPeer(db, p, s, body, urgent, fyi, options, replyTo, srcs)
+	} else {
+		p, err := flowdb.GetPeer(db, addr)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			return 1
+		}
+		if p != nil {
+			return sendToPeer(db, p, s, body, urgent, fyi, options, replyTo, srcs)
+		}
 	}
 	if len(body) > busBodyMax {
 		return bodyTooLong(body, busBodyMax)
@@ -231,10 +240,15 @@ func cmdMessage(args []string) int {
 		ReplyTo: replyTo, Options: options, FYI: fyi,
 	}
 	if err := insertWithAttachments(db, m, srcs); err != nil {
-		if wake && toSlug != "" && errors.Is(err, flowdb.ErrBusRecipientClosed) {
-			logWakeAttempt(db, flowdb.WakeAttempt{
-				At: time.Now(), Sender: s.identity(), Recipient: toSlug, Outcome: "rejected", Reason: err.Error(),
-			})
+		if toSlug != "" && errors.Is(err, flowdb.ErrBusRecipientClosed) {
+			if wake {
+				logWakeAttempt(db, flowdb.WakeAttempt{
+					At: time.Now(), Sender: s.identity(), Recipient: toSlug, Outcome: "rejected", Reason: err.Error(),
+				})
+			}
+			if task, loadErr := flowdb.GetTask(db, toSlug); loadErr == nil && deliverableTask(task) != nil {
+				err = closedMessageRecipient(task)
+			}
 		}
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		return 1
@@ -253,6 +267,8 @@ func cmdMessage(args []string) int {
 		fmt.Printf("messaged session %s/%s [%s] — %s\n", toAssignee, toSlug, m.ID, wakeOutcome(m.ID))
 		if wake {
 			fmt.Println(wakeResume(db, m))
+		} else if result := wakeResults[m.ID]; !result.Woke && result.Reason != "already read" && canResumeForMessage(db, toSlug) {
+			fmt.Println("Not delivered yet. Use --wake on future sends to resume the task.")
 		}
 	}
 	_ = flowdb.SweepBus(db, time.Now())
@@ -368,15 +384,60 @@ func parseBusAddress(db *sql.DB, addr string) (string, string, error) {
 		if err != nil || t == nil {
 			return "", "", fmt.Errorf("no task %q for address %q", slug, addr)
 		}
-		if err := deliverableTask(t); err != nil {
-			return "", "", err
+		if deliverableTask(t) != nil {
+			return "", "", closedMessageRecipient(t)
 		}
 		return assignee, slug, nil
 	}
-	// A bare token is ALWAYS an assignee (a person's queue); sessions are
-	// addressed only as <assignee>/<task-slug>. Treating a bare token as a
-	// task slug first let a task slugged after a person capture their mail.
-	return canonicalAssignee(addr), "", nil
+	if isReservedBusName(addr) {
+		return canonicalAssignee(addr), "", nil
+	}
+	known, err := flowdb.HasTaskAssignee(db, addr)
+	if err != nil {
+		return "", "", err
+	}
+	if known {
+		return addr, "", nil
+	}
+	t, err := flowdb.GetTask(db, addr)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", fmt.Errorf("nobody by that name: %q. Nothing sent. Use a task assignee or registered peer name, or run flow list tasks to find a task.", addr)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if deliverableTask(t) != nil {
+		return "", "", closedMessageRecipient(t)
+	}
+	assignee := canonicalAssignee(t.Assignee.String)
+	if assignee == "" {
+		assignee = busUser
+	}
+	return assignee, t.Slug, nil
+}
+
+func closedMessageRecipient(t *flowdb.Task) error {
+	ref := spawner.ShellQuote(t.Slug)
+	if t.ArchivedAt.Valid {
+		if t.Status == "done" {
+			return fmt.Errorf("task %q is done and archived. Run flow unarchive -- %s, then flow update task %s --status in-progress", t.Slug, ref, ref)
+		}
+		return fmt.Errorf("task %q is archived. Reopen it with flow unarchive -- %s", t.Slug, ref)
+	}
+	return fmt.Errorf("task %q is done. Reopen it with flow update task %s --status in-progress", t.Slug, ref)
+}
+
+func canResumeForMessage(db *sql.DB, slug string) bool {
+	t, err := flowdb.GetTask(db, slug)
+	if err != nil || t.Status != "in-progress" || t.ArchivedAt.Valid || t.SessionID.String == "" ||
+		t.WorkDir == "" || strings.HasPrefix(slug, "-") {
+		return false
+	}
+	if t.AutoRunStatus.String == "running" && t.AutoRunPID.Valid && processAlive(int(t.AutoRunPID.Int64)) {
+		return false
+	}
+	h, err := harnessForTask(t)
+	return err == nil && h.ValidateSessionID(t.SessionID.String) == nil && evalTaskHarnessState(db, t, time.Now()).State == StateDown
 }
 
 // deliverableTask rejects addressing a session that can never read the

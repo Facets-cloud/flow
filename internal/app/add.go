@@ -3,6 +3,7 @@ package app
 import (
 	"database/sql"
 	"errors"
+	"flag"
 	"flow/internal/flowdb"
 	"fmt"
 	"os"
@@ -65,18 +66,30 @@ func cmdAdd(args []string) int {
 	return 2
 }
 
-func addProject(args []string) int {
-	if len(args) == 0 || args[0] == "" {
-		fmt.Fprintln(os.Stderr, "error: add project requires a name")
-		return 2
+// parseAddName requires the name before flags, as shown in add usage.
+func parseAddName(fs *flag.FlagSet, args []string) (string, bool) {
+	if len(args) == 0 || args[0] == "" || (strings.HasPrefix(args[0], "-") && !isHelpFlag(args[0])) {
+		fmt.Fprintf(os.Stderr, "usage: flow %s <name> [flags] (give the name before flags)\n", fs.Name())
+		return "", false
 	}
-	name := args[0]
+	if err := parseFlagsAfterName(fs, args); err != nil {
+		return "", false
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(os.Stderr, "error: unexpected argument %q (quote the name)\n", fs.Arg(0))
+		return "", false
+	}
+	return args[0], true
+}
+
+func addProject(args []string) int {
 	fs := flagSet("add project")
 	slugFlag := fs.String("slug", "", "short user-chosen slug (default: auto-generated from name)")
 	workDir := fs.String("work-dir", "", "absolute path to the project's work directory (required)")
 	priority := fs.String("priority", "medium", "high|medium|low")
 	mkdir := fs.Bool("mkdir", false, "create --work-dir if it does not exist")
-	if err := parseFlagsAfterName(fs, args); err != nil {
+	name, ok := parseAddName(fs, args)
+	if !ok {
 		return 2
 	}
 
@@ -165,11 +178,6 @@ func addTask(args []string) int { return createTask(args, true) }
 // createTask is `flow add task`. hereNote=false is `flow auto`: a child for
 // a new session, never bound here, so it keeps the plain brief stub.
 func createTask(args []string, hereNote bool) int {
-	if len(args) == 0 || args[0] == "" {
-		fmt.Fprintln(os.Stderr, "error: add task requires a name")
-		return 2
-	}
-	name := args[0]
 	fs := flagSet("add task")
 	slugFlag := fs.String("slug", "", "short user-chosen slug (default: auto-generated from name)")
 	project := fs.String("project", "", "parent project slug (optional)")
@@ -180,7 +188,8 @@ func createTask(args []string, hereNote bool) int {
 	var tags stringSliceFlag
 	fs.Var(&tags, "tag", "attach a tag (repeatable: --tag foo --tag bar)")
 	mkdir := fs.Bool("mkdir", false, "with --work-dir: create it if missing; alone: give the task a fresh workspace dir (ignores the project dir)")
-	if err := parseFlagsAfterName(fs, args); err != nil {
+	name, ok := parseAddName(fs, args)
+	if !ok {
 		return 2
 	}
 

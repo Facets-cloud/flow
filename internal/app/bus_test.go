@@ -24,6 +24,13 @@ func mkBusTask(t *testing.T, db *sql.DB, slug, sid string) {
 	}
 }
 
+func setBusAssignee(t *testing.T, db *sql.DB, slug, assignee string) {
+	t.Helper()
+	if _, err := db.Exec("UPDATE tasks SET assignee=? WHERE slug=?", assignee, slug); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func busHookContext(t *testing.T, out string) string {
 	t.Helper()
 	if strings.TrimSpace(out) == "" {
@@ -82,6 +89,7 @@ func TestInboxPopConsumesOneAtATime(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-p") // messages come from a bound session
 	db := openFlowDB(t)
 	mkBusTask(t, db, "task-p", "sid-p")
+	setBusAssignee(t, db, "task-p", "shashwat")
 
 	// Another assignee's queue (a transport worker drains it with --as);
 	// the local human's own queue is never popped (F2).
@@ -234,6 +242,7 @@ func TestInboxPopKeepUnread(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-ku")
 	db := openFlowDB(t)
 	mkBusTask(t, db, "task-ku", "sid-ku")
+	setBusAssignee(t, db, "task-ku", "shashwat")
 
 	captureStdout(t, func() {
 		if rc := cmdMessage([]string{"shashwat", "forward me"}); rc != 0 {
@@ -435,6 +444,7 @@ func TestInboxAsAssigneeAndJSON(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	db := openFlowDB(t)
 	mkBusTask(t, db, "task-a", "")
+	setBusAssignee(t, db, "task-a", "shashwat")
 
 	// Queue a message for another assignee (local queue, no transport).
 	captureStdout(t, func() {

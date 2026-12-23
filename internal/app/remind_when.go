@@ -302,7 +302,7 @@ func tickReminderCheck(db *sql.DB, r flowdb.Reminder, delivery *sync.Mutex) erro
 	defer delivery.Unlock()
 	saved, err := flowdb.SaveReminderCheck(db, r, ring, notice, expired || ring != nil)
 	if saved && ring != nil {
-		fmt.Println(wakeResume(db, ring))
+		return errors.Join(err, deliverReminder(db, ring))
 	}
 	return err
 }

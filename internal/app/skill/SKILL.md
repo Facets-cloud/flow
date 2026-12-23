@@ -393,7 +393,8 @@ consumed, then **read**. Two purposes — pick the verb by intent:
    human: `flow message <peer> "…"` (never `<peer>/<task>`) →
    references/peers.md.
 2. **Collaborate with peers.** `flow message <assignee>/<task-slug> "<what
-   to DO>"` queues mail for that task's session. A bare name addresses a person or peer. Add
+   to DO>"` queues mail for that task's session. A bare name
+   addresses a person or peer first, else an open task slug. Add
    `--reply-to <id>` so a routed reply carries lineage (the bus doesn't
    thread). `flow broadcast "<one-liner>"` FYIs whoever watches this
    task/project/assignee — never interrupts, you never pick recipients;
