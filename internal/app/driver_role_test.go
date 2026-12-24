@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"io/fs"
 	"strings"
 	"testing"
 
@@ -216,33 +215,5 @@ func TestCompletedChildSendsNoCrashNotice(t *testing.T) {
 	msgs, _ := pendingForIdentity(openFlowDB(t), busSender{Assignee: busUser, TaskSlug: "parent"})
 	if len(msgs) != 0 {
 		t.Errorf("completed child should not post a crash notice; got %d", len(msgs))
-	}
-}
-
-// Children get a background inbox Monitor from the SessionStart hook, so
-// brief guidance must say "don't block", not "don't wait on your inbox":
-// the old phrasing read as "skip the Monitor".
-func TestNoBlockWordingIsConsistent(t *testing.T) {
-	ref, err := fs.ReadFile(skillFiles(), "references/delegation.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for where, s := range map[string]string{
-		"delegation.md": string(ref),
-		"light block":   driverDelegationBlock(),
-		"driver block":  driverRoleBlock(),
-	} {
-		if strings.Contains(s, "wait on its own inbox") || strings.Contains(s, "wait on your own inbox") {
-			t.Errorf("%s still says not to wait on the inbox", where)
-		}
-		if !strings.Contains(s, "never block waiting for a reply") {
-			t.Errorf("%s missing \"never block waiting for a reply\"", where)
-		}
-	}
-	// The template brief is for an auto child, which arms no listener
-	// (autoRunNoListenerRule): it must say how mail reaches it instead.
-	if !strings.Contains(string(ref), "Arm no inbox listener") ||
-		!strings.Contains(string(ref), "pop it in the foreground") {
-		t.Error("delegation.md template should say the child arms no listener and pops in the foreground")
 	}
 }

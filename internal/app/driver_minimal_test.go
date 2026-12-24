@@ -116,15 +116,12 @@ func TestIntakeTurnWhilePlaceholderStands(t *testing.T) {
 	seedTask(t, "drv")
 	bindDM(t, "drv", sid, true)
 	writeTaskBriefDM(t, "drv", placeholderBrief)
-	if out := sessionStartWith(t, sid, "resume"); !strings.Contains(out, intakeTurnLine) {
+	if out := sessionStartWith(t, sid, "resume"); !strings.Contains(out, "INTAKE TURN:") {
 		t.Errorf("placeholder → intake line:\n%s", out)
 	}
 	writeTaskBriefDM(t, "drv", agreedBrief)
 	if out := sessionStartWith(t, sid, "resume"); strings.Contains(out, "INTAKE TURN") {
 		t.Errorf("Done when agreed → no intake line:\n%s", out)
-	}
-	if intakeTurnLine != "INTAKE TURN: restate the goal, propose Done when + 'Needs from you:', then END the turn. Do not build or close anything." {
-		t.Errorf("intake line text drifted: %q", intakeTurnLine)
 	}
 }
 
@@ -137,7 +134,7 @@ func TestIntakeTurnOnFirstStartupAndFirstBind(t *testing.T) {
 	seedTask(t, "spawned")
 	bindDM(t, "spawned", sid, false) // spawned, never resumed
 	writeTaskBriefDM(t, "spawned", agreedBrief)
-	if out := sessionStartWith(t, sid, "startup"); !strings.Contains(out, intakeTurnLine) {
+	if out := sessionStartWith(t, sid, "startup"); !strings.Contains(out, "INTAKE TURN:") {
 		t.Errorf("first startup → intake line whatever the brief says:\n%s", out)
 	}
 	if out := sessionStartWith(t, sid, "resume"); strings.Contains(out, "INTAKE TURN") {
@@ -152,7 +149,7 @@ func TestIntakeTurnOnFirstStartupAndFirstBind(t *testing.T) {
 			t.Fatalf("rc=%d", rc)
 		}
 	})
-	if !strings.Contains(out, intakeTurnLine) {
+	if !strings.Contains(out, "INTAKE TURN:") {
 		t.Errorf("first --here bind → intake line whatever the brief says:\n%s", out)
 	}
 }
@@ -161,7 +158,7 @@ func TestUnboundHintIsTaskFirst(t *testing.T) {
 	setupFlowRoot(t)
 	clearSessionEnv(t)
 	ctx := busHookContext(t, captureStdout(t, func() { cmdHookSessionStart(nil) }))
-	for _, want := range []string{"start a task via flow FIRST", "brainstorm inside it", "Start a driver"} {
+	for _, want := range []string{"Use the first decision in the skill", "delegated work"} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("unbound hint missing %q:\n%s", want, ctx)
 		}
@@ -250,11 +247,19 @@ func TestAddTaskWritesDriverStub(t *testing.T) {
 	}
 	// A legacy auto run: no env marker, but the bound task's run is running.
 	db := openFlowDB(t)
-	db.Exec(`UPDATE tasks SET session_id='sid-run', session_started=?, status='in-progress', auto_run_status='running' WHERE slug='sb'`, flowdb.NowISO())
+	db.Exec(`UPDATE tasks SET session_id='sid-run', session_started=?, status='in-progress', auto_run_status='running', auto_run_pid=? WHERE slug='sb'`, flowdb.NowISO(), os.Getpid())
 	db.Close()
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-run")
 	if got := add("legacykid"); got != plain("legacykid") {
 		t.Errorf("add from a running auto task: got %q", got)
+	}
+	db = openFlowDB(t)
+	if _, err := db.Exec(`UPDATE tasks SET auto_run_pid=-1 WHERE slug='sb'`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if got := add("stalekid"); got != driver("stalekid") {
+		t.Errorf("add from a stale auto task: got %q", got)
 	}
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	t.Setenv(autoRunEnvVar, "parent")

@@ -37,17 +37,13 @@ retroactively change past runs.*
 
 // addPlaybook implements `flow add playbook "<name>" [flags]`.
 func addPlaybook(args []string) int {
-	if len(args) == 0 || args[0] == "" {
-		fmt.Fprintln(os.Stderr, "error: add playbook requires a name")
-		return 2
-	}
-	name := args[0]
 	fs := flagSet("add playbook")
 	slugFlag := fs.String("slug", "", "short user-chosen slug (default: auto-generated from name)")
 	project := fs.String("project", "", "parent project slug (optional)")
 	workDir := fs.String("work-dir", "", "absolute path to the playbook's work directory (required)")
 	mkdir := fs.Bool("mkdir", false, "create --work-dir if it does not exist")
-	if err := parseFlagsAfterName(fs, args); err != nil {
+	name, ok := parseAddName(fs, args)
+	if !ok {
 		return 2
 	}
 

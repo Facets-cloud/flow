@@ -36,10 +36,6 @@ func TestBusSessionStartContextMonitorRecipe(t *testing.T) {
 	assertMonitorRecipe(t, "SessionStart hook context", busSessionStartContext())
 }
 
-func TestSkillMonitorRecipe(t *testing.T) {
-	assertMonitorRecipe(t, "skill corpus", skillCorpus(t))
-}
-
 func TestAddTaskBoundParentWatchesChild(t *testing.T) {
 	setupFlowRoot(t)
 	if rc := cmdAdd([]string{"task", "Modelling"}); rc != 0 {

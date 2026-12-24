@@ -49,7 +49,7 @@ flow peer deliver --at <endpoint> --ref <their-id> [--reply-to-ref <our-id>]
                   [--attach <file> ...] "<body>"                  # connectors only
 ```
 
-- A body to a peer may be up to 4000 chars (local bus mail stays at 500).
+- A body to a peer may be up to 4000 bytes (local bus mail stays at 500).
 
 - `flow peer add` needs an installed connector with role `"peer"`
   (contract 2, see references/connectors.md). Otherwise it exits 1. Each
@@ -100,7 +100,7 @@ Directories of rows that rolled off the bus are pruned on the next send.
    `(peer, origin_ref)`).
 4. `--to <task>` must name a task on this hub that is not done or archived;
    otherwise it exits 1 and stores nothing. The CONNECTOR chooses the task
-   (a desk); flow keeps no peer→task mapping and wakes nothing.
+   (a desk); directed delivery to a local task uses normal wake rules.
 5. Routing:
 
    ```

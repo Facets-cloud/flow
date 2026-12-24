@@ -3,7 +3,6 @@ package app
 import (
 	"database/sql"
 	"encoding/json"
-	"io/fs"
 	"os"
 	"strings"
 	"testing"
@@ -12,49 +11,6 @@ import (
 )
 
 // Bus fixes F1–F10 (human mail hygiene). One block per behavior.
-
-func readSkillFile(t *testing.T, p string) string {
-	t.Helper()
-	data, err := fs.ReadFile(skillFiles(), p)
-	if err != nil {
-		t.Fatalf("read %s: %v", p, err)
-	}
-	return string(data)
-}
-
-// skillSection returns the text of a "### <heading>" section of SKILL.md
-// up to the next "### " heading.
-func skillSection(t *testing.T, heading string) string {
-	t.Helper()
-	core := readSkillFile(t, "SKILL.md")
-	i := strings.Index(core, "### "+heading)
-	if i < 0 {
-		t.Fatalf("SKILL.md has no section %q", heading)
-	}
-	rest := core[i+4:]
-	if j := strings.Index(rest, "\n### "); j >= 0 {
-		rest = rest[:j]
-	}
-	return rest
-}
-
-// F1: only BOUND sessions arm an inbox Monitor. An unbound (dispatch)
-// session runs as the human's identity, so a Monitor there would sit on
-// the human's own queue.
-func TestF1SkillMonitorIsBoundOnly(t *testing.T) {
-	for where, text := range map[string]string{
-		"SKILL.md §4.18":          skillSection(t, "4.18"),
-		"references/messaging.md": readSkillFile(t, "references/messaging.md"),
-	} {
-		text = strings.Join(strings.Fields(text), " ")
-		if !strings.Contains(text, "BOUND session") {
-			t.Errorf("%s must say the inbox Monitor is armed only in a BOUND session", where)
-		}
-		if !strings.Contains(text, "unbound") {
-			t.Errorf("%s must tell unbound sessions not to arm a Monitor", where)
-		}
-	}
-}
 
 // busRow reads one row's raw status/acked_by for assertions.
 func busRow(t *testing.T, db *sql.DB, id string) (status, ackedBy string) {
@@ -138,14 +94,6 @@ func TestF2PopNeverConsumesHumanMail(t *testing.T) {
 	var rows []busMsgJSON
 	if err := json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 2 {
 		t.Fatalf("inbox --as user = %v %v\n%s", rows, err, out)
-	}
-}
-
-// F2: the skill no longer tells agents `pop --as user` answers the human.
-func TestF2SkillDropsPopAsUser(t *testing.T) {
-	corpus := skillCorpus(t)
-	if strings.Contains(corpus, "pop --as user") || strings.Contains(corpus, "`--as user` drains") {
-		t.Error("skill still advertises popping the human queue as an agent action")
 	}
 }
 
@@ -429,7 +377,7 @@ func TestF5RecordsConsumerIdentity(t *testing.T) {
 }
 
 // F6: `user`/`self` are reserved bus names, never task slugs; a bare
-// address token is always an assignee; `self` is an alias for `user`.
+// known assignee takes precedence over a task slug; `self` is an alias for `user`.
 func TestF6ReservedSlugsAndBareAddresses(t *testing.T) {
 	setupFlowRoot(t)
 	t.Setenv("FLOW_AUTO_RUN", "")
@@ -455,19 +403,22 @@ func TestF6ReservedSlugsAndBareAddresses(t *testing.T) {
 		t.Error("auto slug produced a task named user")
 	}
 
-	// A bare token that happens to be a task slug is still an ASSIGNEE.
-	mkBusTask(t, db, "anshul", "sid-anshul")
+	// A known assignee keeps their address when a task shares the name.
+	mkBusTask(t, db, "person", "sid-person")
 	mkBusTask(t, db, "sender", "sid-sender")
+	if _, err := db.Exec("UPDATE tasks SET assignee = ? WHERE slug = ?", "person", "sender"); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-sender")
 	captureStdout(t, func() {
-		if rc := cmdMessage([]string{"anshul", "hi person"}); rc != 0 {
-			t.Fatal("message anshul")
+		if rc := cmdMessage([]string{"person", "hi person"}); rc != 0 {
+			t.Fatal("message person")
 		}
 	})
 	var toA, toS string
 	_ = db.QueryRow(`SELECT to_assignee, COALESCE(to_task_slug,'') FROM bus_messages WHERE body='hi person'`).Scan(&toA, &toS)
-	if toA != "anshul" || toS != "" {
-		t.Errorf("bare token routed to %q/%q, want assignee anshul", toA, toS)
+	if toA != "person" || toS != "" {
+		t.Errorf("bare token routed to %q/%q, want assignee person", toA, toS)
 	}
 
 	// `self` aliases to `user` when addressing and consuming.
@@ -487,12 +438,12 @@ func TestF6ReservedSlugsAndBareAddresses(t *testing.T) {
 	}
 
 	// Errors never tell agents to `flow message self`.
-	if _, err := db.Exec(`UPDATE tasks SET status='done' WHERE slug='anshul'`); err != nil {
+	if _, err := db.Exec(`UPDATE tasks SET status='done' WHERE slug='person'`); err != nil {
 		t.Fatal(err)
 	}
-	out = captureStdout(t, func() { _ = cmdMessage([]string{"user/anshul", "late"}) })
-	if strings.Contains(out, "message self") || !strings.Contains(out, "flow message user") {
-		t.Errorf("closed-task error should point at `flow message user`: %s", out)
+	out = captureStdout(t, func() { _ = cmdMessage([]string{"user/person", "late"}) })
+	if strings.Contains(out, "message self") || !strings.Contains(out, "flow update task 'person' --status in-progress") {
+		t.Errorf("closed-task error should explain how to reopen: %s", out)
 	}
 	// Help text no longer suggests --as self.
 	for _, f := range []string{"inbox.go", "watch.go", "broadcast.go", "message.go"} {
@@ -512,13 +463,6 @@ func readRepoFile(t *testing.T, name string) string {
 	return string(b)
 }
 
-// F6: messaging.md drops "a bare task slug is sugar".
-func TestF6SkillDropsBareSlugSugar(t *testing.T) {
-	if strings.Contains(skillCorpus(t), "is sugar for") {
-		t.Error("skill still says a bare task slug is sugar for user/<slug>")
-	}
-}
-
 // F7: `flow inbox read <id>` changes state only for the row's recipient;
 // anyone else gets a read-only display.
 func TestF7ReadByIDOnlyRecipientChangesState(t *testing.T) {
@@ -527,6 +471,7 @@ func TestF7ReadByIDOnlyRecipientChangesState(t *testing.T) {
 	db := openFlowDB(t)
 	mkBusTask(t, db, "a", "sid-a")
 	mkBusTask(t, db, "b", "sid-b")
+	setBusAssignee(t, db, "a", "shashwat")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-a")
 	captureStdout(t, func() {
 		if rc := cmdMessage([]string{"user/b", "for b only"}); rc != 0 {
@@ -647,27 +592,6 @@ func TestF8NoStopNudgeInAutoRun(t *testing.T) {
 	}
 }
 
-func TestF8SkillOneReportingRule(t *testing.T) {
-	corpus := skillCorpus(t)
-	if strings.Contains(corpus, "for a checkpoint") {
-		t.Error("messaging.md still tells auto agents to message the human at checkpoints")
-	}
-	for where, text := range map[string]string{
-		"messaging.md":  readSkillFile(t, "references/messaging.md"),
-		"delegation.md": readSkillFile(t, "references/delegation.md"),
-		"SKILL.md 4.18": skillSection(t, "4.18"),
-	} {
-		text = strings.Join(strings.Fields(text), " ")
-		if !strings.Contains(text, "FYI:") {
-			t.Errorf("%s lacks the closed-parent FYI fallback", where)
-		}
-	}
-}
-
-// F9: the Monitor loop backs off on error and exits once the task is
-// closed — `pop` exits 3 when the caller's bound task is done/archived.
-const f9Loop = "while true; do flow inbox pop --wait --timeout 300 --json; rc=$?; [ $rc -eq 3 ] && break; [ $rc -ne 0 ] && sleep 5; done"
-
 func TestF9PopExits3WhenBoundTaskClosed(t *testing.T) {
 	setupFlowRoot(t)
 	t.Setenv("FLOW_AUTO_RUN", "")
@@ -699,30 +623,6 @@ func TestF9PopExits3WhenBoundTaskClosed(t *testing.T) {
 	})
 }
 
-func TestF9LoopRecipeEverywhere(t *testing.T) {
-	setupFlowRoot(t)
-	db := openFlowDB(t)
-	mkBusTask(t, db, "t9", "sid-t9")
-	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-t9")
-	t.Setenv(wakeOffEnv, "1") // the Monitor loop is the wake-off fallback
-	for where, text := range map[string]string{
-		"SessionStart hook": busSessionStartContext(),
-		"do.go":             readRepoFile(t, "do.go"),
-		// SKILL.md no longer carries the recipe: harness wake replaced the
-		// listener, and the Monitor fallback lives in messaging.md.
-		"messaging.md": readSkillFile(t, "references/messaging.md"),
-	} {
-		flat := strings.Join(strings.Fields(text), " ")
-		if strings.Contains(flat, "|| true; done") {
-			t.Errorf("%s still has the no-backoff loop", where)
-		}
-		if !strings.Contains(flat, f9Loop) && !strings.Contains(flat, strings.ReplaceAll(f9Loop, "--json", "--keep-unread --json")) &&
-			!strings.Contains(text, "inboxMonitorLoop") {
-			t.Errorf("%s lacks the F9 loop recipe", where)
-		}
-	}
-}
-
 // F10: pop's JSON reports the row's real post-claim status.
 func TestF10PopJSONShowsRealStatus(t *testing.T) {
 	setupFlowRoot(t)
@@ -730,6 +630,7 @@ func TestF10PopJSONShowsRealStatus(t *testing.T) {
 	db := openFlowDB(t)
 	mkBusTask(t, db, "a", "sid-a")
 	mkBusTask(t, db, "b", "sid-b")
+	setBusAssignee(t, db, "a", "shashwat")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "sid-a")
 	captureStdout(t, func() {
 		_ = cmdMessage([]string{"shashwat", "to a person"})

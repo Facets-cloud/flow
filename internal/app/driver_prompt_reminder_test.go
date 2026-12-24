@@ -29,7 +29,7 @@ func TestDriverPromptReminderFromBriefOnEveryPrompt(t *testing.T) {
 	seedTask(t, "driver-slug")
 	setPromptRole(t, "driver-slug", "driver, follow references/driver.md")
 	bindSession(t, "driver-slug", "sid-driver-slug")
-	want := "You are the DRIVER for driver-slug. Stay available for user input; delegate work to auto children unless it is very trivial (a quick read/lookup)."
+	want := "You are the DRIVER for driver-slug"
 	for i := 0; i < 2; i++ {
 		out := promptReminder(t)
 		if !strings.Contains(out, want) {

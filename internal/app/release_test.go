@@ -182,7 +182,7 @@ func TestAppendStaleVersionHintStaleEmitsHint(t *testing.T) {
 	for _, want := range []string{
 		"flow-version-stale: v0.2.0",
 		"v0.1.0-alpha.3",
-		"§4.15",
+		"Upgrade flow",
 		"flow upgrade",
 		"Do not interrupt active work",
 	} {

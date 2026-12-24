@@ -364,6 +364,9 @@ func ownerStart(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	if rejectMutationTail(fs, args) {
+		return 2
+	}
 	// Accept flags after the slug too (`owner start <slug> --model m`):
 	// flag parsing stops at the first positional, so parse the rest again.
 	rest := fs.Args()
@@ -507,11 +510,6 @@ func roundDur(d time.Duration) string {
 
 // addOwner implements `flow add owner "<name>" --work-dir <p> --every <dur>`.
 func addOwner(args []string) int {
-	if len(args) == 0 || args[0] == "" {
-		fmt.Fprintln(os.Stderr, "error: add owner requires a name")
-		return 2
-	}
-	name := args[0]
 	fs := flagSet("add owner")
 	slugFlag := fs.String("slug", "", "short user-chosen slug (default: auto-generated from name)")
 	workDir := fs.String("work-dir", "", "absolute path to the owner's work directory (required)")
@@ -519,7 +517,8 @@ func addOwner(args []string) int {
 	every := fs.String("every", "", "fallback/max tick interval (heartbeat floor), e.g. 1h, 24h; default 24h — ticks self-pace via `flow owner next`")
 	mkdir := fs.Bool("mkdir", false, "create --work-dir if it does not exist")
 	model, effort := ownerModelFlags(fs)
-	if err := parseFlagsAfterName(fs, args); err != nil {
+	name, ok := parseAddName(fs, args)
+	if !ok {
 		return 2
 	}
 	if rc := checkOwnerModel("", *model, *effort); rc != 0 {

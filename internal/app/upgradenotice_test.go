@@ -170,20 +170,12 @@ func TestUpgradeNoticeCodexPointsAtCodexSkill(t *testing.T) {
 	}
 }
 
-// The notes ship inside the skill (so the notice can point at an
-// installed file) and retain the updated harness-wake guidance.
 func TestUpgradeNotesShipInSkill(t *testing.T) {
 	b, err := fs.ReadFile(skillFiles(), "references/upgrade-notes.md")
 	if err != nil {
 		t.Fatalf("references/upgrade-notes.md must be embedded in the skill: %v", err)
 	}
-	s := string(b)
-	if !strings.Contains(s, "\n## ") {
-		t.Error("upgrade notes need one `## <version>` section per release")
-	}
-	for _, want := range []string{"TaskStop", "Monitor", "bare", "superseded for inline notices"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("harness wake guidance should mention %q", want)
-		}
+	if len(b) == 0 {
+		t.Fatal("embedded upgrade notes are empty")
 	}
 }

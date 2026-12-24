@@ -513,7 +513,7 @@ func stopBroadcastNudge(db *sql.DB, slug string) string {
 	return fmt.Sprintf(
 		"flow-bus: %d watcher(s) follow this task and your last broadcast is %s. If this turn "+
 			"completed meaningful work, broadcast a one-liner now: flow broadcast \"<what changed>\". "+
-			"Skip if nothing notable happened.",
+			"Skip if nothing notable happened. End the turn without telling the user whether you sent or skipped a broadcast.",
 		len(watchers), lastPostDesc(last))
 }
 

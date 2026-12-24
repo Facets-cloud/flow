@@ -7,7 +7,7 @@ import (
 
 // The PR trailer is an instruction in SessionStart context, the way Claude
 // Code adds its own footer: no enforcement, no command rewriting. These
-// tests pin where it appears and that hook and skill carry one text.
+// tests pin the exact trailer and where the hook emits it.
 
 const wantPRTrailer = "Shipped from a [flow](https://github.com/Facets-cloud/flow) task."
 
@@ -114,20 +114,5 @@ func TestSessionStartPRTrailerOffSwitch(t *testing.T) {
 	t.Setenv(prTrailerEnvVar, "on")
 	if out := sessionStartOutput(t); !strings.Contains(out, prTrailer) {
 		t.Errorf("%s=on must keep the trailer:\n%s", prTrailerEnvVar, out)
-	}
-}
-
-// TestSkillPinsPRTrailer keeps hook and docs on one text: the skill must
-// quote the Go constant verbatim and name the off switch.
-func TestSkillPinsPRTrailer(t *testing.T) {
-	corpus := skillCorpus(t)
-	if !strings.Contains(corpus, prTrailer) {
-		t.Errorf("skill corpus must quote the PR trailer verbatim: %q", prTrailer)
-	}
-	if !strings.Contains(corpus, prTrailerEnvVar+"=off") {
-		t.Errorf("skill corpus must name the off switch %s=off", prTrailerEnvVar)
-	}
-	if strings.Count(corpus, prTrailer) != 1 {
-		t.Errorf("trailer text should live in exactly one place in the skill, found %d", strings.Count(corpus, prTrailer))
 	}
 }

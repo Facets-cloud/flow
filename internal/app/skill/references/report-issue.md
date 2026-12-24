@@ -7,8 +7,8 @@
 **Triggers:** the user says "report this", "file a bug", "open an issue",
 "raise this with the flow team" about flow itself or a flow connector. Also
 fires when YOU hit a clear flow bug (a `flow` command panics, contradicts
-this skill, or corrupts state) — then OFFER to report it via
-AskUserQuestion ("Report it" / "Not now"). Never draft or file unasked, and
+this skill, or corrupts state) — then OFFER to report it with the
+question tool when available ("Report it" / "Not now"). Never draft or file unasked, and
 never file without the human's explicit yes. A user mistake or a bug in the
 user's own project is not a flow bug — don't offer.
 
@@ -25,7 +25,7 @@ user's own project is not a flow bug — don't offer.
 1. **Gather** (run, don't guess):
    - `flow --version`
    - OS: `uname -sr`
-   - harness + version: `claude --version` or `codex --version`
+   - harness + version: the active harness version (Claude Code, Codex, prx or Antigravity)
    - `flow connector list` (connector bugs, or if connectors may be involved)
    - the exact command that failed, expected vs actual behavior
    - a minimal repro (fewest steps from a clean state)
@@ -57,7 +57,7 @@ user's own project is not a flow bug — don't offer.
    ### Environment
    - flow: <flow --version>
    - OS: <uname -sr>
-   - harness: <claude|codex> <version>
+   - harness: <active harness> <version>
    - connectors: <flow connector list, or "none">
 
    ### Logs (redacted)
@@ -67,7 +67,7 @@ user's own project is not a flow bug — don't offer.
    ~~~
 
 4. **Confirm.** Show the full draft (title + body + target repo) to the human,
-   then AskUserQuestion (header "File issue?"): **"File it"** / **"Edit"** /
+   then ask (header "File issue?"): **"File it"** / **"Edit"** /
    **"Don't file"**. On Edit, apply their changes and re-ask. On Don't file,
    stop (you may keep the draft as an update note if they want). Never file
    without "File it". In a headless/auto run with no human, never file —
@@ -79,4 +79,5 @@ user's own project is not a flow bug — don't offer.
      file it manually: `https://github.com/<repo>/issues/new`.
 6. **Record.** Save the issue URL (or "drafted, filed manually") as a progress
    note on the current task: `tasks/<slug>/updates/YYYY-MM-DD-reported-<kebab>.md`
-   (§4.5 format). If the bug blocks the task, also set `waiting_on` (§4.6).
+   using the format in "Save a progress note". If the bug blocks the task,
+   set `waiting_on` as described in "Waiting on someone".

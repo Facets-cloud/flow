@@ -16,13 +16,13 @@ of <repo>", "own <repo>'s bug-fixing", "run this on a loop".
 
 **Creating one — operational interview** (the charter is the *how-to-operate*
 manual). Ask one at a time: (1) **what it owns** (one sentence); (2) **where**
-(work_dir, §6 recipe); (3) **how to observe & act** — what to watch (PRs, CI,
+(see "Work directories"); (3) **how to observe & act** — what to watch (PRs, CI,
 prod health) and do when off-target, bootstrapping from CLAUDE.md / KB /
 workdir registry / `gh`, asking only the gaps; (4) **when to ask vs. act**;
 (5) **fallback interval** `--every` (optional, default 24h) — NOT a fixed
-schedule, just the heartbeat floor (ticks self-pace). Then `flow add owner
+schedule, just the fallback interval (a tick can schedule the next run sooner). Then `flow add owner
 "<name>" --work-dir <p> [--every <dur>] [--project <s>] [--slug <s>]`, write
-the manual into `charter.md` (Read stub once, then Write), and offer to `flow
+the manual into `charter.md` (read the stub before writing), and offer to `flow
 owner start <slug>`.
 
 **Model per owner.** `--model <m>` / `--effort <e>` on `flow add owner` pick
@@ -42,7 +42,7 @@ NOT inherit them: pass `--model`/`--effort` on their `flow do --auto` /
 - A task it parks for a human is **also tagged `question`** (assigned to the
   user) — a normal task, **never `--auto`**, surfacing in the user's queue.
 
-**Orchestrate, never execute inline.** A tick is *sessionless* and never
+**Orchestrate, never execute inline.** A tick has no ordinary task binding and never
 calls `flow done`, so work done directly is lost to the KB (no sweep, no
 transcript). Route EVERY piece of work through a unit that self-closes:
 **recurring → a playbook** (`flow run playbook <slug> --auto`), **one-time →
@@ -58,7 +58,7 @@ tasks`, which hides playbook runs); dispatch the needed runs/tasks/questions;
 **self-pace** the next wake (`flow owner next <slug> --in <dur> | --at
 <when>`); append a journal note (what it saw, dispatched-with-slugs, what to
 check next). The next tick starts blank and knows only the journal + task
-records. No AskUserQuestion, no blocking; conservative with
+records. No waiting for an answer; conservative with
 irreversible/outward actions unless the charter allows; never re-spawn an
 in-progress run.
 
@@ -73,12 +73,12 @@ runs / questions); `flow owner list` (all owners + next tick).
 
 **Waking on demand / the first tick.** Scheduled ticks fire automatically,
 but `flow owner tick <slug>` runs one **now** — interactive by default
-(spawns a tab the user drives; MAY use AskUserQuestion, can refine the
+(spawns a tab the user drives; can ask the user, can refine the
 charter live); `--auto` runs it headless. It's an extra tick, doesn't disturb
 the schedule. **Strongly prefer an interactive FIRST tick:** when an owner
-shows `last tick: (never)`, offer (via AskUserQuestion) to run it
+shows `last tick: (never)`, offer (via question tool) to run it
 interactively so the user navigates the agent and tunes the charter before it
-runs unattended (like playbook first-run capture, §4.13). Then let the
+runs unattended (like playbook first-run capture, Run and update playbooks). Then let the
 scheduler take over.
 
 **Event-driven owners (advanced; default is poll-based).** By default an
@@ -97,22 +97,22 @@ tick dispatches a one-time task and exits:
   `flow owner tick <slug> --auto` for a **focused tick**, then close the task
   with `flow done` before exiting.
 - The triggered tick reads the journal (its normal step 3), sees the focus
-  note, acts on it, and re-sleeps at its normal cadence. (`flow owner tick
-  --auto` is overlap-guarded, so an event trigger that races a scheduled tick
-  won't double-fire.)
+  note and acts on it. The overlap guard protects a live tick only.
+  Leave the focus note actionable if a later tick needs to pick it up.
 
 This gives both modes from one primitive: cheap spaced **polling** by
 default, an event-driven **focused tick** on demand — without keeping a mind
 alive between events. Give the reminder an expiry that fits the event window.
 
-**Lifecycle:** `start` begins ticking; `pause` stops but keeps state (resume
+**Lifecycle:** `start` marks the first tick due for the next scheduler pass.
+`pause` stops but keeps state (resume
 with `start`); `flow owner retire <slug>` stops it (retired+archived — no
 longer ticks, off the default list, but charter/journal/owned-tasks
 preserved). Retire is reversible: `flow owner start <slug>` reactivates a
 paused OR retired owner (it un-archives and schedules a tick now). For a
 truly permanent removal, `--delete` hard-removes the row +
 `owners/<slug>/` dir (use instead of editing the DB; owned tasks survive).
-Confirm retire/delete via AskUserQuestion (`--delete` is destructive). Edit
+Confirm retire/delete (`--delete` is destructive). Edit
 the charter directly at `owners/<slug>/charter.md`.
 
 **Ensuring the tick scheduler (host setup, once per machine).** flow has **no
@@ -138,14 +138,14 @@ owner tick-due` ~every 60s:
   crontab.
 
 It's **opt-in** (owners then run unattended until paused/unloaded) — offer
-via AskUserQuestion; never install silently. Re-verify/respawn whenever the
+and wait for approval; never install silently. Re-verify/respawn whenever the
 user touches owners. **Stop all:** unload the plist; **stop one:** `flow
 owner pause`.
 
 **Anti-patterns:**
 - **Don't auto-create owners** — explicit request only (they run unattended).
-- **Don't let a tick execute work inline** — sessionless, no sweep/transcript;
+- **Don't let a tick execute work inline** — no task binding or task close-out;
   orchestrate via playbook/task runs that self-close.
 - **Don't `--auto` a `question`-tagged task** — it's for the human.
-- **Don't invoke `flow __owner-tick` / `flow owner tick-due` by hand** —
-  scheduler internals.
+- Use `flow owner tick` for ordinary manual ticks. Use `tick-due` manually
+  only for an authorized scheduler diagnostic.

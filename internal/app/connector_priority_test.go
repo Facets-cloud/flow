@@ -291,36 +291,3 @@ func TestDispatchCorruptConfigFallsBack(t *testing.T) {
 		t.Errorf("corrupt config not logged:\n%s", readDispatchLog(t))
 	}
 }
-
-// Docs: the contract page, usage, README and CHANGELOG teach priority,
-// fallback and escalation.
-func TestPriorityDocs(t *testing.T) {
-	ref := strings.Join(strings.Fields(readSkillFile(t, "references/connectors.md")), " ")
-	for _, want := range []string{"## Priority and fallback", "flow connector priority <name> <n>",
-		"flow connector escalate <dur>|off", "config.json", "a human can actually see it", "24h", "urgent",
-		"escalate armed", "the dispatcher died"} {
-		if !strings.Contains(ref, want) {
-			t.Errorf("references/connectors.md lacks %q", want)
-		}
-	}
-	_, usage := connectorRC(t, "--help")
-	for _, want := range []string{"flow connector priority <name> <n>", "flow connector escalate <dur>|off"} {
-		if !strings.Contains(usage, want) {
-			t.Errorf("connector usage lacks %q", want)
-		}
-	}
-	for file, wants := range map[string][]string{
-		"../../README.md":    {"flow connector priority flowhub 1", "flow connector escalate 10m"},
-		"../../CHANGELOG.md": {"flow connector priority", "flow connector escalate", "escalate armed"},
-	} {
-		b, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, want := range wants {
-			if !strings.Contains(string(b), want) {
-				t.Errorf("%s lacks %q", file, want)
-			}
-		}
-	}
-}

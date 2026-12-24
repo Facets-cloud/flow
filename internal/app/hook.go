@@ -213,24 +213,31 @@ func sessionStartBody(payload hookPayload) string {
 	// (an instruction, not an enforcement; FLOW_PR_TRAILER=off drops it).
 	pageCtx += prTrailerBlock()
 
+	modeGuide := "Follow Session modes and decisions for unclear brief sections. With a person present, ask using a question tool or chat. In an auto run, decide within the brief and report blockers that require human authority."
+	kbGuide := "the skill’s Knowledge-base facts section."
+	guideStep := "load the `flow` skill — " + flowSkillHow() + ". That skill is your " +
+		"operating manual for this session: it defines the bootstrap contract, " +
+		"the workflows for starting/saving/logging/archiving work, KB scoop " +
+		"discipline, and scope for unattended or playbook work."
+	if isAutoRunSession(bound) && bound.Kind != "playbook_run" {
+		guideStep = helperGuideStep() + "."
+		modeGuide = "Decide within the brief and report blockers that require human authority."
+		kbGuide = "references/templates.md beside the helper guide."
+	}
 	instructions := fmt.Sprintf(
 		"You are running inside a flow execution session for task %q. "+
 			"Before doing anything else in this turn, re-load your task context — "+
 			"the brief and update files may have been edited since your previous "+
 			"session. Do these in order: "+
-			"(1) load the `flow` skill — "+flowSkillHow()+". That skill is your "+
-			"operating manual for this session: it defines the bootstrap contract, "+
-			"the workflows for starting/saving/logging/archiving work, KB scoop "+
-			"discipline, and the scope-creep detection that keeps unrelated work "+
-			"from landing in the wrong task. "+
+			"(1) "+guideStep+" "+
 			"(2) run `flow show task` and read the file at the "+
 			"`brief:` path AND every file listed under `updates:`; "+
 			"(3) if a project is listed on the task, run `flow show project <that-slug>` "+
-			"and read its brief and updates too; "+
+			"and read its brief and the last 3 project updates listed. Search the full update list by topic and read any older notes the task needs. Before departing from an earlier decision, search older project notes and read the relevant decision; "+
 			"(4) read "+repoInstructionFiles+" in your work_dir and any nested ones under "+
 			"subdirectories you plan to modify. "+
 			"Only then proceed with the user's request. "+
-			"If any brief section is blank or unclear, ASK — do not infer. "+
+			modeGuide+" "+
 			"The `kb:` section of `flow show task` lists the knowledge-base files "+
 			"(durable facts about the user, org, products, processes, business). "+
 			"DO NOT read these eagerly on every turn — lazy-load only when the current "+
@@ -238,7 +245,7 @@ func sessionStartBody(payload hookPayload) string {
 			"you don't recognize, a question about who someone is, a request for org context). "+
 			"Throughout the session, if the user shares a durable fact about themselves, "+
 			"the org, products, processes, or business, append it to the matching kb "+
-			"file on the fly — no permission needed — per the flow skill's §4.10.",
+			"file on the fly — no permission needed — as described in "+kbGuide,
 		slug,
 	)
 
@@ -266,14 +273,10 @@ func agySandboxHint() string {
 // auto children instead of waiting to be told "flow auto" each time.
 // Full recipe: skill references/delegation.md.
 func driverDelegationBlock() string {
-	return " flow driver delegation: you may carve smaller " +
-		"deterministic subtasks off to headless auto children instead of doing them inline: " +
-		"scans, audits, fact-finding, repro debugging, bulk/mechanical passes, fix + PR + test " +
-		"with the PR binary. Keep inline with the user: design, ASCII diagrams, decisions, quick " +
-		"answers. Live/prod changes: the child plans and gates only; you apply them with the user. " +
+	return " flow driver delegation: coordinate and delegate development. Live or production changes are planned by the helper and applied by you with the user. " +
 		"How: write a brief (goal, where, Done when, gates, report via flow message, never block waiting " +
-		"for a reply (it reaches your inbox; pop it when a flow-bus notice surfaces it)) then `flow auto \"<name>\" --slug <s> --brief <file>` (or --brief - " +
-		"from stdin). Do not ask first: announce \"spawning auto child: <slug>\" and continue. " +
+		"for a reply (it reaches your inbox; act on inline mail and pop only when a notice asks)) then `flow auto \"<name>\" --slug <s> --brief <file>` (or --brief - " +
+		"from stdin). Do not ask first: list running work by its plain name. " +
 		"Prefer this over the harness's built-in Agent/subagent tool for multi-step work. When " +
 		"the child messages you, verify its result (it names its update note) before reporting " +
 		"to the user. Children cannot spawn grandchildren. Recipe: flow skill references/delegation.md." +
@@ -297,7 +300,7 @@ func appendStaleVersionHint() string {
 	}
 	return fmt.Sprintf(
 		" flow-version-stale: %s — the running flow binary is %s but a newer release is available. "+
-			"When natural, offer the user an upgrade (`flow upgrade`) per skill §4.15 (Upgrade flow itself). "+
+			"When natural, offer the user an upgrade (`flow upgrade`) per the skill’s Upgrade flow section. "+
 			"Do not interrupt active work to push this; surface it at a pause.",
 		latest, Version,
 	)
@@ -362,13 +365,10 @@ func ambientSkillHint() string {
 		"days, and maintains a central knowledge base of durable facts about them, " +
 		"their org, and their work. Their tasks, projects, and KB already exist. " +
 		"Load the `flow` skill now — " + flowSkillHow() + " — and let it run alongside the " +
-		"conversation. When the user states work they want done in this session, start a task " +
-		"via flow FIRST; brainstorm inside it (brainstorming, planning and debugging skills run inside " +
-		"the task). Follow the skill's §4.2 \"Start a driver\": one interaction asking the goal (if " +
-		"unstated) and which project it belongs to (AskUserQuestion if your harness has it, else ask in " +
-		"chat), route to an existing flow task only when its goal really matches, else create one and " +
-		"bind this session to it. The user's work belongs in flow — don't silently proceed in an " +
-		"unbound transcript. A one-off question needs no task. " +
+		"conversation. Use the first decision in the skill. Answer questions from the current folder. " +
+		"Set up a task only for delegated work or requested tracking. " +
+		"Look up the project and any existing flow task first; use a question tool if available " +
+		"for remaining choices. In replies, use plain work names and outcomes. " +
 		"\n\n" +
 		"If the user's message uses unfamiliar terminology — an internal codename, a " +
 		"person, a customer, a product line, a tool you don't recognize — consult " +
@@ -378,7 +378,7 @@ func ambientSkillHint() string {
 		"this conversation alone are very likely already documented there — and not " +
 		"only in active work: when the reference points at past work, also consult " +
 		"done and archived tasks/projects (which need explicit `--status done` / " +
-		"`--include-archived` flags on the list commands). The skill's §4.10 governs " +
+		"`--include-archived` flags on the list commands). The skill's Knowledge-base facts section covers " +
 		"how to lazy-load these without reading them eagerly every turn."
 	return hint + appendStaleVersionHint() + busHumanPendingNotice()
 }
@@ -485,14 +485,12 @@ func cmdHookUserPromptSubmit(args []string) int {
 	if isDriverSlug(t.Slug) {
 		role = " [driver]"
 	}
-	anchor := fmt.Sprintf(
-		"flow session → task %q (%s)%s. Per §4.11/§4.7: if this prompt is "+
-			"unrelated work, offer a new task; if it signals the task is done, "+
-			"offer to close it out. Else proceed silently.",
-		t.Name, t.Slug, role,
-	)
+	anchor := fmt.Sprintf("flow session → task %q (%s)%s.", t.Name, t.Slug, role)
 	if isDriverSession(t) {
+		anchor += " New work is this driver's next goal. Close only after all goals are finished."
 		pageCtx += "\n" + fmt.Sprintf(driverPromptReminder, t.Slug)
+	} else {
+		anchor += " Stay within the brief."
 	}
 	return emitHookContext("UserPromptSubmit", restart+anchor+pageCtx)
 }

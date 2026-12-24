@@ -2,15 +2,12 @@
 
 > Loaded on demand from the flow skill's resident core (SKILL.md). This file holds the full workflow; the core keeps a one-line trigger pointing here.
 
-### 4.15 Upgrade flow itself
+### 4.15 Upgrade flow
 
-**Triggers:** "update flow", "upgrade flow", "is there a new version
-of flow", "new flow version", "what version am I on", "what's the
-latest flow", "flow is stale", a bare `flow --version` typed as
-command-like input. Also fires when the SessionStart hook reports
-`flow-version-stale: <new-version>` in its additionalContext — when
-you see that signal, proactively offer the upgrade via
-`AskUserQuestion`.
+Use this for an explicit upgrade, rollback or a `flow-version-stale:`
+notice. A version lookup needs only `flow --version`. A release check uses
+`flow upgrade --check`. Confirm a rollback and a temporary update hold
+together before applying either.
 
 **How flow upgrades itself.** The SessionStart hook checks GitHub
 releases at most once a day. When a newer release exists, flow
@@ -21,8 +18,8 @@ renames the new one over the binary. The next flow
 command refreshes the skill and the hooks. So the
 `flow-version-stale:` signal appears only when this automatic upgrade
 cannot run or its last attempt failed. The log is
-`~/.flow/self-upgrade.log`; the last result is
-`~/.flow/.self-upgrade.json`.
+`self-upgrade.log` under the configured flow root; the last result is
+`.self-upgrade.json` beside it.
 
 **Recipe (same on macOS and Linux):**
 
@@ -41,7 +38,7 @@ cannot run or its last attempt failed. The log is
 3. **install.sh fallback.** The canonical install/upgrade procedure is
    `INSTALL.md` in the repo
    (`https://raw.githubusercontent.com/Facets-cloud/flow/main/INSTALL.md`).
-   Read it with `WebFetch`/`Read`; do not invent download URLs. The
+   Read it with available web or file tools; do not invent download URLs. The
    short version: re-running the one-line installer upgrades in place:
    ```
    curl -fsSL https://raw.githubusercontent.com/Facets-cloud/flow/main/install.sh | sh
@@ -56,7 +53,8 @@ cannot run or its last attempt failed. The log is
    re-wire the supported hooks for every present harness
    (Claude: the flow plugin files inside `~/.claude/skills/flow/`, never
    `~/.claude/settings.json`; Codex: `$CODEX_HOME/hooks.json`, default
-   `~/.codex`; `--harness claude|codex|prx|antigravity` limits it to one). (The auto-upgrade path runs the same
+   `~/.codex`). Use `--harness` to limit the refresh to Claude Code
+   (`claude`), Codex (`codex`), Praxis (`prx`), or Antigravity (`antigravity`). (The auto-upgrade path runs the same
    refresh on the next `flow` invocation, but explicit is better and
    surfaces any errors immediately.) The implicit refresh only moves
    forward: it never runs when `FLOW_NO_AUTO_UPGRADE` is set, never
@@ -80,7 +78,7 @@ cannot run or its last attempt failed. The log is
 - The last attempt failed (no network, a GitHub rate limit, a bad
   checksum, or a download that does not run or reports another
   version); flow waits 24 hours before it tries the same release
-  again. Read `~/.flow/self-upgrade.log`.
+  again. Read `self-upgrade.log` under the configured flow root.
 
 **Roll back an upgrade.** Every upgrade (automatic or `flow upgrade`)
 keeps the binary it replaced as `flow.prev` in the same folder. If the

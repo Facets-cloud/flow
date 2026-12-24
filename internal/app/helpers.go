@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"flow/internal/flowdb"
+	"flow/internal/harness"
 	"fmt"
 	"os"
 	"strings"
@@ -39,6 +40,25 @@ func currentSessionID() string {
 func currentSessionTask(db *sql.DB) (*flowdb.Task, error) {
 	return flowdb.TaskBySessionID(db, currentSessionID())
 }
+
+// unboundAgentChat distinguishes a chat from terminal and Flow-owned runs.
+func unboundAgentChat(bound *flowdb.Task) bool {
+	if bound != nil || isAutoRunSession(bound) || os.Getenv(ownerTickEnvVar) != "" {
+		return false
+	}
+	h := ambientHarness()
+	if h == nil {
+		return false
+	}
+	switch h.Name() {
+	case harness.NameClaude, harness.NameCodex, harness.NameAntigravity:
+		return true
+	default:
+		return false
+	}
+}
+
+const bindChatHint = `Connect this chat first: run flow add task "Current chat", then flow do --here <slug> using the slug it prints. Then retry.`
 
 // isNoBindingErr is a small predicate for the dispatch-session case.
 // Callers use it to differentiate "no current binding" from real
@@ -91,6 +111,10 @@ func startsWithHelp(args []string) bool {
 // parseFlagsAfterName lets a required name or ref be followed by flags.
 // A leading help flag goes straight to the flag set to print usage.
 func parseFlagsAfterName(fs *flag.FlagSet, args []string) error {
+	if args[0] == "--" {
+		fmt.Fprintf(os.Stderr, "usage: flow %s <name or ref> [flags] (put the name or ref first)\n", fs.Name())
+		return flag.ErrHelp
+	}
 	if startsWithHelp(args) {
 		return fs.Parse(args)
 	}
@@ -115,10 +139,17 @@ func parseFlagsWithRefHelp(fs *flag.FlagSet, args []string) error {
 // consumedFlagTerminator walks only the prefix parsed by flag.FlagSet, so a
 // literal "--" used as a flag value does not count as a terminator.
 func consumedFlagTerminator(fs *flag.FlagSet, prefix []string) bool {
+	return flagTerminatorIndex(fs, prefix) < len(prefix)
+}
+
+func flagTerminatorIndex(fs *flag.FlagSet, prefix []string) int {
 	for i := 0; i < len(prefix); i++ {
 		arg := prefix[i]
 		if arg == "--" {
-			return true
+			return i
+		}
+		if !strings.HasPrefix(arg, "-") {
+			continue
 		}
 		name := strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")
 		if strings.Contains(name, "=") {
@@ -130,6 +161,15 @@ func consumedFlagTerminator(fs *flag.FlagSet, prefix []string) bool {
 				i++
 			}
 		}
+	}
+	return len(prefix)
+}
+
+// Reject surplus literal arguments before a second flag parse can apply them.
+func rejectMutationTail(fs *flag.FlagSet, args []string) bool {
+	if fs.NArg() > 1 && consumedFlagTerminator(fs, args[:len(args)-fs.NArg()]) {
+		fmt.Fprintf(os.Stderr, "usage: flow %s [flags] <ref> (put flags before --)\n", fs.Name())
+		return true
 	}
 	return false
 }
