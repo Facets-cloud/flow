@@ -16,7 +16,7 @@ func bindTestSession(t *testing.T, sid string) {
 	for _, k := range []string{
 		"CLAUDE_CODE_SESSION_ID",
 		"CODEX_THREAD_ID",
-		"PRX_SESSION_ID",
+		"PRAXIS_SESSION_ID",
 		"ANTIGRAVITY_CONVERSATION_ID",
 	} {
 		t.Setenv(k, "")
@@ -336,6 +336,46 @@ func TestAutoBootstrapPromptIncludesProgress(t *testing.T) {
 			}
 			if tc.parentSlug != "" && !strings.Contains(p, "flow message user/"+tc.parentSlug) {
 				t.Errorf("parented prompt lost parent message instruction:\n%s", p)
+			}
+		})
+	}
+}
+
+func TestCmdProgressRejectsMultilineNotes(t *testing.T) {
+	root, db := showListEditDB(t)
+	insertTask(t, db, "multiline-task", "Multiline Task", "in-progress", "medium", filepath.Join(root, "repo"), nil)
+
+	sid := fakeSessionID("multiline-task")
+	if _, err := db.Exec(`UPDATE tasks SET session_id = ? WHERE slug = 'multiline-task'`, sid); err != nil {
+		t.Fatal(err)
+	}
+	bindTestSession(t, sid)
+
+	badNotes := []struct {
+		name string
+		note string
+	}{
+		{name: "newline", note: "building\ncards"},
+		{name: "carriage return newline", note: "building\r\ncards"},
+		{name: "tab", note: "building\tcards"},
+	}
+
+	for _, tc := range badNotes {
+		t.Run(tc.name, func(t *testing.T) {
+			if rc := cmdProgress([]string{"50", tc.note}); rc != 2 {
+				t.Errorf("cmdProgress with note %q = %d, want 2", tc.note, rc)
+			}
+
+			got, err := flowdb.GetTask(db, "multiline-task")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got.Progress.Valid {
+				t.Errorf("invalid note mutated progress: got %d, want NULL", got.Progress.Int64)
+			}
+			if got.ProgressNote.Valid {
+				t.Errorf("invalid note mutated progress_note: got %q, want NULL", got.ProgressNote.String)
 			}
 		})
 	}

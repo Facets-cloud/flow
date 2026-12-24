@@ -38,12 +38,19 @@ func cmdProgress(args []string) int {
 	var note any
 	var noteStr string
 	if len(rest) == 2 {
-		if strings.TrimSpace(rest[1]) == "" {
+		noteStr = strings.TrimSpace(rest[1])
+
+		if noteStr == "" {
 			fmt.Fprintln(os.Stderr, "error: progress note cannot be empty or whitespace-only")
 			return 2
 		}
-		note = rest[1]
-		noteStr = rest[1]
+
+		if strings.ContainsAny(noteStr, "\r\n\t") {
+			fmt.Fprintln(os.Stderr, "error: progress note must be a single line without tabs")
+			return 2
+		}
+
+		note = noteStr
 	}
 
 	db, err := openBusDB()
