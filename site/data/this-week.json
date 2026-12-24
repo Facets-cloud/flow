@@ -1,40 +1,41 @@
 {
   "counts": {
     "asks_to_human": 0,
-    "children": 50,
-    "dead": 2,
-    "done": 48,
-    "messages_between_tasks": 156,
-    "notes": 147,
-    "refs": 25,
+    "children": 44,
+    "dead": 4,
+    "done": 44,
+    "messages_between_tasks": 102,
+    "notes": 154,
+    "refs": 21,
     "running": 1,
-    "tasks": 54
+    "tasks": 49
   },
   "dead_reasons": {
     "rate limited": 1,
-    "unclassified": 1
+    "unclassified": 2,
+    "waited on a login": 1
   },
-  "generated_at": "2026-12-23T11:30:21+05:30",
+  "generated_at": "2026-12-24T11:30:23+05:30",
   "leaves_behind": [
     {
       "items": 0,
       "name": "brief.md",
-      "tasks": 54
-    },
-    {
-      "items": 148,
-      "name": "updates/",
-      "tasks": 54
-    },
-    {
-      "items": 195,
-      "name": "auto-runs/",
       "tasks": 49
     },
     {
-      "items": 124,
+      "items": 155,
+      "name": "updates/",
+      "tasks": 49
+    },
+    {
+      "items": 209,
+      "name": "auto-runs/",
+      "tasks": 48
+    },
+    {
+      "items": 129,
       "name": "other files",
-      "tasks": 8
+      "tasks": 9
     },
     {
       "items": 60,
@@ -516,8 +517,20 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-12-23-06-00",
+      "slug": "site-daily--2026-12-24-06-00",
       "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 4,
+      "refs": [
+        269
+      ],
+      "shown": true,
+      "slug": "reminders-block",
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -525,11 +538,76 @@
       "dead_reason": null,
       "notes": 1,
       "refs": [
-        262,
-        264,
-        265
+        268
       ],
       "shown": true,
+      "slug": "bx-no-driver",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-pr116-install",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 4,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-pr116-rereview",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "dead",
+      "child": true,
+      "dead_reason": "unclassified",
+      "notes": 1,
+      "refs": [
+        106,
+        107,
+        109,
+        116
+      ],
+      "shown": true,
+      "slug": "iop-pr116-review",
+      "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 3,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-driver-mail-pr",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        257
+      ],
+      "shown": true,
+      "slug": "site-daily--2026-12-23-06-00",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 4,
+      "refs": [],
+      "shown": false,
       "slug": "coderabbit-replies",
       "status": "done"
     },
@@ -549,7 +627,7 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 2,
+      "notes": 4,
       "refs": [],
       "shown": false,
       "slug": "iop-rereview",
@@ -561,7 +639,6 @@
       "dead_reason": null,
       "notes": 1,
       "refs": [
-        95,
         113,
         114
       ],
@@ -633,7 +710,7 @@
         109,
         114
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-review-acks",
       "status": "done"
     },
@@ -641,7 +718,7 @@
       "auto_run_status": null,
       "child": true,
       "dead_reason": null,
-      "notes": 6,
+      "notes": 15,
       "refs": [],
       "shown": false,
       "slug": "iop-pr-review",
@@ -700,16 +777,16 @@
       "status": "done"
     },
     {
-      "auto_run_status": "completed",
+      "auto_run_status": "dead",
       "child": true,
-      "dead_reason": null,
-      "notes": 45,
+      "dead_reason": "waited on a login",
+      "notes": 46,
       "refs": [
         41
       ],
       "shown": true,
       "slug": "skill-sim",
-      "status": "done"
+      "status": "in-progress"
     },
     {
       "auto_run_status": "completed",
@@ -799,7 +876,7 @@
       "refs": [
         257
       ],
-      "shown": true,
+      "shown": false,
       "slug": "site-daily--2026-12-21-06-00",
       "status": "done"
     },
@@ -811,7 +888,7 @@
       "refs": [
         257
       ],
-      "shown": true,
+      "shown": false,
       "slug": "site-daily--2026-12-20-06-00",
       "status": "done"
     },
@@ -982,134 +1059,6 @@
       "refs": [],
       "shown": false,
       "slug": "review-nits",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 4,
-      "refs": [],
-      "shown": false,
-      "slug": "flow-stop-pr2b2",
-      "status": "done"
-    },
-    {
-      "auto_run_status": null,
-      "child": true,
-      "dead_reason": null,
-      "notes": 0,
-      "refs": [],
-      "shown": false,
-      "slug": "help-28",
-      "status": "backlog"
-    },
-    {
-      "auto_run_status": null,
-      "child": true,
-      "dead_reason": null,
-      "notes": 0,
-      "refs": [],
-      "shown": false,
-      "slug": "help-27",
-      "status": "backlog"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 4,
-      "refs": [],
-      "shown": false,
-      "slug": "trust-preflight-pr3",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 5,
-      "refs": [],
-      "shown": false,
-      "slug": "bg-tmux-pr2a",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        151,
-        237
-      ],
-      "shown": false,
-      "slug": "trust-parity-study",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "codex-bg-plan",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "codex-bg-research",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 3,
-      "refs": [
-        241
-      ],
-      "shown": false,
-      "slug": "wake-pr1",
-      "status": "done"
-    },
-    {
-      "auto_run_status": null,
-      "child": true,
-      "dead_reason": null,
-      "notes": 2,
-      "refs": [],
-      "shown": false,
-      "slug": "flow-monitors-wake",
-      "status": "in-progress"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "flow-session-stop-build",
-      "status": "done"
-    },
-    {
-      "auto_run_status": null,
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        88,
-        240
-      ],
-      "shown": false,
-      "slug": "flow-session-stop",
       "status": "done"
     }
   ],
