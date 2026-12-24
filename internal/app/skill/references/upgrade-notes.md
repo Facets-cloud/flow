@@ -20,6 +20,10 @@ commands when covered by its command approval rules.
   reminder for a target that has never had a Flow session. If Flow cannot
   resume a task when a reminder fires, it sends the reason to the human inbox.
 
+## Unreleased
+
+- OpenCode sessions receive Flow session-start and per-prompt context through the flow-owned `flow-context` plugin installed with the skill.
+
 ## v0.1.12
 
 - `flow broadcast` prints nothing when nobody watches the task.
