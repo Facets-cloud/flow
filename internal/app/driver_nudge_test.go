@@ -100,6 +100,7 @@ func TestDriverNudgeCountsWorkAndSkipsHandoffs(t *testing.T) {
 	}
 	for _, launch := range []struct{ tool, cmd string }{
 		{"Bash", "cd /tmp && /usr/local/bin/flow auto child"}, {"Bash", "flow do --auto child"}, {"Agent", ""},
+		{"Bash", `flow do --auto "--here" child`}, {"Bash", `flow do '--here' --auto child`},
 	} {
 		hookRun(t, upsPayload("sid-nudge", "continue"), cmdHookUserPromptSubmit)
 		driverTool(t, "launch", launch.tool, launch.cmd, "")

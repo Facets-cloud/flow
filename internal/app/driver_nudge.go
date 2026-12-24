@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -120,12 +119,19 @@ func driverShellWork(command string) (work, handoff bool) {
 			if words[0] == "flow" && len(words) > 1 {
 				switch words[1] {
 				case "do":
-					if slices.ContainsFunc(strings.Fields(segment), func(word string) bool {
-						return strings.Trim(word, `"'`) == "--here"
-					}) {
-						continue
+					here := false
+					for _, word := range strings.Fields(segment) {
+						switch strings.Trim(word, `"'`) {
+						case "--auto":
+							return false, true
+						case "--here":
+							here = true
+						}
 					}
-					return false, true
+					if !here {
+						return false, true
+					}
+					continue
 				case "auto", "run":
 					return false, true
 				case "status", "harness-status", "inbox", "init", "skill", "hook", "show", "list", "watch":
