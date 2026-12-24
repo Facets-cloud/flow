@@ -345,8 +345,14 @@ func TestCmdProgressRejectsMultilineNotes(t *testing.T) {
 	root, db := showListEditDB(t)
 	insertTask(t, db, "multiline-task", "Multiline Task", "in-progress", "medium", filepath.Join(root, "repo"), nil)
 
+	const originalUpdatedAt = "2026-01-01T00:00:00Z"
+
 	sid := fakeSessionID("multiline-task")
-	if _, err := db.Exec(`UPDATE tasks SET session_id = ? WHERE slug = 'multiline-task'`, sid); err != nil {
+	if _, err := db.Exec(`
+		UPDATE tasks
+		SET session_id = ?, progress = 25, progress_note = 'existing milestone', updated_at = ?
+		WHERE slug = 'multiline-task'`,
+		sid, originalUpdatedAt); err != nil {
 		t.Fatal(err)
 	}
 	bindTestSession(t, sid)
@@ -358,6 +364,12 @@ func TestCmdProgressRejectsMultilineNotes(t *testing.T) {
 		{name: "newline", note: "building\ncards"},
 		{name: "carriage return newline", note: "building\r\ncards"},
 		{name: "tab", note: "building\tcards"},
+		{name: "escape", note: "building\x1b[31mcards"},
+		{name: "vertical tab", note: "building\vcards"},
+		{name: "form feed", note: "building\fcards"},
+		{name: "unicode line separator", note: "building\u2028cards"},
+		{name: "unicode paragraph separator", note: "building\u2029cards"},
+		{name: "null byte", note: "building\x00cards"},
 	}
 
 	for _, tc := range badNotes {
@@ -371,11 +383,16 @@ func TestCmdProgressRejectsMultilineNotes(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if got.Progress.Valid {
-				t.Errorf("invalid note mutated progress: got %d, want NULL", got.Progress.Int64)
+			if !got.Progress.Valid || got.Progress.Int64 != 25 {
+				t.Errorf("invalid note changed progress: got %+v, want 25", got.Progress)
 			}
-			if got.ProgressNote.Valid {
-				t.Errorf("invalid note mutated progress_note: got %q, want NULL", got.ProgressNote.String)
+			if !got.ProgressNote.Valid || got.ProgressNote.String != "existing milestone" {
+				t.Errorf("invalid note changed progress_note: got %+v, want %q",
+					got.ProgressNote, "existing milestone")
+			}
+			if got.UpdatedAt != originalUpdatedAt {
+				t.Errorf("invalid note changed updated_at: got %q, want %q",
+					got.UpdatedAt, originalUpdatedAt)
 			}
 		})
 	}

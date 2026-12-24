@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 const progressUsage = `usage: flow progress <percentage> ["<short description>"]`
@@ -45,7 +46,9 @@ func cmdProgress(args []string) int {
 			return 2
 		}
 
-		if strings.ContainsAny(noteStr, "\r\n\t") {
+		if strings.IndexFunc(noteStr, func(r rune) bool {
+			return unicode.IsControl(r) || r == '\u2028' || r == '\u2029'
+		}) >= 0 {
 			fmt.Fprintln(os.Stderr, "error: progress note must be a single line without tabs")
 			return 2
 		}
