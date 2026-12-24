@@ -8,6 +8,7 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
+- Bound driver chats get the same driver guidance at session start and on each prompt. Auto runs and playbook runs are told to stay within their brief.
 - Driver replies end with a "Reminders set by flow" block when the chat has active reminders beyond those shown under "Waiting on". Use a conditional reminder with an expiry for checkable waits.
 - Drivers hand off all self-contained work, including small fixes, and answer questions directly.
 - If a helper exits with its task open, check `flow remind list --task <slug>` for a pending reminder before restarting it.

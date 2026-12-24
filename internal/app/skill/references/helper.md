@@ -1,6 +1,6 @@
 # Unattended helpers
 
-Do the work in your brief. Read the task, updates and repository instructions as the startup prompt directs. Decide within the brief and report a blocker if you need authority or access it does not provide. Verify the result. Do not start another helper or an inbox listener.
+Do the work in your brief. Read the task, updates and repository instructions as the startup prompt directs. Decide within the brief and report a blocker if you need authority or access it does not provide. Verify the result. Do not start another helper or an inbox listener. Use Flow commands for state changes. Never edit `flow.db` directly.
 
 Report milestones, completion and blockers with `flow message user/<parent> "<report>"`. Use the address and fallback in the startup prompt. Act on inline mail. Pop in the foreground only when asked.
 

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,14 +54,42 @@ func TestDriverPromptReminderWhenTaskHasChildren(t *testing.T) {
 	}
 }
 
-func TestPlainTaskGetsNoDriverPromptReminder(t *testing.T) {
-	setupFlowRoot(t)
-	seedTask(t, "plain-slug")
-	setPromptRole(t, "plain-slug", "worker")
-	bindSession(t, "plain-slug", "sid-plain-slug")
-	out := promptReminder(t)
-	if strings.Contains(out, "You are the DRIVER for plain-slug.") {
-		t.Errorf("plain task got a driver reminder:\n%s", out)
+func TestDriverPromptReminderMatchesSessionStart(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		wantDriver bool
+	}{
+		{name: "plain", wantDriver: true},
+		{name: "auto"},
+		{name: "playbook"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupFlowRoot(t)
+			slug := "bound-task"
+			seedTask(t, slug)
+			bindSession(t, slug, "sid-bound-task")
+			if tc.name == "plain" {
+				writeTaskBriefDM(t, slug, agreedBrief)
+			} else {
+				setPromptRole(t, slug, "driver")
+			}
+			if tc.name == "auto" {
+				t.Setenv(autoRunEnvVar, slug)
+			}
+			if tc.name == "playbook" {
+				db := openFlowDB(t)
+				if _, err := db.Exec("UPDATE tasks SET kind='playbook_run' WHERE slug=?", slug); err != nil {
+					t.Fatal(err)
+				}
+			}
+			prompt := promptReminder(t)
+			if got := strings.Contains(prompt, fmt.Sprintf(driverPromptReminder, slug)); got != tc.wantDriver {
+				t.Errorf("driver reminder = %v, want %v: %s", got, tc.wantDriver, prompt)
+			}
+			if got := strings.Contains(prompt, "Stay within the brief."); got == tc.wantDriver {
+				t.Errorf("brief-only anchor = %v, want %v: %s", got, !tc.wantDriver, prompt)
+			}
+		})
 	}
 }
 
