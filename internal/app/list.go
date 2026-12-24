@@ -270,6 +270,7 @@ func listTasksCmd(args []string) int {
 		"age_days", "due_in_days", "due_label",
 		"stale", "stale_days", "waiting_on", "assignee", "live",
 		"auto_run", "auto_run_pid", "archived", "tags", "state", "state_detail",
+		"progress", "progress_note",
 	}
 	if *showHarness {
 		headers = append(headers, "HARNESS")
@@ -370,6 +371,13 @@ func listTasksCmd(args []string) int {
 			st := evalTaskHarnessState(db, t, now)
 			r.State, r.StateDetail = st.State, st.Detail
 		}
+		if t.Progress.Valid {
+			v := t.Progress.Int64
+			r.Progress = &v
+			if t.ProgressNote.Valid {
+				r.ProgressNote = t.ProgressNote.String
+			}
+		}
 		if tags, ok := tagsByTask[t.Slug]; ok {
 			r.Tags = tags
 			for _, tg := range tags {
@@ -409,6 +417,8 @@ func listTasksCmd(args []string) int {
 				strings.Join(r.Tags, ","),
 				r.State,
 				r.StateDetail,
+				int64PtrOrEmpty(r.Progress),
+				r.ProgressNote,
 			}
 			if *showHarness {
 				tsvRows[i] = append(tsvRows[i], r.Harness)
@@ -475,6 +485,13 @@ func intPtrOrEmpty(p *int) string {
 	return fmt.Sprintf("%d", *p)
 }
 
+func int64PtrOrEmpty(p *int64) string {
+	if p == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d", *p)
+}
+
 // boolStr renders booleans as "true"/"" so empty TSV cells stay visually
 // quiet and don't clutter the grep'able stream.
 func boolStr(b bool) string {
@@ -511,8 +528,10 @@ type taskListRow struct {
 	Harness    string   `json:"harness,omitempty"`
 	// State is the harness STATE (harnessstatus.go); empty for backlog
 	// tasks and tasks without a session.
-	State       string `json:"state,omitempty"`
-	StateDetail string `json:"state_detail,omitempty"`
+	State        string `json:"state,omitempty"`
+	StateDetail  string `json:"state_detail,omitempty"`
+	Progress     *int64 `json:"progress,omitempty"`
+	ProgressNote string `json:"progress_note,omitempty"`
 }
 
 // harnessStateColor colors the STATE column: red needs eyes, yellow
@@ -578,6 +597,13 @@ func dueColor(r taskListRow) string {
 // path).
 func notesCell(p listfmt.Painter, r taskListRow, waitMax int) string {
 	var parts []string
+	if r.Progress != nil {
+		label := fmt.Sprintf("%d%%", *r.Progress)
+		if r.ProgressNote != "" {
+			label += " · " + listfmt.Truncate(r.ProgressNote, waitMax)
+		}
+		parts = append(parts, p.Wrap(label, listfmt.Cyan))
+	}
 	if r.Stale {
 		parts = append(parts, p.Wrap(fmt.Sprintf("⚠ stale (%dd)", r.StaleDays), listfmt.Red))
 	}

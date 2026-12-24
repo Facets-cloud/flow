@@ -68,11 +68,13 @@ type Task struct {
 	// Model and Effort are the harness model and effort level picked with
 	// `--model` / `--effort` on a spawn or resume. Later launches with no
 	// flag reuse them. NULL means the harness default.
-	Model      sql.NullString
-	Effort     sql.NullString
-	CreatedAt  string
-	UpdatedAt  string
-	ArchivedAt sql.NullString
+	Model        sql.NullString
+	Effort       sql.NullString
+	Progress     sql.NullInt64
+	ProgressNote sql.NullString
+	CreatedAt    string
+	UpdatedAt    string
+	ArchivedAt   sql.NullString
 }
 
 // Workdir mirrors the workdirs convenience registry.
@@ -171,7 +173,7 @@ func ListProjects(db *sql.DB, filter ProjectFilter) ([]*Project, error) {
 
 // ---------- task queries ----------
 
-const TaskCols = "slug, name, project_slug, status, kind, playbook_slug, priority, work_dir, waiting_on, due_date, assignee, status_changed_at, session_id, session_started, session_last_resumed, harness, auto_run_status, auto_run_pid, auto_run_started, auto_run_finished, auto_run_log, parent_slug, model, effort, created_at, updated_at, archived_at, session_host"
+const TaskCols = "slug, name, project_slug, status, kind, playbook_slug, priority, work_dir, waiting_on, due_date, assignee, status_changed_at, session_id, session_started, session_last_resumed, harness, auto_run_status, auto_run_pid, auto_run_started, auto_run_finished, auto_run_log, parent_slug, model, effort, created_at, updated_at, archived_at, session_host, progress, progress_note"
 
 func ScanTask(row interface{ Scan(dest ...any) error }) (*Task, error) {
 	var t Task
@@ -183,6 +185,7 @@ func ScanTask(row interface{ Scan(dest ...any) error }) (*Task, error) {
 		&t.AutoRunStatus, &t.AutoRunPID, &t.AutoRunStarted, &t.AutoRunFinished, &t.AutoRunLog,
 		&t.ParentSlug, &t.Model, &t.Effort,
 		&t.CreatedAt, &t.UpdatedAt, &t.ArchivedAt, &t.SessionHost,
+		&t.Progress, &t.ProgressNote,
 	)
 	if err != nil {
 		return nil, err
