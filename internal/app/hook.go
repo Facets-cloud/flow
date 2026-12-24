@@ -467,6 +467,7 @@ func cmdHookUserPromptSubmit(args []string) int {
 			restart = withMigrationNotice(sessionStartBody(p)) + "\n\n"
 		}
 	}
+	resetDriverNudge(p)
 	t := lookupBoundTask()
 	recordHarnessEventOrigin(evTurnStart, p, turnOrigin(p.Prompt, isAutoRunSession(t)))
 	if t != nil && !isAutoRunSession(t) {
@@ -526,8 +527,9 @@ func cmdHookPreToolUse(args []string) int {
 	if p.AgentID != "" {
 		return 0
 	}
+	nudge := driverNudgeContext(p)
 	return emitBusPreToolUseContext(func(mail string) int {
-		ctx := strings.TrimSpace(mail + upgradeNoticeContext(nil))
+		ctx := strings.TrimSpace(mail + upgradeNoticeContext(nil) + "\n" + nudge)
 		if ctx == "" {
 			return 0
 		}
@@ -564,6 +566,7 @@ func cmdHookStopFailure(args []string) int {
 	if !ok || hookLoses("stop-failure", *src, p) {
 		return 0
 	}
+	resetDriverNudge(p)
 	recordHarnessEventOrigin(evTurnEnd, p, turnFailed)
 	return 0
 }
