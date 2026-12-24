@@ -108,22 +108,24 @@ var harnessAlive = func(pid int) bool {
 
 // taskHarnessState is one task's evaluated STATE plus its evidence.
 type taskHarnessState struct {
-	Slug       string `json:"slug"`
-	Parent     string `json:"parent,omitempty"`
-	State      string `json:"state"`
-	Since      string `json:"since,omitempty"`
-	Detail     string `json:"detail,omitempty"`
-	Lifecycle  string `json:"lifecycle"`
-	Harness    string `json:"harness,omitempty"`
-	SessionID  string `json:"session_id,omitempty"`
-	PID        int    `json:"pid,omitempty"`
-	Alive      *bool  `json:"alive,omitempty"`
-	InTurn     bool   `json:"in_turn"`
-	OpenTool   string `json:"open_tool,omitempty"`
-	LastEvent  string `json:"last_event,omitempty"`
-	LastAt     string `json:"last_event_at,omitempty"`
-	MailUnread int    `json:"mail_unread"`
-	MailOldest string `json:"mail_oldest_at,omitempty"`
+	Slug         string `json:"slug"`
+	Parent       string `json:"parent,omitempty"`
+	State        string `json:"state"`
+	Since        string `json:"since,omitempty"`
+	Detail       string `json:"detail,omitempty"`
+	Progress     *int64 `json:"progress,omitempty"`
+	ProgressNote string `json:"progress_note,omitempty"`
+	Lifecycle    string `json:"lifecycle"`
+	Harness      string `json:"harness,omitempty"`
+	SessionID    string `json:"session_id,omitempty"`
+	PID          int    `json:"pid,omitempty"`
+	Alive        *bool  `json:"alive,omitempty"`
+	InTurn       bool   `json:"in_turn"`
+	OpenTool     string `json:"open_tool,omitempty"`
+	LastEvent    string `json:"last_event,omitempty"`
+	LastAt       string `json:"last_event_at,omitempty"`
+	MailUnread   int    `json:"mail_unread"`
+	MailOldest   string `json:"mail_oldest_at,omitempty"`
 	// MailFYI counts unread FYIs and broadcasts (excluded from MailUnread).
 	MailFYI int `json:"mail_fyi_unread"`
 	// TurnError is the API error that ended the last turn (Claude
@@ -271,6 +273,13 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 	if s.Harness == "" && s.SessionID != "" {
 		s.Harness = "claude"
 	}
+	if t.Progress.Valid {
+		v := t.Progress.Int64
+		s.Progress = &v
+		if t.ProgressNote.Valid {
+			s.ProgressNote = t.ProgressNote.String
+		}
+	}
 	r := replayHarnessEvents(readHarnessEvents(s.SessionID))
 	s.InTurn = r.inTurn
 	if r.last.Kind != "" {
@@ -353,7 +362,15 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 
 	dead := s.Alive != nil && !*s.Alive
 	since := r.lastAt
+	prog := formatProgress(t)
 	set := func(state, detail string, at time.Time) taskHarnessState {
+		if prog != "" {
+			if detail != "" {
+				detail = prog + " · " + detail
+			} else {
+				detail = prog
+			}
+		}
 		s.State, s.Detail = state, detail
 		if !at.IsZero() {
 			s.Since = at.UTC().Format(time.RFC3339)
@@ -449,6 +466,16 @@ func mailNote(s taskHarnessState, now time.Time) string {
 		return ""
 	}
 	return fmt.Sprintf(" · %d msg(s) queued", s.MailUnread)
+}
+
+func formatProgress(t *flowdb.Task) string {
+	if !t.Progress.Valid {
+		return ""
+	}
+	if t.ProgressNote.Valid && t.ProgressNote.String != "" {
+		return fmt.Sprintf("%d%% · %s", t.Progress.Int64, t.ProgressNote.String)
+	}
+	return fmt.Sprintf("%d%%", t.Progress.Int64)
 }
 
 func hsOneLine(s string, n int) string {

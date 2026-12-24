@@ -838,3 +838,74 @@ func resetSchemaVersion(t *testing.T, db *sql.DB) {
 		t.Fatalf("reset user_version: %v", err)
 	}
 }
+
+func TestMigrationAddsProgressColumns(t *testing.T) {
+	db := openTempDB(t)
+	for _, col := range []string{"progress", "progress_note"} {
+		has, err := columnExists(db, "tasks", col)
+		if err != nil {
+			t.Fatalf("columnExists(%s): %v", col, err)
+		}
+		if !has {
+			t.Errorf("column %s should exist after migration", col)
+		}
+	}
+
+	// Simulate an existing v8 DB without progress columns and verify migration v9.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "v8.db")
+	v8, err := OpenDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := NowISO()
+	wd := t.TempDir()
+	if _, err := v8.Exec(
+		`INSERT INTO tasks (slug, name, status, priority, work_dir, session_id, created_at, updated_at)
+		 VALUES ('old-task', 'Old task', 'in-progress', 'medium', ?, 'sess-old', ?, ?)`,
+		wd, now, now,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v8.Exec(`ALTER TABLE tasks DROP COLUMN progress`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v8.Exec(`ALTER TABLE tasks DROP COLUMN progress_note`); err != nil {
+		t.Fatal(err)
+	}
+	setSchemaVersion(t, v8, 8)
+	v8.Close()
+
+	reopened, err := OpenDB(path)
+	if err != nil {
+		t.Fatalf("reopen v8 DB: %v", err)
+	}
+	defer reopened.Close()
+
+	gotOld, err := GetTask(reopened, "old-task")
+	if err != nil {
+		t.Fatalf("GetTask(old-task): %v", err)
+	}
+	if gotOld.Progress.Valid || gotOld.ProgressNote.Valid {
+		t.Errorf("migrated task should have NULL progress/note, got %+v %+v", gotOld.Progress, gotOld.ProgressNote)
+	}
+
+	// 0% must be distinguishable from NULL.
+	if _, err := reopened.Exec(
+		`INSERT INTO tasks (slug, name, status, priority, work_dir, session_id, progress, progress_note, created_at, updated_at)
+		 VALUES ('zero-task', 'Zero task', 'in-progress', 'medium', ?, 'sess-zero', 0, 'starting', ?, ?)`,
+		wd, now, now,
+	); err != nil {
+		t.Fatal(err)
+	}
+	gotZero, err := GetTask(reopened, "zero-task")
+	if err != nil {
+		t.Fatalf("GetTask(zero-task): %v", err)
+	}
+	if !gotZero.Progress.Valid || gotZero.Progress.Int64 != 0 {
+		t.Errorf("zero-task Progress = %+v, want Valid=true Int64=0", gotZero.Progress)
+	}
+	if !gotZero.ProgressNote.Valid || gotZero.ProgressNote.String != "starting" {
+		t.Errorf("zero-task ProgressNote = %+v, want 'starting'", gotZero.ProgressNote)
+	}
+}

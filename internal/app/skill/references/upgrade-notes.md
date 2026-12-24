@@ -19,6 +19,11 @@ commands when covered by its command approval rules.
   chat. Bind the chat to a Flow task before retrying. Bind first to set a
   reminder for a target that has never had a Flow session. If Flow cannot
   resume a task when a reminder fires, it sends the reason to the human inbox.
+- Auto children report milestone progress with `flow progress <percentage> "<short note>"`.
+  Report an initial value when work begins, advance at substantial milestones,
+  and report `100` only after implementation and verification are complete.
+  Update progress before reporting blocked when useful. This complements,
+  never replaces, parent messages and update notes.
 
 ## v0.1.12
 

@@ -58,6 +58,25 @@ var migrations = []Migration{
 	{Version: 6, Name: "session-host", Up: migrateSessionHost},
 	{Version: 7, Name: "reminders", Up: migrateReminders},
 	{Version: 8, Name: "reminder-checks", Up: migrateReminderChecks},
+	{Version: 9, Name: "task-progress", Up: migrateTaskProgress},
+}
+
+func migrateTaskProgress(q querier) error {
+	for _, col := range []struct{ name, definition string }{
+		{"progress", "INTEGER"},
+		{"progress_note", "TEXT"},
+	} {
+		exists, err := columnExists(q, "tasks", col.name)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			if _, err := q.Exec("ALTER TABLE tasks ADD COLUMN " + col.name + " " + col.definition); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func migrateReminders(q querier) error {

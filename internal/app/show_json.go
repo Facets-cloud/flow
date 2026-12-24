@@ -26,6 +26,8 @@ type taskJSON struct {
 	Project            *string               `json:"project"`
 	Parent             *string               `json:"parent"`
 	Status             string                `json:"status"`
+	Progress           *int64                `json:"progress"`
+	ProgressNote       *string               `json:"progress_note"`
 	Priority           string                `json:"priority"`
 	WorkDir            string                `json:"work_dir"`
 	Archived           bool                  `json:"archived"`
@@ -87,6 +89,11 @@ func nullStr(n sql.NullString) *string {
 // registry entry whose pid is alive. false for a task with no session or
 // a successful negative probe; null when the probe failed (unknown).
 func printTaskJSON(db *sql.DB, t *flowdb.Task, root string) error {
+	var progress *int64
+	if t.Progress.Valid {
+		v := t.Progress.Int64
+		progress = &v
+	}
 	doc := taskJSON{
 		Schema:             showTaskJSONSchema,
 		Slug:               t.Slug,
@@ -95,6 +102,8 @@ func printTaskJSON(db *sql.DB, t *flowdb.Task, root string) error {
 		Project:            nullStr(t.ProjectSlug),
 		Parent:             nullStr(t.ParentSlug),
 		Status:             t.Status,
+		Progress:           progress,
+		ProgressNote:       nullStr(t.ProgressNote),
 		Priority:           t.Priority,
 		WorkDir:            t.WorkDir,
 		Archived:           t.ArchivedAt.Valid,
