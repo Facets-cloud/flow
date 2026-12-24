@@ -67,6 +67,7 @@ func TestDriverNudgeCountsWorkAndSkipsHandoffs(t *testing.T) {
 	}{
 		{"Skill", ""}, {"AskUserQuestion", ""}, {"Bash", "flow inbox pop"},
 		{"Bash", "flow status"}, {"Bash", "flow do --here nudge"},
+		{"Bash", `flow do "--here" nudge`}, {"Bash", `flow do '--here' nudge`},
 	} {
 		if got := driverTool(t, tc.tool+tc.command, tc.tool, tc.command, ""); got != "" {
 			t.Errorf("%s got %q", tc.tool, got)

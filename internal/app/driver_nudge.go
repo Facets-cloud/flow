@@ -120,7 +120,9 @@ func driverShellWork(command string) (work, handoff bool) {
 			if words[0] == "flow" && len(words) > 1 {
 				switch words[1] {
 				case "do":
-					if slices.Contains(strings.Fields(segment), "--here") {
+					if slices.ContainsFunc(strings.Fields(segment), func(word string) bool {
+						return strings.Trim(word, `"'`) == "--here"
+					}) {
 						continue
 					}
 					return false, true
