@@ -1,39 +1,38 @@
 {
   "counts": {
     "asks_to_human": 0,
-    "children": 44,
-    "dead": 4,
-    "done": 44,
-    "messages_between_tasks": 102,
-    "notes": 154,
-    "refs": 21,
+    "children": 50,
+    "dead": 3,
+    "done": 52,
+    "messages_between_tasks": 61,
+    "notes": 176,
+    "refs": 23,
     "running": 1,
-    "tasks": 49
+    "tasks": 56
   },
   "dead_reasons": {
-    "rate limited": 1,
     "unclassified": 2,
     "waited on a login": 1
   },
-  "generated_at": "2026-12-24T11:30:23+05:30",
+  "generated_at": "2026-12-25T11:30:32+05:30",
   "leaves_behind": [
     {
       "items": 0,
       "name": "brief.md",
-      "tasks": 49
+      "tasks": 56
     },
     {
-      "items": 155,
+      "items": 177,
       "name": "updates/",
-      "tasks": 49
+      "tasks": 56
     },
     {
-      "items": 209,
+      "items": 240,
       "name": "auto-runs/",
-      "tasks": 48
+      "tasks": 55
     },
     {
-      "items": 129,
+      "items": 131,
       "name": "other files",
       "tasks": 9
     },
@@ -517,8 +516,116 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-12-24-06-00",
+      "slug": "site-daily--2026-12-25-06-00",
       "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 3,
+      "refs": [
+        268,
+        270
+      ],
+      "shown": true,
+      "slug": "driver-nudge",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "driver-drift",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-suite-audit",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-pr119-merge",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-pr113-min",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-112-repro",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-112-explain",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        88,
+        246
+      ],
+      "shown": true,
+      "slug": "iop-take-more",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 3,
+      "refs": [],
+      "shown": false,
+      "slug": "iop-release-a14",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        257
+      ],
+      "shown": true,
+      "slug": "site-daily--2026-12-24-06-00",
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -605,7 +712,7 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 4,
+      "notes": 5,
       "refs": [],
       "shown": false,
       "slug": "coderabbit-replies",
@@ -642,7 +749,7 @@
         113,
         114
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-pr-comments",
       "status": "done"
     },
@@ -677,7 +784,7 @@
         113,
         114
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-review-compact",
       "status": "done"
     },
@@ -695,7 +802,7 @@
         113,
         114
       ],
-      "shown": true,
+      "shown": false,
       "slug": "iop-review-wakes",
       "status": "done"
     },
@@ -718,9 +825,12 @@
       "auto_run_status": null,
       "child": true,
       "dead_reason": null,
-      "notes": 15,
-      "refs": [],
-      "shown": false,
+      "notes": 26,
+      "refs": [
+        88,
+        246
+      ],
+      "shown": true,
       "slug": "iop-pr-review",
       "status": "in-progress"
     },
@@ -1029,36 +1139,6 @@
       "refs": [],
       "shown": false,
       "slug": "auto-ignores-flags",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "dead",
-      "child": true,
-      "dead_reason": "rate limited",
-      "notes": 1,
-      "refs": [],
-      "shown": true,
-      "slug": "salvage",
-      "status": "in-progress"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 2,
-      "refs": [],
-      "shown": false,
-      "slug": "add-help",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "review-nits",
       "status": "done"
     }
   ],
