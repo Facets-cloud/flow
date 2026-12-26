@@ -1,35 +1,35 @@
 {
   "counts": {
     "asks_to_human": 0,
-    "children": 50,
+    "children": 38,
     "dead": 3,
-    "done": 52,
-    "messages_between_tasks": 61,
-    "notes": 176,
-    "refs": 23,
+    "done": 40,
+    "messages_between_tasks": 49,
+    "notes": 155,
+    "refs": 19,
     "running": 1,
-    "tasks": 56
+    "tasks": 44
   },
   "dead_reasons": {
     "unclassified": 2,
     "waited on a login": 1
   },
-  "generated_at": "2026-12-25T11:30:32+05:30",
+  "generated_at": "2026-12-26T11:30:23+05:30",
   "leaves_behind": [
     {
       "items": 0,
       "name": "brief.md",
-      "tasks": 56
+      "tasks": 44
     },
     {
-      "items": 177,
+      "items": 156,
       "name": "updates/",
-      "tasks": 56
+      "tasks": 44
     },
     {
-      "items": 240,
+      "items": 208,
       "name": "auto-runs/",
-      "tasks": 55
+      "tasks": 43
     },
     {
       "items": 131,
@@ -516,8 +516,20 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-12-25-06-00",
+      "slug": "site-daily--2026-12-26-06-00",
       "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        257
+      ],
+      "shown": true,
+      "slug": "site-daily--2026-12-25-06-00",
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -726,7 +738,7 @@
       "refs": [
         262
       ],
-      "shown": true,
+      "shown": false,
       "slug": "driver-wording-review",
       "status": "done"
     },
@@ -1000,145 +1012,6 @@
       ],
       "shown": false,
       "slug": "site-daily--2026-12-20-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        185,
-        257
-      ],
-      "shown": false,
-      "slug": "site-daily--2026-12-19-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "remind-retest",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "release-0111",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 3,
-      "refs": [
-        243,
-        246,
-        250
-      ],
-      "shown": false,
-      "slug": "rebase-approved",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 2,
-      "refs": [],
-      "shown": false,
-      "slug": "state-liveness",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "remind-matrix",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 2,
-      "refs": [],
-      "shown": false,
-      "slug": "remind-skill",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "remind-usability-2",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "remind-usability",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 5,
-      "refs": [],
-      "shown": false,
-      "slug": "remind",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 2,
-      "refs": [],
-      "shown": false,
-      "slug": "alarm",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        215
-      ],
-      "shown": false,
-      "slug": "usage-flags-reland",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "auto-ignores-flags",
       "status": "done"
     }
   ],
