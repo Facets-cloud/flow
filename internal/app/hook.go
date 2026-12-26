@@ -365,8 +365,8 @@ func ambientSkillHint() string {
 		"days, and maintains a central knowledge base of durable facts about them, " +
 		"their org, and their work. Their tasks, projects, and KB already exist. " +
 		"Load the `flow` skill now — " + flowSkillHow() + " — and let it run alongside the " +
-		"conversation. Use the first decision in the skill. Answer questions from the current folder. " +
-		"Set up a task only for delegated work or requested tracking. " +
+		"conversation. Use the first decision in the skill. " +
+		"For implementation, debugging, research or testing, bind this chat to a Flow task before the first piece of work. Quick questions can stay unbound. " +
 		"Look up the project and any existing flow task first; use a question tool if available " +
 		"for remaining choices. In replies, use plain work names and outcomes. " +
 		"\n\n" +
