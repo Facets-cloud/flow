@@ -588,7 +588,7 @@ func TestPreToolUseMarksBusyAndClaims(t *testing.T) {
 	if st, _ := flowdb.GetSessionState(db, "w"); st.State != flowdb.SessionBusy {
 		t.Errorf("pre-tool-use must mark busy, got %q", st.State)
 	}
-	if again := preToolUseSID(t, "sid-w"); again != "" {
+	if again := preToolUseSID(t, "sid-w"); again != driverToolReminder {
 		t.Errorf("re-announced: %q", again)
 	}
 	// Stop finds nothing new: no block.
@@ -906,7 +906,7 @@ func TestSwallowedPushPreToolUseStillAnnounces(t *testing.T) {
 	if !strings.Contains(ctx, "swallowed one") {
 		t.Fatalf("PreToolUse after a swallowed push = %q", ctx)
 	}
-	if again := preToolUseSID(t, "sid-w"); again != "" {
+	if again := preToolUseSID(t, "sid-w"); again != driverToolReminder {
 		t.Errorf("PreToolUse re-announced: %q", again)
 	}
 }
@@ -967,7 +967,7 @@ func TestDeliveredWakePromptRecordsHookSide(t *testing.T) {
 	withHookStdin(t, string(payload), func() {
 		captureStdout(t, func() { cmdHookUserPromptSubmit(nil) })
 	})
-	if ctx := preToolUseSID(t, "sid-w"); ctx != "" {
+	if ctx := preToolUseSID(t, "sid-w"); ctx != driverToolReminder {
 		t.Errorf("PreToolUse repeated a delivered wake: %q", ctx)
 	}
 	if out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`); strings.Contains(out, "block") {
@@ -1038,8 +1038,8 @@ func TestWaiterSkipsHookSurfacedMail(t *testing.T) {
 	shortRewakeGrace(t)
 	shortRenudge(t, 0)
 	sendTo(t, "w", "x")
-	if ctx := preToolUseSID(t, "sid-w"); ctx == "" {
-		t.Fatal("setup: PreToolUse silent")
+	if ctx := preToolUseSID(t, "sid-w"); !strings.Contains(ctx, harness.WakeMarker) {
+		t.Fatalf("setup: PreToolUse did not deliver mail: %q", ctx)
 	}
 	_ = flowdb.SetSessionState(db, "w", flowdb.SessionIdle, time.Now())
 	if rc, _, out := runInboxWait(t, `{"session_id":"sid-w"}`, "--rewake", "--timeout", "2"); rc != 0 {
@@ -1076,7 +1076,7 @@ func TestWaiterNudgeRecordsHookSide(t *testing.T) {
 			if rc != 2 || !strings.Contains(out, harness.WakeMarker) {
 				t.Fatalf("waiter did not nudge: rc=%d out=%q", rc, out)
 			}
-			if ctx := preToolUseSID(t, "sid-w"); ctx != "" {
+			if ctx := preToolUseSID(t, "sid-w"); ctx != driverToolReminder {
 				t.Errorf("PreToolUse repeated the waiter nudge: %q", ctx)
 			}
 			if out := stopHookPayload(t, `{"session_id":"sid-w","stop_hook_active":false}`); strings.Contains(out, "block") {

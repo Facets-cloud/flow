@@ -404,7 +404,6 @@ func cmdHookStop(args []string) int {
 	blocked := false
 	defer func() {
 		if !blocked {
-			resetDriverNudge(p)
 			recordHarnessEvent(evTurnEnd, p)
 		}
 	}()

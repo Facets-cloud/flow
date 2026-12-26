@@ -8,7 +8,7 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
-- Claude driver chats can get “You are a driver.” on their eighth work tool call in a turn before launching a helper.
+- Each tool call in an attended Claude driver chat adds “PS: You are a driver and you made a tool call.” to the chat context.
 - Driver replies end with a "Reminders set by flow" block when the chat has active reminders beyond those shown under "Waiting on". Use a conditional reminder with an expiry for checkable waits.
 - Drivers hand off all self-contained work, including small fixes, and answer questions directly.
 - If a helper exits with its task open, check `flow remind list --task <slug>` for a pending reminder before restarting it.

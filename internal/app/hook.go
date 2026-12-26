@@ -467,7 +467,6 @@ func cmdHookUserPromptSubmit(args []string) int {
 			restart = withMigrationNotice(sessionStartBody(p)) + "\n\n"
 		}
 	}
-	resetDriverNudge(p)
 	t := lookupBoundTask()
 	recordHarnessEventOrigin(evTurnStart, p, turnOrigin(p.Prompt, isAutoRunSession(t)))
 	if t != nil && !isAutoRunSession(t) {
@@ -566,7 +565,6 @@ func cmdHookStopFailure(args []string) int {
 	if !ok || hookLoses("stop-failure", *src, p) {
 		return 0
 	}
-	resetDriverNudge(p)
 	recordHarnessEventOrigin(evTurnEnd, p, turnFailed)
 	return 0
 }
