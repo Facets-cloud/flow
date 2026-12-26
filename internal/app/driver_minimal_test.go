@@ -158,7 +158,7 @@ func TestUnboundHintIsTaskFirst(t *testing.T) {
 	setupFlowRoot(t)
 	clearSessionEnv(t)
 	ctx := busHookContext(t, captureStdout(t, func() { cmdHookSessionStart(nil) }))
-	for _, want := range []string{"Use the first decision in the skill", "delegated work"} {
+	for _, want := range []string{"Use the first decision in the skill", "bind this chat to a Flow task before the first piece of work"} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("unbound hint missing %q:\n%s", want, ctx)
 		}

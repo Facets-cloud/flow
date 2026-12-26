@@ -8,6 +8,7 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
+- New chats bind to a Flow task before implementation, debugging, research or testing. Quick questions can stay unbound.
 - Driver replies end with a "Reminders set by flow" block when the chat has active reminders beyond those shown under "Waiting on". Use a conditional reminder with an expiry for checkable waits.
 - Drivers hand off all self-contained work, including small fixes, and answer questions directly.
 - If a helper exits with its task open, check `flow remind list --task <slug>` for a pending reminder before restarting it.
