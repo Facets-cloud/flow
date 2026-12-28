@@ -526,8 +526,9 @@ func cmdHookPreToolUse(args []string) int {
 	if p.AgentID != "" {
 		return 0
 	}
+	nudge := driverNudgeContext(p)
 	return emitBusPreToolUseContext(func(mail string) int {
-		ctx := strings.TrimSpace(mail + upgradeNoticeContext(nil))
+		ctx := strings.TrimSpace(mail + upgradeNoticeContext(nil) + "\n" + nudge)
 		if ctx == "" {
 			return 0
 		}
