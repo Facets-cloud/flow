@@ -1,38 +1,38 @@
 {
   "counts": {
     "asks_to_human": 0,
-    "children": 38,
+    "children": 41,
     "dead": 3,
-    "done": 40,
-    "messages_between_tasks": 49,
-    "notes": 155,
+    "done": 42,
+    "messages_between_tasks": 40,
+    "notes": 158,
     "refs": 19,
     "running": 1,
-    "tasks": 44
+    "tasks": 46
   },
   "dead_reasons": {
     "unclassified": 2,
     "waited on a login": 1
   },
-  "generated_at": "2026-12-26T11:30:23+05:30",
+  "generated_at": "2026-12-28T11:30:23+05:30",
   "leaves_behind": [
     {
       "items": 0,
       "name": "brief.md",
-      "tasks": 44
+      "tasks": 46
     },
     {
-      "items": 156,
+      "items": 159,
       "name": "updates/",
-      "tasks": 44
+      "tasks": 46
     },
     {
-      "items": 208,
+      "items": 215,
       "name": "auto-runs/",
-      "tasks": 43
+      "tasks": 45
     },
     {
-      "items": 131,
+      "items": 132,
       "name": "other files",
       "tasks": 9
     },
@@ -516,8 +516,50 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-12-26-06-00",
+      "slug": "site-daily--2026-12-28-06-00",
       "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "driver-style",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "bind-before-work",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": false,
+      "slug": "beta-regression",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        257
+      ],
+      "shown": true,
+      "slug": "site-daily--2026-12-26-06-00",
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -535,7 +577,7 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 3,
+      "notes": 4,
       "refs": [
         268,
         270
@@ -864,7 +906,7 @@
       "refs": [
         264
       ],
-      "shown": true,
+      "shown": false,
       "slug": "agent-false-success",
       "status": "done"
     },
@@ -988,30 +1030,6 @@
       "refs": [],
       "shown": false,
       "slug": "remind-review-fixes",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        257
-      ],
-      "shown": false,
-      "slug": "site-daily--2026-12-21-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        257
-      ],
-      "shown": false,
-      "slug": "site-daily--2026-12-20-06-00",
       "status": "done"
     }
   ],
