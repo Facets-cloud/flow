@@ -19,6 +19,11 @@ commands when covered by its command approval rules.
   chat. Bind the chat to a Flow task before retrying. Bind first to set a
   reminder for a target that has never had a Flow session. If Flow cannot
   resume a task when a reminder fires, it sends the reason to the human inbox.
+- Background prx and Claude sessions no longer inherit the launching session's
+  task marker or session id. A Claude background daemon started before the
+  upgrade keeps its old environment and passes it to new sessions until it
+  restarts. `claude daemon stop --any` ends its background sessions, so ask
+  the user before running it.
 
 ## v0.1.12
 

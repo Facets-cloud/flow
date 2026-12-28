@@ -30,6 +30,7 @@ func runBGCommand(workDir string, args []string) ([]byte, error) {
 	if workDir != "" {
 		cmd.Dir = workDir
 	}
+	harness.UseChildEnv(cmd)
 	out, err := cmd.Output()
 	if ee, ok := err.(*exec.ExitError); ok && len(ee.Stderr) > 0 {
 		return out, fmt.Errorf("%w: %s", err, strings.TrimSpace(string(ee.Stderr)))

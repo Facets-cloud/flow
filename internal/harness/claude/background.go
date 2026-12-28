@@ -45,12 +45,14 @@ func runBGCommand(workDir string, args []string) ([]byte, error) {
 		if workDir != "" {
 			cmd.Dir = workDir
 		}
+		harness.UseChildEnv(cmd)
 		return cmd.CombinedOutput()
 	}
 	cmd := exec.Command("claude", args...)
 	if workDir != "" {
 		cmd.Dir = workDir
 	}
+	harness.UseChildEnv(cmd)
 	return cmd.CombinedOutput()
 }
 
