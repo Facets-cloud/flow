@@ -7,6 +7,50 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.1.13] — 2026-12-23
+
+### Added
+
+- **`flow message <task>` reaches an open task by its slug alone.** Known
+  assignees and peers still win when a name matches both. (#264)
+- **`scripts/beta-scorecard.py` summarises local usage for beta
+  volunteers.** It reads local Claude Code and Codex logs and prints counts
+  and flow versions only, with no chat text and no network. (#265)
+
+### Changed
+
+- **The flow skill is about half its size and reads more naturally.** The
+  chat you talk to hands self-contained work to helper runs, even a
+  one-line change, and stays available for questions. Auto runs load a
+  one-page guide instead of the full skill. (#262)
+- **`flow add` needs the name first, and quoted when it has spaces.** Flags
+  before the name and extra words after it now exit 2. Before,
+  `flow add task Fix login bug` created a task called `fix`. This applies to
+  tasks, projects, playbooks and owners. (#264)
+- **`flow auto` stops with exit 1 in an agent chat that is not bound to a
+  task.** The same applies to a reminder for a task that never had a
+  session. Scripts that call `flow auto` inside an unbound headless agent
+  must bind to a task first. Terminals, launchd, playbook runs and owners
+  work as before. (#264)
+- **Tags with a suffix, such as `v0.2.0-beta.1`, are published as
+  pre-releases.** Self-upgrade and `install.sh` never pick them up by
+  default. The release job rejects malformed tags. (#265)
+
+### Fixed
+
+- **`flow message` no longer reports success when nobody gets the
+  message.** Unknown names and closed tasks return an error that says what
+  to do next. A message to a task that is not running says it is not
+  delivered yet. A first message to a person flow has never recorded is
+  now refused. (#264)
+- **You are told when a reminder cannot resume its task.** The reason goes
+  to your inbox, not only to a log. (#264)
+- **Commands no longer act on options placed after `--` or given in place
+  of a name.** For example, `flow archive -- task --delete` deleted the
+  task. These calls now exit 2 and change nothing. (#266)
+- **A stale auto-run record no longer puts a chat you are driving into
+  unattended mode.** (#262)
+
 ## [0.1.12] — 2026-12-21
 
 ### Added

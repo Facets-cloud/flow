@@ -6,7 +6,7 @@ legacy fallback for this session. Handle inline mail directly and pop
 only when a notice asks. In a sandboxed Codex session use bare flow
 commands when covered by its command approval rules.
 
-## Unreleased
+## v0.1.13
 
 - Driver replies end with a "Reminders set by flow" block when the chat has active reminders beyond those shown under "Waiting on". Use a conditional reminder with an expiry for checkable waits.
 - Drivers hand off all self-contained work, including small fixes, and answer questions directly.
