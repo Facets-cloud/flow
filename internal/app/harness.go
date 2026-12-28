@@ -28,6 +28,9 @@ func allHarnesses() []harness.Harness {
 	}
 }
 
+// Background launches in the harness packages share autoChildEnv's filter.
+func init() { harness.ChildEnv = autoChildEnv }
+
 // harnessLookPath is the binary-on-PATH probe behind harnessPresent.
 // Package var so tests can make presence deterministic.
 var harnessLookPath = exec.LookPath
