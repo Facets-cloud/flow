@@ -143,8 +143,9 @@ var processAlive = func(pid int) bool {
 	return errors.Is(err, syscall.EPERM)
 }
 
-// autoChildEnv builds the environment for the detached supervisor. It
-// inherits the parent's environment (so PATH finds the selected harness and
+// autoChildEnv builds the environment for a detached supervisor or a
+// background session (as harness.ChildEnv). It inherits
+// the parent's environment (so PATH finds the selected harness and
 // FLOW_ROOT points at the same store) but strips every registered harness
 // session id. Those ids belong to the dispatch session, not the headless run,
 // and leaking one would confuse reverse-lookups inside the autonomous session.
