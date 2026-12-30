@@ -102,6 +102,8 @@ func runCommand(cmd string, rest []string) int {
 		return cmdEdit(rest)
 	case "update":
 		return cmdUpdate(rest)
+	case "progress":
+		return cmdProgress(rest)
 	case "owner":
 		return cmdOwner(rest)
 	case "archive":
@@ -198,6 +200,7 @@ Edit / mutate:
                             [--tag <t> ...] [--remove-tag <t> ...] [--clear-tags]
                             [--project <slug>] [--clear-project]
   flow update project <ref> [--priority h|m|l] [--work-dir <path>] [--mkdir] [--terminal-group <name>] [--clear-terminal-group]
+  flow progress <percentage> ["<note>"]                                      (report 0-100 milestone progress on the current session's task)
   flow do        <ref> [--harness claude|codex|prx|antigravity] [--fresh] [--dangerously-skip-permissions] [--force]   (--harness picks a new task's harness; with --fresh it re-pins a started task, old session kept in history; --force overrides the live-session guard)
   flow do --here <ref> [--force]                                              (bind THIS harness session to the task; --force replaces a prior binding, kept in history, and moves work_dir to this session's folder)
   flow do --bg   <ref> [--fresh] [--dangerously-skip-permissions] [--with ...]   (terminal-free background agent — claude --bg — instead of a tab; same as FLOW_TERM=bg. flow do takes no "-- <args>" passthrough: leftovers are a usage error)

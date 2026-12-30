@@ -253,6 +253,13 @@ func printTaskMetadata(db *sql.DB, t *flowdb.Task, root string) {
 		}
 		fmt.Printf("state:         %s\n", line)
 	}
+	if t.Progress.Valid {
+		progLine := fmt.Sprintf("%d%%", t.Progress.Int64)
+		if t.ProgressNote.Valid && t.ProgressNote.String != "" {
+			progLine += " · " + t.ProgressNote.String
+		}
+		fmt.Printf("progress:      %s\n", progLine)
+	}
 
 	// Staleness marker for in-progress tasks.
 	if t.Status == "in-progress" && !t.ArchivedAt.Valid {

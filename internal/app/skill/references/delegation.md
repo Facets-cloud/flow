@@ -213,6 +213,13 @@ flow auto "Add CSV export" --slug add-csv-export --work-dir "$PWD" --brief "$bri
 to prod", "may push a branch and open a PR, do NOT merge">
 
 ## Report
+- flow progress <percentage> "<short note>" at meaningful milestones:
+  report an initial value when work begins, advance at substantial
+  milestones (keep notes short and factual; avoid reporting every tiny
+  operation), report 100 only after implementation and verification are
+  complete (never merely because code was written), and update progress
+  before reporting blocked when useful. Complements, never replaces,
+  parent messages and update notes.
 - flow message user/<driver-slug> "<=200 chars" at each milestone, when
   done, and when blocked. Body is positional.
 - Write findings as an update note on your own task; name it in the
@@ -229,6 +236,12 @@ to prod", "may push a branch and open a PR, do NOT merge">
 
 - Parent live: the child messages `user/<parent>` at milestones, done,
   and blocked. No Stop broadcast nudge in auto runs, so it arrives once.
+- Progress: every auto child reports milestone progress with
+  `flow progress <percentage> "<short note>"` (initial value at start,
+  substantial milestones only, short factual notes, `100` only after
+  implementation + verification, and updated before reporting blocked
+  when useful). This complements — never replaces — parent messages and
+  update notes.
 - Parent done/archived: the child still writes its update note and sends
   its done/blocked report to the human as `flow message user "FYI: …" --fyi`.
   flow's own dead-child notice falls back to the human the same way.
