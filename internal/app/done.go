@@ -221,11 +221,11 @@ func buildCloseoutSweepPrompt(slug, projectSlug string) string {
 		"You are running an automated close-out sweep for completed flow task %q.\n\n"+
 			"%s"+
 			"## Steps\n\n"+
-			"1. "+flowSkillStep()+". See Knowledge-base facts and Save a progress note.\n\n"+
+			"1. "+flowSkillStep()+". Read Knowledge-base facts and Save a progress note in references/templates.md.\n\n"+
 			"2. Run: flow transcript %s\n"+
 			"   This prints the conversation transcript from the task's agent session. Read it carefully end to end.\n\n"+
 			"3. KB sweep — strict bar, distill the essence.\n\n"+
-			"   For each of these five files, ask: across the WHOLE transcript, is there a durable fact about the user, their org, products, processes, or business that belongs there in the Knowledge-base facts table AND meets ALL three bars below?\n"+
+			"   For each of these five files, ask: across the WHOLE transcript, is there a durable fact about the user, their org, products, processes, or business that belongs there in the Knowledge-base facts table in references/templates.md AND meets ALL three bars below?\n"+
 			"     - %s/kb/user.md\n"+
 			"     - %s/kb/org.md\n"+
 			"     - %s/kb/products.md\n"+
@@ -250,7 +250,7 @@ func buildCloseoutSweepPrompt(slug, projectSlug string) string {
 				"   This task is attached to project %q. The project log is local and lives next to the work, so a richer entry is fine — capture what got decided, what shipped, what was tried, what's now open. Sibling-task sessions will read this to catch up.\n\n"+
 				"   Write ONE file at:\n"+
 				"     %s/projects/%s/updates/YYYY-MM-DD-<kebab-title>.md\n"+
-				"   Use the format in Save a progress note. roughly two paragraphs (can stretch a little if there's real substance). Paragraph 1: what got decided / learned / shipped at the project level. Paragraph 2: what is next or now open. Optional trailing 'Blocked on: <X>' line.\n\n"+
+				"   Follow Save a progress note in references/templates.md and aim for two paragraphs. Paragraph 1: what got decided / learned / shipped at the project level. Paragraph 2: what is next or now open. Optional trailing 'Blocked on: <X>' line.\n\n"+
 				"   The (still real, but looser) bar: write ONLY if the session moved the project forward — a decision was made, something shipped, a learning emerged, a blocker was added/removed, an approach was chosen, etc. Skip when the work was purely mechanical with no project-level narrative (e.g. a single typo fix). Do NOT write a template or a 'task X was marked done' summary. The goal is something a sibling-task session would actually want to read; if you can't picture that, skip.\n\n",
 			projectSlug, root, projectSlug,
 		)

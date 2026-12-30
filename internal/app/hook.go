@@ -19,9 +19,7 @@ import (
 //     edited since the previous session.
 //
 //   - user-prompt-submit: wired as a Claude Code UserPromptSubmit hook.
-//     In bound sessions it injects a tiny per-prompt anchor that re-runs
-//     the skill's drift (§4.11) and close-out (§4.7) checks; unbound
-//     sessions are a no-op.
+//     It adds the bound task and its role to the prompt context.
 //
 //   - pre-tool-use: wired as a Claude Code PreToolUse hook. In bound
 //     sessions it delta-gates the inbox and surfaces a just-arrived
@@ -426,21 +424,9 @@ func emitHookContext(event, ctx string) int {
 }
 
 // cmdHookUserPromptSubmit implements `flow hook user-prompt-submit`,
-// wired as a Claude Code UserPromptSubmit hook that fires on every user
-// prompt but does work only in bound sessions.
-//
-// In a session bound to a flow task it injects a tiny (~45-token)
-// anchor that re-runs the skill's lifecycle-transition checks against
-// the current prompt — drift (§4.11 → offer a new task) and close-out
-// (§4.7 → offer to mark done) — so those passive disciplines don't
-// decay over a long session the way a SessionStart-only reminder does.
-// Unbound sessions are a pure no-op: the "go bind a task" nudge lives
-// in SessionStart, and repeating it per prompt was retired in
-// v0.1.0-alpha.7 for its token cost.
-//
-// The semantic judgment is Claude's — the hook only supplies which task
-// the session is bound to (a free, deterministic DB lookup); whether
-// the prompt has drifted or signals completion is Claude's call.
+// wired as a Claude Code UserPromptSubmit hook. Bound sessions get a task
+// anchor and guidance for their role. Unbound sessions can still receive
+// page-bus context and upgrade notices.
 func cmdHookUserPromptSubmit(args []string) int {
 	fs := flagSet("hook user-prompt-submit")
 	src := hookSrcFlag(fs)
@@ -481,12 +467,13 @@ func cmdHookUserPromptSubmit(args []string) int {
 		}
 		return emitHookContext("UserPromptSubmit", strings.TrimSpace(pageCtx))
 	}
+	driver := isDriverSession(t)
 	role := ""
-	if isDriverSlug(t.Slug) {
+	if driver && isDriverSlug(t.Slug) {
 		role = " [driver]"
 	}
 	anchor := fmt.Sprintf("flow session → task %q (%s)%s.", t.Name, t.Slug, role)
-	if isDriverSession(t) {
+	if driver {
 		anchor += " New work is this driver's next goal. Close only after all goals are finished."
 		pageCtx += "\n" + fmt.Sprintf(driverPromptReminder, t.Slug)
 	} else {
