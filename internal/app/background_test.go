@@ -36,6 +36,7 @@ func TestMain(m *testing.M) {
 	// install tests only see harnesses their sandbox creates.
 	harnessLookPath = func(string) (string, error) { return "", exec.ErrNotFound }
 	os.Unsetenv("CODEX_HOME")
+	os.Unsetenv("OPENCODE_SESSION_ID")
 	// Workspace pre-trust writes Claude's config; never let an ambient
 	// $CLAUDE_CONFIG_DIR point it at the developer's real one.
 	os.Unsetenv("CLAUDE_CONFIG_DIR")

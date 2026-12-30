@@ -38,9 +38,10 @@ import (
 type Name string
 
 const (
-	NameClaude Name = "claude"
-	NameCodex  Name = "codex"
-	NamePrx    Name = "prx"
+	NameClaude   Name = "claude"
+	NameCodex    Name = "codex"
+	NamePrx      Name = "prx"
+	NameOpencode Name = "opencode"
 	// NameAntigravity is Google's Antigravity CLI (binary `agy`).
 	NameAntigravity Name = "antigravity"
 )

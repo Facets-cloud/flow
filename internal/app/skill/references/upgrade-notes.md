@@ -27,6 +27,10 @@ commands when covered by its command approval rules.
   restarts. `claude daemon stop --any` ends its background sessions, so ask
   the user before running it.
 
+## Unreleased
+
+- OpenCode sessions receive Flow session-start and per-prompt context through the flow-owned `flow-context` plugin installed with the skill.
+
 ## v0.1.12
 
 - `flow broadcast` prints nothing when nobody watches the task.

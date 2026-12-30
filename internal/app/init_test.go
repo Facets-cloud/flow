@@ -16,6 +16,7 @@ func initTempFlowRoot(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	home := t.TempDir()
+	t.Setenv("OPENCODE_SESSION_ID", "")
 
 	oldRoot := os.Getenv("FLOW_ROOT")
 	oldHome := os.Getenv("HOME")
