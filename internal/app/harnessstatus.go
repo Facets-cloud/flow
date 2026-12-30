@@ -264,8 +264,99 @@ func parseTS(s string) time.Time {
 	return time.Time{}
 }
 
-// evalTaskHarnessState computes t's STATE at now.
+// stateFacts is what one task's STATE needs from the DB besides its row.
+type stateFacts struct {
+	mailUnread, mailFYI int
+	mailOldest          string // created_at of the oldest unread, non-FYI mail
+	askAt, askBody      string // newest pending ask to the human
+	children            int    // in-progress child tasks
+	noAutoWake          bool
+}
+
+// loadStateFacts reads the facts of all slugs with one query per kind of
+// fact, however many slugs there are. Best effort: a query that fails
+// leaves its facts zero.
+func loadStateFacts(db *sql.DB, slugs ...string) map[string]stateFacts {
+	facts := make(map[string]stateFacts, len(slugs))
+	in, err := json.Marshal(slugs)
+	if err != nil {
+		return facts
+	}
+	each := func(query string, row func(*sql.Rows) error) {
+		rows, err := db.Query(query, string(in))
+		if err != nil {
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if row(rows) != nil {
+				return
+			}
+		}
+	}
+	var slug string
+	// Only actionable mail counts toward Stuck: FYIs and broadcasts wait,
+	// unread by design, for the session's next real turn (they never wake
+	// it), so an idle session holding only those is not stuck.
+	each(`SELECT to_task_slug, kind='broadcast' OR fyi=1 AS quiet, COUNT(*), MIN(created_at) FROM bus_messages
+		WHERE status='pending' AND to_task_slug IN (SELECT value FROM json_each(?))
+		GROUP BY to_task_slug, quiet`, func(r *sql.Rows) error {
+		var quiet bool
+		var n int
+		var oldest string
+		err := r.Scan(&slug, &quiet, &n, &oldest)
+		f := facts[slug]
+		if quiet {
+			f.mailFYI = n
+		} else {
+			f.mailUnread, f.mailOldest = n, oldest
+		}
+		facts[slug] = f
+		return err
+	})
+	// Newest first, so a task's first row is its ask.
+	each(`SELECT from_task_slug, created_at, body FROM bus_messages
+		WHERE from_task_slug IN (SELECT value FROM json_each(?))
+		AND to_task_slug IS NULL AND kind='message' AND fyi=0 AND status='pending'
+		ORDER BY created_at DESC, rowid`, func(r *sql.Rows) error {
+		var at, body string
+		err := r.Scan(&slug, &at, &body)
+		if f := facts[slug]; f.askAt == "" {
+			f.askAt, f.askBody = at, body
+			facts[slug] = f
+		}
+		return err
+	})
+	each(`SELECT parent_slug, COUNT(*) FROM tasks
+		WHERE parent_slug IN (SELECT value FROM json_each(?)) AND status='in-progress' AND archived_at IS NULL
+		GROUP BY parent_slug`, func(r *sql.Rows) error {
+		var n int
+		err := r.Scan(&slug, &n)
+		f := facts[slug]
+		f.children = n
+		facts[slug] = f
+		return err
+	})
+	each(`SELECT task_slug FROM task_tags
+		WHERE task_slug IN (SELECT value FROM json_each(?)) AND tag='`+noAutoWakeTag+`'`, func(r *sql.Rows) error {
+		err := r.Scan(&slug)
+		f := facts[slug]
+		f.noAutoWake = true
+		facts[slug] = f
+		return err
+	})
+	return facts
+}
+
+// evalTaskHarnessState computes t's STATE at now. For many tasks, load
+// their facts together and call evalHarnessState on each.
 func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarnessState {
+	return evalHarnessState(loadStateFacts(db, t.Slug)[t.Slug], t, now)
+}
+
+// evalHarnessState computes t's STATE at now from its facts. It may run
+// tmux for a tmux-hosted session, so it takes no DB: no lock is held then.
+func evalHarnessState(facts stateFacts, t *flowdb.Task, now time.Time) taskHarnessState {
 	s := taskHarnessState{Slug: t.Slug, Lifecycle: t.Status, Parent: t.ParentSlug.String,
 		SessionID: t.SessionID.String, Harness: t.Harness.String, WaitingOn: t.WaitingOn.String}
 	if s.Harness == "" && s.SessionID != "" {
@@ -326,30 +417,10 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		alive := false
 		s.Alive = &alive
 	}
-	// Only actionable mail counts toward Stuck: FYIs and broadcasts wait,
-	// unread by design, for the session's next real turn (they never wake
-	// it), so an idle session holding only those is not stuck.
-	if msgs, err := flowdb.PendingForTask(db, t.Slug); err == nil {
-		for _, m := range msgs {
-			if m.Kind == "broadcast" || m.FYI {
-				s.MailFYI++
-				continue
-			}
-			s.MailUnread++
-			if s.MailOldest == "" || m.CreatedAt < s.MailOldest {
-				s.MailOldest = m.CreatedAt
-			}
-		}
+	s.MailUnread, s.MailFYI, s.MailOldest, s.Children = facts.mailUnread, facts.mailFYI, facts.mailOldest, facts.children
+	if facts.askAt != "" && (r.turnStartAt.IsZero() || parseTS(facts.askAt).After(r.turnStartAt)) {
+		s.Ask = hsOneLine(facts.askBody, 80)
 	}
-	var askAt, askBody string
-	_ = db.QueryRow(`SELECT created_at, body FROM bus_messages
-		WHERE from_task_slug=? AND to_task_slug IS NULL AND kind='message' AND fyi=0 AND status='pending'
-		ORDER BY created_at DESC LIMIT 1`, t.Slug).Scan(&askAt, &askBody)
-	if askAt != "" && (r.turnStartAt.IsZero() || parseTS(askAt).After(r.turnStartAt)) {
-		s.Ask = hsOneLine(askBody, 80)
-	}
-	_ = db.QueryRow(`SELECT COUNT(*) FROM tasks WHERE parent_slug=? AND status='in-progress' AND archived_at IS NULL`,
-		t.Slug).Scan(&s.Children)
 
 	dead := s.Alive != nil && !*s.Alive
 	since := r.lastAt
@@ -416,7 +487,7 @@ func evalTaskHarnessState(db *sql.DB, t *flowdb.Task, now time.Time) taskHarness
 		}
 		return set(StateStuck, d+doneNote+mailNote(s, now), r.lastAt)
 	}
-	if s.MailUnread > 0 && now.Sub(parseTS(s.MailOldest)) >= lim.mail && !suppressesAutoWake(db, t.Slug) {
+	if s.MailUnread > 0 && now.Sub(parseTS(s.MailOldest)) >= lim.mail && !facts.noAutoWake {
 		return set(StateStuck, fmt.Sprintf("%d msg(s) unread %s while idle (not consumed)", s.MailUnread, ago(now, parseTS(s.MailOldest))), parseTS(s.MailOldest))
 	}
 	var waits []string
@@ -587,9 +658,14 @@ func cmdHarnessStatus(args []string) int {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
 	}
+	slugs := make([]string, 0, len(tasks))
+	for _, t := range tasks {
+		slugs = append(slugs, t.Slug)
+	}
+	facts := loadStateFacts(db, slugs...)
 	var states []taskHarnessState
 	for _, t := range tasks {
-		states = append(states, evalTaskHarnessState(db, t, now))
+		states = append(states, evalHarnessState(facts[t.Slug], t, now))
 	}
 	sort.Slice(states, func(i, j int) bool { return states[i].Slug < states[j].Slug })
 

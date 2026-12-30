@@ -60,8 +60,7 @@ func TestListTasksScansProcessTableOnce(t *testing.T) {
 	}
 }
 
-// A crashed auto run is still settled to dead in the DB by the listing,
-// although its rows are read inside a read transaction.
+// The listing settles a crashed auto run to dead in the DB.
 func TestListTasksSettlesDeadAutoRun(t *testing.T) {
 	root, db := showListEditDB(t)
 	insertTask(t, db, "crashed", "Crashed", "in-progress", "high", filepath.Join(root, "x"), nil)

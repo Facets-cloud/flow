@@ -198,16 +198,6 @@ func listTagsCmd(args []string) int {
 	return 0
 }
 
-// beginRead puts every later query on db into one read transaction, until
-// end is called. A row then costs its queries, not a file lock for each.
-// db must be private to the caller and must not be written to meanwhile.
-// Best effort: without the transaction the queries still work.
-func beginRead(db *sql.DB) (end func()) {
-	db.SetMaxOpenConns(1) // BEGIN applies to one connection
-	_, _ = db.Exec("BEGIN")
-	return func() { _, _ = db.Exec("COMMIT") }
-}
-
 func listTasksCmd(args []string) int {
 	fs := flagSet("list tasks")
 	showHarness := fs.Bool("harness", false, "show the task harness")
@@ -319,12 +309,11 @@ func listTasksCmd(args []string) int {
 	tagsByTask, _ := flowdb.GetTaskTagsBatch(db, slugs)
 
 	// Reconcile crashed 'running' supervisors to 'dead' before display, and
-	// before the read transaction: this writes, and a read transaction that
-	// turns into a write fails at once when another writer holds the lock.
+	// before the facts are read: it can post a message they must include.
 	for _, t := range tasks {
 		reconcileAutoRun(db, t)
 	}
-	defer beginRead(db)()
+	facts := loadStateFacts(db, slugs...)
 
 	rows := make([]taskListRow, 0, len(tasks))
 	for _, t := range tasks {
@@ -386,7 +375,7 @@ func listTasksCmd(args []string) int {
 			}
 		}
 		if t.SessionID.Valid && t.SessionID.String != "" && t.Status != "backlog" && !t.ArchivedAt.Valid {
-			st := evalTaskHarnessState(db, t, now)
+			st := evalHarnessState(facts[t.Slug], t, now)
 			r.State, r.StateDetail = st.State, st.Detail
 		}
 		if tags, ok := tagsByTask[t.Slug]; ok {
