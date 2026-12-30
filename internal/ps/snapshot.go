@@ -9,7 +9,7 @@ import (
 // Scan runs ps: one "pid lstart command" row per process, no header.
 // Overridable in tests.
 var Scan = func() ([]byte, error) {
-	return exec.Command("ps", "-axo", "pid=,lstart=,command=").Output()
+	return exec.Command("ps", "-axww", "-o", "pid=,lstart=,command=").Output()
 }
 
 var (
