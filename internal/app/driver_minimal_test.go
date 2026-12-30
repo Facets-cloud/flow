@@ -358,3 +358,23 @@ func TestOwnerManagedMatchesLedgerForm(t *testing.T) {
 		db.Close()
 	}
 }
+
+func TestUnboundHintSkipsBindingForUnattendedRuns(t *testing.T) {
+	for _, tc := range []struct {
+		name, env, value string
+	}{
+		{"headless Claude", "CLAUDE_CODE_ENTRYPOINT", "sdk-cli"},
+		{"owner tick", ownerTickEnvVar, "1"},
+		{"auto run", autoRunEnvVar, "worker"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupFlowRoot(t)
+			clearSessionEnv(t)
+			t.Setenv(tc.env, tc.value)
+			ctx := busHookContext(t, sessionStartOutput(t))
+			if strings.Contains(ctx, "bind this chat to a Flow task before the first piece of work") {
+				t.Errorf("unattended session got bind-before-work guidance:\n%s", ctx)
+			}
+		})
+	}
+}
