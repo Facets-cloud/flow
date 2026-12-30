@@ -47,7 +47,7 @@ func isDriverSlug(slug string) bool {
 
 // isDriverSession reports whether a bound task is being driven by a person.
 func isDriverSession(t *flowdb.Task) bool {
-	return t != nil && t.Kind != "playbook_run" && !isAutoRunSession(t)
+	return t != nil && t.Kind != "playbook_run" && !isAutoRunSession(t) && !headlessClaude()
 }
 
 const driverPromptReminder = "You are the DRIVER for %s. Stay available for user input. Hand off any self-contained work."

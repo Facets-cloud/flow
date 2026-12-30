@@ -105,3 +105,17 @@ func TestDriverPromptReminderUsesAntigravityInjection(t *testing.T) {
 		}
 	})
 }
+
+func TestHeadlessClaudeBoundHooksStayWithinBrief(t *testing.T) {
+	setupFlowRoot(t)
+	seedTask(t, "bound-worker")
+	bindSession(t, "bound-worker", "sid-bound-worker")
+	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")
+
+	if out := sessionStartOutput(t); !strings.Contains(out, "bound-worker") || strings.Contains(out, driverRoleMarker) {
+		t.Errorf("SessionStart must load the worker brief without driver guidance:\n%s", out)
+	}
+	if out := promptReminder(t); !strings.Contains(out, "Stay within the brief.") || strings.Contains(out, "You are the DRIVER") {
+		t.Errorf("UserPromptSubmit must keep the worker on the brief:\n%s", out)
+	}
+}
