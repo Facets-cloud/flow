@@ -372,6 +372,9 @@ func TestUnboundHintSkipsBindingForUnattendedRuns(t *testing.T) {
 			clearSessionEnv(t)
 			t.Setenv(tc.env, tc.value)
 			ctx := busHookContext(t, sessionStartOutput(t))
+			if !strings.Contains(ctx, "This session is not bound to a flow task") {
+				t.Fatalf("missing unbound startup hint:\n%s", ctx)
+			}
 			if strings.Contains(ctx, "bind this chat to a Flow task before the first piece of work") {
 				t.Errorf("unattended session got bind-before-work guidance:\n%s", ctx)
 			}
