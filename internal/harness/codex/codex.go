@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"flow/internal/harness"
+	"flow/internal/ps"
 	"flow/internal/spawner"
 )
 
@@ -260,7 +261,7 @@ func (c *codex) LiveSessionIDs() (map[string]int, error) {
 	return live, nil
 }
 
-func runPS() ([]byte, error) { return exec.Command("ps", "-axo", "pid,command").Output() }
+func runPS() ([]byte, error) { return ps.Table() }
 
 func (c *codex) SkillInstallPath() (string, error) {
 	home, err := codexHome()

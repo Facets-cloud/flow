@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"flow/internal/flowdb"
+	"flow/internal/ps"
 )
 
 // Task STATE: one field per task, folded from the task row, the bus, the
@@ -755,14 +755,14 @@ var (
 	harnessProcsAt time.Time
 )
 
-// harnessProcTable is `ps -axo pid=,lstart=,command=` parsed, cached for a
+// harnessProcTable is ps.Table parsed, cached for a
 // couple of seconds so evaluating many tasks costs one ps.
 func harnessProcTable() map[int]procInfo {
 	if harnessProcs != nil && time.Since(harnessProcsAt) < 2*time.Second {
 		return harnessProcs
 	}
 	harnessProcs, harnessProcsAt = map[int]procInfo{}, time.Now()
-	out, err := exec.Command("ps", "-axo", "pid=,lstart=,command=").Output()
+	out, err := ps.Table()
 	if err != nil {
 		return harnessProcs
 	}
