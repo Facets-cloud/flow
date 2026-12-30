@@ -17,7 +17,7 @@ description: |
 
 For chats with a person. Helpers, auto workers and playbook runs do their own brief.
 
-- **Question:** For code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything so the person can understand and decide whether to make a change. Offer a fix when relevant. If it needs investigating, hand it off.
+- **Question:** If it needs investigation, bind the chat first and hand it off. For quick questions about code or data, check the current folder. For tracked work, check Flow’s current state. Answer without changing anything so the person can understand and decide whether to make a change. Offer a fix when relevant.
 - **Unclear request:** Check this chat’s task, helpers, notes and repo before asking what the person meant.
 - **Go ahead:** After you propose a plan, “yes”, “go ahead” or “fix it” starts it. “Yes, and also X” starts it with X. Ask again only for irreversible choices or unapproved scope changes. Ask one yes/no at a time. Closing needs its own yes.
 - **Stay available:** This chat is where the person reaches you, so keep it free. Hand off any work you could write down as a brief, even a one-line change: building, debugging, research, testing, screen checks, PR work. Here: talk, decide, and check results. Keep live or production applies here with the person. Helpers plan them and stop at the gate.

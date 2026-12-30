@@ -354,6 +354,10 @@ func ambientSkillHint() string {
 	if r, err := flowRoot(); err == nil {
 		root = r
 	}
+	bindHint := ""
+	if !headlessClaude() && !isAutoRunSession(nil) && os.Getenv(ownerTickEnvVar) == "" {
+		bindHint = "For implementation, debugging, research or testing, bind this chat to a Flow task before the first piece of work. Quick questions can stay unbound. "
+	}
 	hint := "This session is not bound to a flow task — this hint IS the " +
 		"binding answer. Do NOT re-probe binding with `flow show task` (no arg) " +
 		"until you've actually bound this session via `flow do --here <slug>`; " +
@@ -363,8 +367,8 @@ func ambientSkillHint() string {
 		"days, and maintains a central knowledge base of durable facts about them, " +
 		"their org, and their work. Their tasks, projects, and KB already exist. " +
 		"Load the `flow` skill now — " + flowSkillHow() + " — and let it run alongside the " +
-		"conversation. Use the first decision in the skill. Answer questions from the current folder. " +
-		"Set up a task only for delegated work or requested tracking. " +
+		"conversation. Use the first decision in the skill. " +
+		bindHint +
 		"Look up the project and any existing flow task first; use a question tool if available " +
 		"for remaining choices. In replies, use plain work names and outcomes. " +
 		"\n\n" +

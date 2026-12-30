@@ -158,7 +158,7 @@ func TestUnboundHintIsTaskFirst(t *testing.T) {
 	setupFlowRoot(t)
 	clearSessionEnv(t)
 	ctx := busHookContext(t, captureStdout(t, func() { cmdHookSessionStart(nil) }))
-	for _, want := range []string{"Use the first decision in the skill", "delegated work"} {
+	for _, want := range []string{"Use the first decision in the skill", "bind this chat to a Flow task before the first piece of work"} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("unbound hint missing %q:\n%s", want, ctx)
 		}
@@ -356,5 +356,28 @@ func TestOwnerManagedMatchesLedgerForm(t *testing.T) {
 		db.Exec(`DELETE FROM task_tags WHERE task_slug='o'`)
 		db.Exec(`DELETE FROM tasks WHERE slug='o'`)
 		db.Close()
+	}
+}
+
+func TestUnboundHintSkipsBindingForUnattendedRuns(t *testing.T) {
+	for _, tc := range []struct {
+		name, env, value string
+	}{
+		{"headless Claude", "CLAUDE_CODE_ENTRYPOINT", "sdk-cli"},
+		{"owner tick", ownerTickEnvVar, "1"},
+		{"auto run", autoRunEnvVar, "worker"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupFlowRoot(t)
+			clearSessionEnv(t)
+			t.Setenv(tc.env, tc.value)
+			ctx := busHookContext(t, sessionStartOutput(t))
+			if !strings.Contains(ctx, "This session is not bound to a flow task") {
+				t.Fatalf("missing unbound startup hint:\n%s", ctx)
+			}
+			if strings.Contains(ctx, "bind this chat to a Flow task before the first piece of work") {
+				t.Errorf("unattended session got bind-before-work guidance:\n%s", ctx)
+			}
+		})
 	}
 }

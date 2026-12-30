@@ -8,6 +8,7 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
+- New chats with a person present bind to a Flow task before implementation, debugging, research or testing. Quick questions can stay unbound.
 - Bound driver chats get the same driver guidance at session start and on each prompt. Auto runs, playbook runs, and headless Claude runs are told to stay within their brief.
 - Driver replies end with a "Reminders set by flow" block when the chat has active reminders beyond those shown under "Waiting on". Use a conditional reminder with an expiry for checkable waits.
 - Drivers hand off all self-contained work, including small fixes, and answer questions directly.
