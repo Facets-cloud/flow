@@ -5,6 +5,7 @@ import (
 	"flag"
 	"flow/internal/flowdb"
 	"flow/internal/listfmt"
+	"flow/internal/ps"
 	"fmt"
 	"io"
 	"os"
@@ -295,6 +296,8 @@ func listTasksCmd(args []string) int {
 	// each harness's LiveSessionIDs at most once, then merge into a
 	// single id→count map. Tasks with NULL harness column resolve to
 	// claude (back-compat default).
+	// The scans here and the STATE column below share one ps run.
+	defer ps.Hold()()
 	live := liveSessionsForTasks(tasks)
 
 	// Batch-load tags for every task in the result set. Failures are
@@ -304,6 +307,13 @@ func listTasksCmd(args []string) int {
 		slugs = append(slugs, t.Slug)
 	}
 	tagsByTask, _ := flowdb.GetTaskTagsBatch(db, slugs)
+
+	// Reconcile crashed 'running' supervisors to 'dead' before display, and
+	// before the facts are read: it can post a message they must include.
+	for _, t := range tasks {
+		reconcileAutoRun(db, t)
+	}
+	facts := loadStateFacts(db, slugs...)
 
 	rows := make([]taskListRow, 0, len(tasks))
 	for _, t := range tasks {
@@ -359,15 +369,13 @@ func listTasksCmd(args []string) int {
 			r.Live = true
 		}
 		if t.AutoRunStatus.Valid && t.AutoRunStatus.String != "" {
-			// Reconcile a crashed 'running' supervisor to 'dead' before display.
-			reconcileAutoRun(db, t)
 			r.AutoRun = t.AutoRunStatus.String
 			if t.AutoRunPID.Valid {
 				r.AutoRunPID = int(t.AutoRunPID.Int64)
 			}
 		}
 		if t.SessionID.Valid && t.SessionID.String != "" && t.Status != "backlog" && !t.ArchivedAt.Valid {
-			st := evalTaskHarnessState(db, t, now)
+			st := evalHarnessState(facts[t.Slug], t, now)
 			r.State, r.StateDetail = st.State, st.Detail
 		}
 		if tags, ok := tagsByTask[t.Slug]; ok {

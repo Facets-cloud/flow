@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"flow/internal/harness"
+	"flow/internal/ps"
 	"flow/internal/spawner"
 )
 
@@ -300,7 +301,7 @@ func (c *claude) LiveSessionIDs() (map[string]int, error) {
 }
 
 func runPS() ([]byte, error) {
-	return exec.Command("ps", "-axo", "pid,command").Output()
+	return ps.Table()
 }
 
 // ---------- transcript ----------

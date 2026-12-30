@@ -127,9 +127,12 @@ const (
 
 func inlineWakeEnabled() bool { return os.Getenv(wakeInlineEnv) != "off" }
 
+// noAutoWakeTag opts a task out of being woken by plain mail.
+const noAutoWakeTag = "bus:no-auto-wake"
+
 func suppressesAutoWake(db *sql.DB, slug string) bool {
 	tags, err := flowdb.GetTaskTags(db, slug)
-	return err == nil && slices.Contains(tags, "bus:no-auto-wake")
+	return err == nil && slices.Contains(tags, noAutoWakeTag)
 }
 
 // wakeBatch carries exactly the rows represented in the notice. The

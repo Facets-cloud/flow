@@ -33,6 +33,7 @@ import (
 	"strings"
 
 	"flow/internal/harness"
+	"flow/internal/ps"
 	"flow/internal/spawner"
 )
 
@@ -330,7 +331,7 @@ func (a *agy) LiveSessionIDs() (map[string]int, error) {
 	return live, nil
 }
 
-func runPS() ([]byte, error) { return exec.Command("ps", "-axo", "pid,command").Output() }
+func runPS() ([]byte, error) { return ps.Table() }
 
 // SkillInstallPath: agy discovers global skills under
 // ~/.gemini/config/skills/<name>/SKILL.md.
