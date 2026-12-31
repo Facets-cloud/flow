@@ -1,504 +1,41 @@
 {
   "counts": {
     "asks_to_human": 0,
-    "children": 41,
-    "dead": 3,
-    "done": 42,
-    "messages_between_tasks": 40,
-    "notes": 158,
-    "refs": 19,
+    "children": 19,
+    "dead": 0,
+    "done": 22,
+    "messages_between_tasks": 47,
+    "notes": 33,
+    "refs": 7,
     "running": 1,
-    "tasks": 46
+    "tasks": 23
   },
-  "dead_reasons": {
-    "unclassified": 2,
-    "waited on a login": 1
-  },
-  "generated_at": "2026-12-28T11:30:23+05:30",
+  "dead_reasons": {},
+  "generated_at": "2026-12-31T11:30:22+05:30",
   "leaves_behind": [
+    {
+      "items": 70,
+      "name": "auto-runs/",
+      "tasks": 23
+    },
     {
       "items": 0,
       "name": "brief.md",
-      "tasks": 46
-    },
-    {
-      "items": 159,
-      "name": "updates/",
-      "tasks": 46
-    },
-    {
-      "items": 215,
-      "name": "auto-runs/",
-      "tasks": 45
-    },
-    {
-      "items": 132,
-      "name": "other files",
-      "tasks": 9
-    },
-    {
-      "items": 60,
-      "name": "benchmark/",
-      "tasks": 1
-    },
-    {
-      "items": 3,
-      "name": "claude-haiku-full-offline-broken/",
-      "tasks": 1
-    },
-    {
-      "items": 3,
-      "name": "claude-haiku-full-offline-missing/",
-      "tasks": 1
-    },
-    {
-      "items": 3,
-      "name": "claude-haiku-full-offline-working/",
-      "tasks": 1
-    },
-    {
-      "items": 3,
-      "name": "claude-haiku-full-offline/",
-      "tasks": 1
-    },
-    {
-      "items": 3,
-      "name": "claude-haiku-live-prefix/",
-      "tasks": 1
-    },
-    {
-      "items": 3,
-      "name": "claude-haiku-live-user/",
-      "tasks": 1
-    },
-    {
-      "items": 3,
-      "name": "claude-haiku-live-zdotdir/",
-      "tasks": 1
-    },
-    {
-      "items": 3,
-      "name": "claude-haiku-live/",
-      "tasks": 1
-    },
-    {
-      "items": 2,
-      "name": "claude-isolation-live-probe/",
-      "tasks": 1
-    },
-    {
-      "items": 6,
-      "name": "claude-prefix-offline/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "claude-rc-full-bash-1/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "claude-rc-full-zsh-1/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "claude-rc-full-zsh-2/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "claude-rc-full-zsh-3/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "claude-rc-offline-bash-1/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "claude-rc-offline-zsh-1/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "claude-rc-offline-zsh-2/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "claude-rc-offline-zsh-3/",
-      "tasks": 1
-    },
-    {
-      "items": 6,
-      "name": "claude-wrapper-offline/",
-      "tasks": 1
-    },
-    {
-      "items": 5,
-      "name": "codex-isolation-probe-configd/",
-      "tasks": 1
-    },
-    {
-      "items": 5,
-      "name": "codex-isolation-probe-prefs-denied/",
-      "tasks": 1
-    },
-    {
-      "items": 6,
-      "name": "codex-isolation-probe-tool-host/",
-      "tasks": 1
-    },
-    {
-      "items": 2,
-      "name": "codex-isolation-probe/",
-      "tasks": 1
-    },
-    {
-      "items": 10,
-      "name": "helper-launch-broken-stage-a-astra-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 21,
-      "name": "helper-launch-broken-stage-a-luna-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 23,
-      "name": "helper-launch-broken-stage-a-sol-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "invalid-early-stage-a-sol-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 16,
-      "name": "invalid-reply-rule-stage-a-sol-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "invalid-stage-a-astra-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 5,
-      "name": "invalid-stage-a-luna-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 22,
-      "name": "invalid-stage-a-sol-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 19,
-      "name": "invalid-stage-a-sol-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 7,
-      "name": "invalid-visible-receipt-stage-claude-818a92a-claude-haiku-5-5-15/",
-      "tasks": 1
-    },
-    {
-      "items": 3,
-      "name": "paused-before-story-v1-stage-a-sol-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 12,
-      "name": "raw/",
-      "tasks": 1
-    },
-    {
-      "items": 5,
-      "name": "real-helper-probe/",
-      "tasks": 1
-    },
-    {
-      "items": 14,
-      "name": "stage-a-80735b2-gpt-6-luna-13-14/",
-      "tasks": 1
-    },
-    {
-      "items": 7,
-      "name": "stage-a-80735b2-gpt-6-luna-15/",
-      "tasks": 1
-    },
-    {
-      "items": 19,
-      "name": "stage-a-80735b2-gpt-6.2-sol-13-14/",
-      "tasks": 1
-    },
-    {
-      "items": 10,
-      "name": "stage-a-80735b2-gpt-6.2-sol-15/",
-      "tasks": 1
-    },
-    {
-      "items": 25,
-      "name": "stage-a-astra-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 36,
-      "name": "stage-a-astra-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 10,
-      "name": "stage-a-astra-small-fix-valid/",
-      "tasks": 1
-    },
-    {
-      "items": 14,
-      "name": "stage-a-luna-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 31,
-      "name": "stage-a-luna-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 10,
-      "name": "stage-a-luna-small-fix-valid/",
-      "tasks": 1
-    },
-    {
-      "items": 5,
-      "name": "stage-a-luna-small-fix/",
-      "tasks": 1
-    },
-    {
-      "items": 14,
-      "name": "stage-a-new-luna-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 26,
-      "name": "stage-a-new-luna-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 10,
-      "name": "stage-a-new-luna-small-fix/",
-      "tasks": 1
-    },
-    {
-      "items": 24,
-      "name": "stage-a-new-sol-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 26,
-      "name": "stage-a-new-sol-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 10,
-      "name": "stage-a-new-sol-small-fix/",
-      "tasks": 1
-    },
-    {
-      "items": 18,
-      "name": "stage-a-rerun-80735b2-gpt-6-luna-13-14/",
-      "tasks": 1
-    },
-    {
-      "items": 9,
-      "name": "stage-a-rerun-80735b2-gpt-6-luna-15/",
-      "tasks": 1
-    },
-    {
-      "items": 26,
-      "name": "stage-a-rerun-80735b2-gpt-6-luna-16/",
-      "tasks": 1
-    },
-    {
-      "items": 20,
-      "name": "stage-a-rerun-80735b2-gpt-6.2-sol-13-14/",
-      "tasks": 1
-    },
-    {
-      "items": 9,
-      "name": "stage-a-rerun-80735b2-gpt-6.2-sol-15/",
-      "tasks": 1
-    },
-    {
-      "items": 25,
-      "name": "stage-a-rerun-80735b2-gpt-6.2-sol-16/",
-      "tasks": 1
-    },
-    {
-      "items": 20,
-      "name": "stage-a-rerun-818a92a-gpt-6-luna-13-14/",
-      "tasks": 1
-    },
-    {
-      "items": 9,
-      "name": "stage-a-rerun-818a92a-gpt-6-luna-15/",
-      "tasks": 1
-    },
-    {
-      "items": 27,
-      "name": "stage-a-rerun-818a92a-gpt-6-luna-16/",
-      "tasks": 1
-    },
-    {
-      "items": 20,
-      "name": "stage-a-rerun-818a92a-gpt-6.2-sol-13-14/",
-      "tasks": 1
-    },
-    {
-      "items": 9,
-      "name": "stage-a-rerun-818a92a-gpt-6.2-sol-15/",
-      "tasks": 1
-    },
-    {
-      "items": 35,
-      "name": "stage-a-rerun-818a92a-gpt-6.2-sol-16/",
-      "tasks": 1
-    },
-    {
-      "items": 21,
-      "name": "stage-a-sol-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 38,
-      "name": "stage-a-sol-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 10,
-      "name": "stage-a-sol-small-fix/",
-      "tasks": 1
-    },
-    {
-      "items": 7,
-      "name": "stage-claude-818a92a-claude-haiku-5-5-15/",
-      "tasks": 1
-    },
-    {
-      "items": 5,
-      "name": "stage-claude-818a92a-claude-sonnet-5-5-15/",
-      "tasks": 1
-    },
-    {
-      "items": 17,
-      "name": "stage-final-008e0f5-claude-haiku-5-5-16/",
-      "tasks": 1
-    },
-    {
-      "items": 6,
-      "name": "stage-final-008e0f5-claude-haiku-5-5-17/",
-      "tasks": 1
-    },
-    {
-      "items": 24,
-      "name": "stage-final-008e0f5-claude-sonnet-5-5-16/",
-      "tasks": 1
-    },
-    {
-      "items": 11,
-      "name": "stage-final-008e0f5-claude-sonnet-5-5-17/",
-      "tasks": 1
-    },
-    {
-      "items": 25,
-      "name": "stage-final-008e0f5-gpt-6-luna-16/",
-      "tasks": 1
-    },
-    {
-      "items": 9,
-      "name": "stage-final-008e0f5-gpt-6-luna-17/",
-      "tasks": 1
-    },
-    {
-      "items": 30,
-      "name": "stage-final-008e0f5-gpt-6.2-sol-16/",
-      "tasks": 1
-    },
-    {
-      "items": 16,
-      "name": "stage-final-008e0f5-gpt-6.2-sol-17/",
-      "tasks": 1
-    },
-    {
-      "items": 17,
-      "name": "stage-final-v2-008e0f5-claude-sonnet-5-5-16/",
-      "tasks": 1
-    },
-    {
-      "items": 18,
-      "name": "stage-final-v2-008e0f5-gpt-6.2-sol-16/",
-      "tasks": 1
-    },
-    {
-      "items": 15,
-      "name": "stage-final-v2-818a92a-claude-sonnet-5-5-13-14/",
-      "tasks": 1
-    },
-    {
-      "items": 7,
-      "name": "stage-final-v2-818a92a-claude-sonnet-5-5-15/",
-      "tasks": 1
-    },
-    {
-      "items": 21,
-      "name": "stage-final-v2-818a92a-gpt-6-luna-16/",
-      "tasks": 1
-    },
-    {
-      "items": 13,
-      "name": "stage-final-v2-818a92a-gpt-6-luna-17/",
-      "tasks": 1
+      "tasks": 23
     },
     {
       "items": 33,
-      "name": "stage-final-v2-818a92a-gpt-6.2-sol-16/",
+      "name": "updates/",
+      "tasks": 23
+    },
+    {
+      "items": 15,
+      "name": "mockup/",
       "tasks": 1
     },
     {
-      "items": 4,
-      "name": "transport-failed-stage-a-astra-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "transport-failed-stage-a-astra-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "transport-failed-stage-a-luna-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "transport-failed-stage-a-luna-same-chat/",
-      "tasks": 1
-    },
-    {
-      "items": 5,
-      "name": "transport-failed-stage-a-rerun-818a92a-gpt-6-luna-15/",
-      "tasks": 1
-    },
-    {
-      "items": 12,
-      "name": "transport-failed-stage-a-sol-invoices/",
-      "tasks": 1
-    },
-    {
-      "items": 4,
-      "name": "transport-failed-stage-a-sol-same-chat/",
+      "items": 6,
+      "name": "other files",
       "tasks": 1
     }
   ],
@@ -516,8 +53,100 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-12-28-06-00",
+      "slug": "site-daily--2026-12-31-06-00",
       "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 2,
+      "refs": [],
+      "shown": true,
+      "slug": "narrative-gemini",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": true,
+      "slug": "flow-usage",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 2,
+      "refs": [],
+      "shown": true,
+      "slug": "narrative-test",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        135,
+        257
+      ],
+      "shown": true,
+      "slug": "flow-narration",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        268,
+        272
+      ],
+      "shown": true,
+      "slug": "merge-fix",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        268,
+        270,
+        272
+      ],
+      "shown": true,
+      "slug": "merge-check",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 2,
+      "refs": [],
+      "shown": true,
+      "slug": "attach-driver",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        257
+      ],
+      "shown": true,
+      "slug": "site-daily--2026-12-28-06-00",
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -577,9 +206,8 @@
       "auto_run_status": "completed",
       "child": true,
       "dead_reason": null,
-      "notes": 4,
+      "notes": 7,
       "refs": [
-        268,
         270
       ],
       "shown": true,
@@ -667,369 +295,6 @@
       "refs": [],
       "shown": false,
       "slug": "iop-release-a14",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        257
-      ],
-      "shown": true,
-      "slug": "site-daily--2026-12-24-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 4,
-      "refs": [
-        269
-      ],
-      "shown": true,
-      "slug": "reminders-block",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        268
-      ],
-      "shown": true,
-      "slug": "bx-no-driver",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-pr116-install",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 4,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-pr116-rereview",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "dead",
-      "child": true,
-      "dead_reason": "unclassified",
-      "notes": 1,
-      "refs": [
-        106,
-        107,
-        109,
-        116
-      ],
-      "shown": true,
-      "slug": "iop-pr116-review",
-      "status": "in-progress"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 3,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-driver-mail-pr",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        257
-      ],
-      "shown": true,
-      "slug": "site-daily--2026-12-23-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 5,
-      "refs": [],
-      "shown": false,
-      "slug": "coderabbit-replies",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        262
-      ],
-      "shown": false,
-      "slug": "driver-wording-review",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 4,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-rereview",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        113,
-        114
-      ],
-      "shown": false,
-      "slug": "iop-pr-comments",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "dead",
-      "child": true,
-      "dead_reason": "unclassified",
-      "notes": 1,
-      "refs": [
-        106,
-        107,
-        108,
-        109,
-        110,
-        111,
-        112,
-        113,
-        114
-      ],
-      "shown": true,
-      "slug": "iop-stack-test",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        108,
-        111,
-        113,
-        114
-      ],
-      "shown": false,
-      "slug": "iop-review-compact",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        106,
-        107,
-        110,
-        111,
-        112,
-        113,
-        114
-      ],
-      "shown": false,
-      "slug": "iop-review-wakes",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        106,
-        107,
-        109,
-        114
-      ],
-      "shown": false,
-      "slug": "iop-review-acks",
-      "status": "done"
-    },
-    {
-      "auto_run_status": null,
-      "child": true,
-      "dead_reason": null,
-      "notes": 26,
-      "refs": [
-        88,
-        246
-      ],
-      "shown": true,
-      "slug": "iop-pr-review",
-      "status": "in-progress"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 2,
-      "refs": [],
-      "shown": false,
-      "slug": "beta-kit",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 6,
-      "refs": [
-        264
-      ],
-      "shown": false,
-      "slug": "agent-false-success",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 17,
-      "refs": [],
-      "shown": false,
-      "slug": "skill-natural-correct-short",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "short-project-notes",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "skill-ref-audit",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "dead",
-      "child": true,
-      "dead_reason": "waited on a login",
-      "notes": 46,
-      "refs": [
-        41
-      ],
-      "shown": true,
-      "slug": "skill-sim",
-      "status": "in-progress"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "skill-sim-mining",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 2,
-      "refs": [],
-      "shown": false,
-      "slug": "skill-eval",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "skill-five-commits",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "flow-skill-audit",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "remind-skill-upgrade",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "remind-path-fix",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "remind-launchd-test",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "remind-review-fixes",
       "status": "done"
     }
   ],
