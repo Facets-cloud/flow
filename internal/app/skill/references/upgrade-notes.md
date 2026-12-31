@@ -8,6 +8,8 @@ commands when covered by its command approval rules.
 
 ## Unreleased
 
+- New chats with a person present bind to a Flow task before implementation, debugging, research or testing. Quick questions can stay unbound.
+- Bound driver chats get the same driver guidance at session start and on each prompt. Auto runs, playbook runs, and headless Claude runs are told to stay within their brief.
 - Driver replies end with a "Reminders set by flow" block when the chat has active reminders beyond those shown under "Waiting on". Use a conditional reminder with an expiry for checkable waits.
 - Drivers hand off all self-contained work, including small fixes, and answer questions directly.
 - If a helper exits with its task open, check `flow remind list --task <slug>` for a pending reminder before restarting it.
@@ -19,6 +21,11 @@ commands when covered by its command approval rules.
   chat. Bind the chat to a Flow task before retrying. Bind first to set a
   reminder for a target that has never had a Flow session. If Flow cannot
   resume a task when a reminder fires, it sends the reason to the human inbox.
+- Background prx and Claude sessions no longer inherit the launching session's
+  task marker or session id. A Claude background daemon started before the
+  upgrade keeps its old environment and passes it to new sessions until it
+  restarts. `claude daemon stop --any` ends its background sessions, so ask
+  the user before running it.
 
 ## v0.1.12
 
