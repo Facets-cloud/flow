@@ -1,41 +1,36 @@
 {
   "counts": {
     "asks_to_human": 0,
-    "children": 19,
+    "children": 11,
     "dead": 0,
-    "done": 22,
-    "messages_between_tasks": 47,
-    "notes": 33,
-    "refs": 7,
+    "done": 14,
+    "messages_between_tasks": 45,
+    "notes": 17,
+    "refs": 5,
     "running": 1,
-    "tasks": 23
+    "tasks": 15
   },
   "dead_reasons": {},
-  "generated_at": "2026-12-31T11:30:22+05:30",
+  "generated_at": "2027-01-01T11:30:18+05:30",
   "leaves_behind": [
     {
-      "items": 70,
+      "items": 29,
       "name": "auto-runs/",
-      "tasks": 23
+      "tasks": 15
     },
     {
       "items": 0,
       "name": "brief.md",
-      "tasks": 23
+      "tasks": 15
     },
     {
-      "items": 33,
+      "items": 17,
       "name": "updates/",
-      "tasks": 23
+      "tasks": 15
     },
     {
       "items": 15,
       "name": "mockup/",
-      "tasks": 1
-    },
-    {
-      "items": 6,
-      "name": "other files",
       "tasks": 1
     }
   ],
@@ -53,8 +48,30 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2026-12-31-06-00",
+      "slug": "site-daily--2027-01-01-06-00",
       "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": true,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [],
+      "shown": true,
+      "slug": "flow-articulation",
+      "status": "done"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        257
+      ],
+      "shown": true,
+      "slug": "site-daily--2026-12-31-06-00",
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -154,7 +171,7 @@
       "dead_reason": null,
       "notes": 1,
       "refs": [],
-      "shown": false,
+      "shown": true,
       "slug": "driver-style",
       "status": "done"
     },
@@ -188,113 +205,6 @@
       ],
       "shown": true,
       "slug": "site-daily--2026-12-26-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        257
-      ],
-      "shown": true,
-      "slug": "site-daily--2026-12-25-06-00",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 7,
-      "refs": [
-        270
-      ],
-      "shown": true,
-      "slug": "driver-nudge",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "driver-drift",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-suite-audit",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-pr119-merge",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-pr113-min",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-112-repro",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-112-explain",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        88,
-        246
-      ],
-      "shown": true,
-      "slug": "iop-take-more",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": true,
-      "dead_reason": null,
-      "notes": 3,
-      "refs": [],
-      "shown": false,
-      "slug": "iop-release-a14",
       "status": "done"
     }
   ],
