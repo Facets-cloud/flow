@@ -11,7 +11,7 @@
     "tasks": 15
   },
   "dead_reasons": {},
-  "generated_at": "2027-01-01T11:30:18+05:30",
+  "generated_at": "2027-01-02T11:30:22+05:30",
   "leaves_behind": [
     {
       "items": 29,
@@ -48,8 +48,20 @@
       "notes": 0,
       "refs": [],
       "shown": false,
-      "slug": "site-daily--2027-01-01-06-00",
+      "slug": "site-daily--2027-01-02-06-00",
       "status": "in-progress"
+    },
+    {
+      "auto_run_status": "completed",
+      "child": false,
+      "dead_reason": null,
+      "notes": 1,
+      "refs": [
+        257
+      ],
+      "shown": true,
+      "slug": "site-daily--2027-01-01-06-00",
+      "status": "done"
     },
     {
       "auto_run_status": "completed",
@@ -193,18 +205,6 @@
       "refs": [],
       "shown": false,
       "slug": "beta-regression",
-      "status": "done"
-    },
-    {
-      "auto_run_status": "completed",
-      "child": false,
-      "dead_reason": null,
-      "notes": 1,
-      "refs": [
-        257
-      ],
-      "shown": true,
-      "slug": "site-daily--2026-12-26-06-00",
       "status": "done"
     }
   ],
